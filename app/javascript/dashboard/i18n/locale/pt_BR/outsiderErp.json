@@ -1803,6 +1803,16 @@
           "TOO_MANY": "Limite de 200 itens por OS."
         }
       }
+    },
+    "ITEM_COLORS": {
+      "TITLE": "Legenda:",
+      "IN_STOCK": "Com estoque",
+      "PARTIAL": "Estoque parcial",
+      "NO_STOCK": "Sem estoque",
+      "CONVERTED": "Convertido em pedido",
+      "CONFERRED": "Conferido",
+      "BELOW_MIN": "$ Abaixo do mínimo",
+      "BELOW_MIN_HINT": "Abaixo do preço mínimo do ERP ({min})"
     }
   }
 }

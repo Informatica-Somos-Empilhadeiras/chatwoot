@@ -3,7 +3,8 @@
 // descrição inteira, quantidade × unitário e total, e o rodapé com peças, serviços e total. Na OS, a conferência do
 // estoque (Outsider::Erp::Orders::Conference): a situação da OS (não liberada, aguardando, conferindo, separada) e a de
 // cada peça (conferida, parcial, aguardando; serviço não passa pela conferência), relida sozinha enquanto o estoque
-// confere, e o botão "Liberar para separação" (o "Libera Conferência" do Mais Prático) com confirmação.
+// confere, e o botão "Liberar para separação" (o "Libera Conferência" do Mais Prático) com confirmação. No orçamento e
+// na OS, cada item pinta pela legenda do Mais Prático (itemColors.js): estoque, convertido, conferido e preço mínimo.
 import { ref, computed, watch, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
@@ -12,6 +13,14 @@ import Button from 'dashboard/components-next/button/Button.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 import { erpErrorMessage, formatMoney } from '../erpStore';
 import { titleCase } from './recordsConfig';
+import ErpItemLegend from '../budgets/ErpItemLegend.vue';
+import {
+  KINDS,
+  BELOW_MIN_CELL,
+  stockKind,
+  belowMin,
+  legendCounts,
+} from '../budgets/itemColors';
 
 const props = defineProps({
   items: { type: Array, default: () => [] },
@@ -21,6 +30,8 @@ const props = defineProps({
   // só na OS; null quando o banco não tem a separação
   conference: { type: Object, default: null },
   canRelease: { type: Boolean, default: false },
+  // quotes ou orders pintam os itens; os outros tipos ficam sem cor
+  kind: { type: String, default: '' },
 });
 
 const emit = defineEmits(['released']);
@@ -257,6 +268,34 @@ watch(
 );
 onBeforeUnmount(stop);
 
+// a cor de cada item: conferido pelo estoque e convertido em pedido valem mais que o estoque
+const colored = computed(() => ['quotes', 'orders'].includes(props.kind));
+const isConferred = item => {
+  if (item.servico || !current.value) return false;
+  const row = (current.value.items || {})[String(item.item)] || {};
+  const need = Number(item.quantidade) || 0;
+  return need > 0 && (Number(row.conferido) || 0) >= need;
+};
+const colorOf = item => {
+  if (!colored.value) return null;
+  if (props.kind === 'orders' && isConferred(item)) return 'CONFERRED';
+  if (props.kind === 'orders' && item.convertido) return 'CONVERTED';
+  return stockKind(item, item.estoque);
+};
+const lowPrice = item => colored.value && belowMin(item);
+const legend = computed(() => {
+  const keys =
+    props.kind === 'orders'
+      ? ['IN_STOCK', 'PARTIAL', 'NO_STOCK', 'CONVERTED', 'CONFERRED']
+      : ['IN_STOCK', 'PARTIAL', 'NO_STOCK'];
+  const kinds = props.items.map(colorOf);
+  if (props.items.some(item => item.minimo > 0)) {
+    keys.push('BELOW_MIN');
+    props.items.forEach(item => lowPrice(item) && kinds.push('BELOW_MIN'));
+  }
+  return legendCounts(keys, kinds);
+});
+
 const LABEL =
   'text-[11px] font-medium uppercase tracking-wider text-n-slate-10';
 </script>
@@ -360,10 +399,22 @@ const LABEL =
         </div>
       </div>
 
+      <ErpItemLegend
+        v-if="colored"
+        :entries="legend"
+        class="px-3 py-2 border-b border-n-weak"
+      />
       <div
         v-for="(item, index) in items"
         :key="`${item.codigo}-${index}`"
         class="flex items-start gap-3 px-3 py-2.5 border-b border-n-weak last:border-0"
+        :class="KINDS[colorOf(item)]?.row"
+        :title="
+          colorOf(item)
+            ? t(`OUTSIDER_ERP.ITEM_COLORS.${colorOf(item)}`)
+            : undefined
+        "
+        :data-erp-item-color="colorOf(item) || ''"
         data-erp-record-item
       >
         <span class="w-10 pt-px text-xs tabular-nums shrink-0 text-n-slate-10">
@@ -389,8 +440,22 @@ const LABEL =
               }}
             </span>
             {{
-              `${qty(item.quantidade)}${item.unidade ? ` ${item.unidade.toLowerCase()}` : ''} × ${formatMoney(item.unitario)}`
+              `${qty(item.quantidade)}${item.unidade ? ` ${item.unidade.toLowerCase()}` : ''} ×`
             }}
+            <span
+              class="rounded"
+              :class="lowPrice(item) && `px-1 ${BELOW_MIN_CELL}`"
+              :title="
+                lowPrice(item)
+                  ? t('OUTSIDER_ERP.ITEM_COLORS.BELOW_MIN_HINT', {
+                      min: formatMoney(item.minimo),
+                    })
+                  : undefined
+              "
+              :data-erp-below-min="lowPrice(item) || undefined"
+            >
+              {{ formatMoney(item.unitario) }}
+            </span>
             <span v-if="item.desconto" class="text-n-ruby-11">
               {{ `−${qty(item.desconto)}%` }}
             </span>

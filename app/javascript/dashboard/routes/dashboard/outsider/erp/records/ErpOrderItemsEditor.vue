@@ -31,6 +31,8 @@ const fromRecord = () =>
     tipo: item.servico ? 1 : 0,
     quantidade: item.quantidade,
     preco: item.unitario,
+    estoque: item.estoque,
+    minimo: item.minimo,
   }));
 
 const list = ref(fromRecord());

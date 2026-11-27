@@ -2,7 +2,8 @@
 // OUTSIDER: peças e serviços do orçamento. Quantidade, valor e desconto (%) se editam direto na linha; a busca de produto
 // (ErpProductSearch) fica fixa no topo, acima da tabela, e não desce conforme a lista cresce. Item com foto tem o
 // botão "Fotos (n)", que abre o carrossel (ErpPhotoViewer) como na busca. discount: false (OS feita no chat) tira a coluna
-// de desconto: na OS o desconto fica para o escritório, como no app.
+// de desconto: na OS o desconto fica para o escritório, como no app. Cada linha pinta pela situação do estoque, com a
+// legenda acima da tabela (itemColors.js): o disponível vem da lista da unidade já carregada para a busca (catalogCache).
 import { ref, computed, watch, inject } from 'vue';
 import { useI18n } from 'vue-i18n';
 import ErpAPI from 'dashboard/api/outsider/erp';
@@ -10,6 +11,15 @@ import Icon from 'dashboard/components-next/icon/Icon.vue';
 import ErpProductSearch from './ErpProductSearch.vue';
 import ErpPhotoViewer from '../products/ErpPhotoViewer.vue';
 import ErpPhotoThumb from '../products/ErpPhotoThumb.vue';
+import ErpItemLegend from './ErpItemLegend.vue';
+import { loadCatalog } from './catalogCache';
+import {
+  KINDS,
+  BELOW_MIN_CELL,
+  stockKind,
+  belowMin,
+  legendCounts,
+} from './itemColors';
 import { erpState } from '../erpStore';
 import {
   formatNumber,
@@ -55,6 +65,43 @@ watch(
   },
   { immediate: true }
 );
+
+// o disponível de cada código na unidade, da lista guardada (sem ir ao ERP); sem a lista, o que o item trouxe
+const stockByCode = ref(new Map());
+watch(
+  () => props.company,
+  async company => {
+    stockByCode.value = new Map();
+    if (!company) return;
+    try {
+      const catalog = await loadCatalog(company);
+      if (company !== props.company) return;
+      stockByCode.value = new Map(
+        catalog.products.map(product => [product.codigo, product.estoque])
+      );
+    } catch {
+      // sem a lista, as linhas ficam sem cor de estoque
+    }
+  },
+  { immediate: true }
+);
+const kindOf = item => {
+  const code = Number(item.codigo);
+  return stockKind(
+    item,
+    stockByCode.value.has(code) ? stockByCode.value.get(code) : item.estoque
+  );
+};
+const lowPrice = item => belowMin(item, parseNumber(item.preco));
+const legend = computed(() => {
+  const kinds = items.value.map(kindOf);
+  const keys = ['IN_STOCK', 'PARTIAL', 'NO_STOCK'];
+  if (items.value.some(item => Number(item.minimo) > 0)) {
+    keys.push('BELOW_MIN');
+    items.value.forEach(item => lowPrice(item) && kinds.push('BELOW_MIN'));
+  }
+  return legendCounts(keys, kinds);
+});
 
 const openPhotos = item =>
   viewerRef.value?.open({
@@ -119,6 +166,7 @@ defineExpose({ focusSearch: () => searchRef.value?.focus() });
     >
       <ErpProductSearch ref="searchRef" :company="props.company" @add="add" />
     </div>
+    <ErpItemLegend v-if="items.length" :entries="legend" class="px-1" />
     <div
       v-if="items.length"
       :class="ROW"
@@ -139,8 +187,12 @@ defineExpose({ focusSearch: () => searchRef.value?.focus() });
     <div
       v-for="(item, index) in items"
       :key="`${item.codigo}-${index}`"
-      :class="ROW"
-      class="px-1 py-1.5 border-b border-n-weak last:border-b-0"
+      :class="[ROW, KINDS[kindOf(item)]?.row]"
+      class="px-1 py-1.5 border-b rounded-md border-n-weak last:border-b-0"
+      :title="
+        kindOf(item) ? t(`OUTSIDER_ERP.ITEM_COLORS.${kindOf(item)}`) : undefined
+      "
+      :data-erp-item-color="kindOf(item) || ''"
     >
       <ErpPhotoThumb
         v-if="photoCounts[Number(item.codigo)]"
@@ -204,8 +256,11 @@ defineExpose({ focusSearch: () => searchRef.value?.focus() });
         :value="shown(item, 'preco')"
         inputmode="decimal"
         :aria-label="t('OUTSIDER_ERP.BUDGET.ITEMS.PRICE')"
+        :title="
+          lowPrice(item) ? t('OUTSIDER_ERP.ITEM_COLORS.BELOW_MIN') : undefined
+        "
         :disabled="readOnly"
-        :class="INPUT"
+        :class="[INPUT, lowPrice(item) && BELOW_MIN_CELL]"
         class="w-28 sm:w-full"
         @input="update(index, 'preco', $event.target.value)"
         @blur="normalize(index, 'preco')"

@@ -1134,6 +1134,7 @@ const LABEL =
         :key="`${view.kind}:${view.company}:${view.number}`"
         :items="items"
         :header="header"
+        :kind="viewKind"
         :company="view.company"
         :number="view.number"
         :conference="viewKind === 'orders' ? detail.conference || null : null"

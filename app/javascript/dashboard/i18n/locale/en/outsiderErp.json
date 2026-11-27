@@ -1803,6 +1803,16 @@
           "TOO_MANY": "Limit of 200 items per order."
         }
       }
+    },
+    "ITEM_COLORS": {
+      "TITLE": "Legend:",
+      "IN_STOCK": "In stock",
+      "PARTIAL": "Partial stock",
+      "NO_STOCK": "Out of stock",
+      "CONVERTED": "Converted to sales order",
+      "CONFERRED": "Checked",
+      "BELOW_MIN": "$ Below minimum",
+      "BELOW_MIN_HINT": "Below the ERP minimum price ({min})"
     }
   }
 }

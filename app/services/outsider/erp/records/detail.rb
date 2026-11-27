@@ -206,7 +206,8 @@ class Outsider::Erp::Records::Detail
   end
 
   def product_fields(company)
-    { 'descricao' => %w[Descricao DescricaoProduto Nome], 'tipo' => %w[Tipo], 'unidade' => %w[Unidade] }.map do |key, candidates|
+    { 'descricao' => %w[Descricao DescricaoProduto Nome], 'tipo' => %w[Tipo], 'unidade' => %w[Unidade],
+      'estoque' => %w[estoqueDisponivel estoque] }.map do |key, candidates|
       column = @schema.pick(company, 'produtos', candidates)
       column ? "P.#{S.column(column)} AS #{key}" : "NULL AS #{key}"
     end.join(', ')
@@ -217,6 +218,11 @@ class Outsider::Erp::Records::Detail
       'codigo' => row['codigo'].to_i, 'item' => row['item'].to_i, 'descricao' => row['descricao'].to_s.squish, 'servico' => row['tipo'].to_i == 1,
       'unidade' => row['unidade'].to_s.strip, 'quantidade' => row['quantidade'].to_f, 'unitario' => row['unitario'].to_f,
       'desconto' => row['desconto'].to_f, 'total' => row['total'].to_f.round(2)
-    }
+    }.merge(item_colors(row))
+  end
+
+  # para as cores do painel (itemColors.js): disponível da peça, preço mínimo do ERP e item da OS que virou pedido
+  def item_colors(row)
+    { 'estoque' => row['estoque']&.to_f, 'minimo' => row['minimo'].to_f, 'convertido' => @kind == 'orders' && row['pedido'].to_i.positive? }
   end
 end

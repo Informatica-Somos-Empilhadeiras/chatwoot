@@ -61,6 +61,8 @@ module Outsider::Erp::Records::DetailFields
   }.freeze
   ITEMS = {
     'item' => %w[CodigoItem], 'quantidade' => %w[Quantidade quantidade], 'unitario' => %w[PrecoUnitario precounitario],
-    'desconto' => %w[PercDesconto descperc], 'total' => %w[TotalLinha]
+    'desconto' => %w[PercDesconto descperc], 'total' => %w[TotalLinha],
+    # para as cores do painel: o preço mínimo que o ERP calculou para a linha e o pedido em que o item da OS virou
+    'minimo' => %w[precoVendaMinimo], 'pedido' => %w[Pedido]
   }.freeze
 end
