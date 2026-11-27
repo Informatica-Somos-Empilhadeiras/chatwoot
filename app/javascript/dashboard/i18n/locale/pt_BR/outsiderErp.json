@@ -989,17 +989,25 @@
       "MACHINE_SCOPE": "OS da máquina {name}",
       "CLEAR_MACHINE": "Mostrar todas as OS",
       "CANCEL_QUOTE": {
-        "BUTTON": "Cancelar orçamento",
-        "CONFIRM": "Cancelar o orçamento {number} no Mais Prático? Ele fica como CANCELADO e não volta para negociação por aqui.",
+        "CANCEL": {
+          "BUTTON": "Cancelar orçamento",
+          "CONFIRM": "Cancelar o orçamento {number} no Mais Prático? Ele fica como CANCELADO e não volta para negociação por aqui.",
+          "YES": "Sim, cancelar",
+          "DONE": "Orçamento cancelado no ERP."
+        },
+        "LOST": {
+          "BUTTON": "Marcar como perdido",
+          "CONFIRM": "Marcar o orçamento {number} como PERDIDO no Mais Prático (o cliente não fechou)? Ele não volta para negociação por aqui.",
+          "YES": "Sim, marcar como perdido",
+          "DONE": "Orçamento marcado como perdido no ERP."
+        },
         "KEEP": "Voltar",
-        "YES": "Sim, cancelar",
-        "DONE": "Orçamento cancelado no ERP.",
         "ERRORS": {
           "STATUS": "O orçamento não está mais em NEGOCIAÇÃO. Nada foi gravado.",
           "LINKED": "O orçamento já virou OS ou pedido. Nada foi gravado.",
           "IN_USE": "Alguém está com este orçamento aberto no Mais Prático. Nada foi gravado; tente de novo quando fechar lá.",
           "NOT_FOUND": "Orçamento não encontrado no ERP.",
-          "NOT_SAVED": "O ERP não confirmou o cancelamento. Abra o orçamento de novo e confira."
+          "NOT_SAVED": "O ERP não confirmou a mudança. Abra o orçamento de novo e confira."
         }
       }
     },

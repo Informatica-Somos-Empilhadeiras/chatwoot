@@ -1,6 +1,7 @@
-# OUTSIDER: "Cancelar orçamento" pelo painel da seção ERP. O Mais Prático não tem função nem rota para mudar a situação de
-# um orçamento da Somos, então a gravação é a mesma que o desktop deixa na tabela (como a conversão em OS faz ao fechar):
-# Status CANCELADO, o dia do status e o CodigoStatus que os orçamentos já cancelados da unidade usam. Só com a gravação de
+# OUTSIDER: "Cancelar orçamento" e "Marcar como perdido" pelo painel da seção ERP (as duas situações de encerramento do
+# Mais Prático além de FECHADO, que só a conversão em OS ou pedido põe). O Mais Prático não tem função nem rota para mudar a
+# situação de um orçamento da Somos, então a gravação é a mesma que o desktop deixa na tabela (como a conversão em OS faz
+# ao fechar): Status CANCELADO ou PERDIDO, o dia do status e o CodigoStatus que os orçamentos da unidade nessa situação usam. Só com a gravação de
 # orçamentos ligada, com o orçamento em NEGOCIAÇÃO, sem OS nem pedido e sem ninguém com ele aberto no Mais Prático; o
 # próprio UPDATE confere tudo de novo e a situação é lida de volta. Nada é apagado.
 class Outsider::Erp::QuoteCanceller
@@ -9,6 +10,7 @@ class Outsider::Erp::QuoteCanceller
   class Disabled < StandardError; end
 
   CANCELLED = 'CANCELADO'.freeze
+  STATUSES = [CANCELLED, 'PERDIDO'].freeze
   NEGOTIATION = Outsider::Erp::Orders::Sql::NEGOTIATION
   IN_USE_HOURS = Outsider::Erp::Orders::Sql::IN_USE_HOURS
 
@@ -19,15 +21,17 @@ class Outsider::Erp::QuoteCanceller
     @client = Outsider::Erp::Client.new(@settings)
   end
 
-  def call(company, number)
+  def call(company, number, status = CANCELLED)
     @company = company.to_s
     @number = number.to_i
+    @status = status.to_s.strip.upcase
     raise Disabled unless @settings.quote_write_enabled?
     raise ArgumentError, 'empresa' unless @settings.companies.include?(@company)
+    raise ArgumentError, 'status' unless STATUSES.include?(@status)
 
     check!(current)
     @client.query_execute(update_sql)
-    raise Invalid, 'not_saved' unless current&.dig('status').to_s.strip.upcase == CANCELLED
+    raise Invalid, 'not_saved' unless current&.dig('status').to_s.strip.upcase == @status
 
     record
   end
@@ -52,27 +56,27 @@ class Outsider::Erp::QuoteCanceller
   end
 
   def update_sql
-    sets = ["Q.`Status` = #{S.str(CANCELLED)}", 'Q.`DataStatus` = CURDATE()']
+    sets = ["Q.`Status` = #{S.str(@status)}", 'Q.`DataStatus` = CURDATE()']
     sets << "Q.`CodigoStatus` = #{S.int(status_code)}" if status_code
     "UPDATE #{table} Q SET #{sets.join(', ')} WHERE Q.`codigoorcamento` = #{S.int(@number)} AND Q.`Status` = #{S.str(NEGOTIATION)} " \
       "AND IFNULL(Q.`OrdemServico`, 0) = 0 AND IFNULL(Q.`Pedido`, 0) = 0 AND #{in_use_sql} = 0"
   end
 
-  # o código que o próprio Mais Prático põe nos cancelados desta unidade (o mais usado); sem nenhum, a coluna fica como está
+  # o código que o próprio Mais Prático põe nessa situação nesta unidade (o mais usado); sem nenhum, a coluna fica como está
   def status_code
     return @status_code if defined?(@status_code)
 
-    row = run("SELECT Q.`CodigoStatus` AS codigo FROM #{table} Q WHERE Q.`Status` = #{S.str(CANCELLED)} AND Q.`CodigoStatus` IS NOT NULL " \
+    row = run("SELECT Q.`CodigoStatus` AS codigo FROM #{table} Q WHERE Q.`Status` = #{S.str(@status)} AND Q.`CodigoStatus` IS NOT NULL " \
               'GROUP BY Q.`CodigoStatus` ORDER BY COUNT(*) DESC LIMIT 1').first
     @status_code = row && row['codigo'].to_i
   end
 
-  # o rascunho do chat desse orçamento (se houver) guarda quem cancelou e quando
+  # o rascunho do chat desse orçamento (se houver) guarda quem encerrou, como e quando
   def record
     budget = Outsider::Erp::Budget.where(account_id: @account.id, company: @company, erp_number: @number).order(:id).last
-    budget&.update_columns(erp_result: budget.erp_result.to_h.merge('cancelled_at' => Time.current.iso8601, 'cancelled_by' => @user&.id), # rubocop:disable Rails/SkipsModelValidations
-                           updated_at: Time.current)
-    Rails.logger.info("[Outsider::Erp] conta #{@account.id} usuário #{@user&.id} orçamento #{@company}/#{@number} cancelado")
+    closed = { 'cancelled_at' => Time.current.iso8601, 'cancelled_by' => @user&.id, 'cancelled_status' => @status }
+    budget&.update_columns(erp_result: budget.erp_result.to_h.merge(closed), updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
+    Rails.logger.info("[Outsider::Erp] conta #{@account.id} usuário #{@user&.id} orçamento #{@company}/#{@number} #{@status}")
     true
   end
 

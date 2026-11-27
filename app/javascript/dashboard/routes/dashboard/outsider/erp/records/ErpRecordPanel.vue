@@ -296,14 +296,14 @@ const TAB_FIELDS = {
 const tabs = computed(() => TABS[viewKind.value] || null);
 const tab = ref('summary');
 const itemsEditing = ref(false);
-// Cancelar orçamento: a confirmação aberta no painel
-const cancelling = ref(false);
+// Encerrar orçamento: a situação escolhida (CANCELADO ou PERDIDO) com a confirmação aberta no painel; '' fechada
+const cancelling = ref('');
 watch(
   () => cacheKey(view.value),
   () => {
     tab.value = 'summary';
     itemsEditing.value = false;
-    cancelling.value = false;
+    cancelling.value = '';
   }
 );
 const visible = part => !tabs.value || tab.value === part;
@@ -395,7 +395,7 @@ const startEdit = step =>
     });
   });
 
-// Cancelar orçamento: mesma regra da edição (NEGOCIAÇÃO, fechado no Mais Prático) e ainda sem OS nem pedido; confirma
+// Cancelar orçamento ou marcar como perdido: mesma regra da edição (NEGOCIAÇÃO, fechado no Mais Prático) e ainda sem OS nem pedido; confirma
 // antes, aqui mesmo no painel
 const cancellable = computed(
   () =>
@@ -411,12 +411,24 @@ const cancelBlocked = computed(() =>
     ? t('OUTSIDER_ERP.RECORDS.EDIT.IN_USE', { name: edit.value.in_use_by })
     : ''
 );
+const CLOSE_TEXT = { CANCELADO: 'CANCEL', PERDIDO: 'LOST' };
+const closeText = key =>
+  t(
+    `OUTSIDER_ERP.RECORDS.CANCEL_QUOTE.${CLOSE_TEXT[cancelling.value]}.${key}`,
+    {
+      number: view.value.number,
+    }
+  );
 const cancelQuote = () =>
   run('cancel', async () => {
     try {
-      await ErpAPI.cancelQuote(view.value.company, view.value.number);
-      useAlert(t('OUTSIDER_ERP.RECORDS.CANCEL_QUOTE.DONE'));
-      cancelling.value = false;
+      await ErpAPI.cancelQuote(
+        view.value.company,
+        view.value.number,
+        cancelling.value
+      );
+      useAlert(closeText('DONE'));
+      cancelling.value = '';
       refresh();
     } catch (error) {
       const reason = error?.response?.data?.reason;
@@ -745,27 +757,39 @@ const LABEL =
           v-if="cancellable && !cancelling"
           size="sm"
           variant="faded"
+          color="amber"
+          icon="i-lucide-thumbs-down"
+          :label="t('OUTSIDER_ERP.RECORDS.CANCEL_QUOTE.LOST.BUTTON')"
+          :disabled="!!cancelBlocked"
+          :title="cancelBlocked"
+          data-erp-lose-quote
+          @click="cancelling = 'PERDIDO'"
+        />
+        <Button
+          v-if="cancellable && !cancelling"
+          size="sm"
+          variant="faded"
           color="ruby"
           icon="i-lucide-ban"
-          :label="t('OUTSIDER_ERP.RECORDS.CANCEL_QUOTE.BUTTON')"
+          :label="t('OUTSIDER_ERP.RECORDS.CANCEL_QUOTE.CANCEL.BUTTON')"
           :disabled="!!cancelBlocked"
           :title="cancelBlocked"
           data-erp-cancel-quote
-          @click="cancelling = true"
+          @click="cancelling = 'CANCELADO'"
         />
       </div>
       <div
         v-if="detail && viewKind === 'quotes' && cancelling"
-        class="flex flex-col gap-2 p-3 mt-3 text-sm rounded-lg bg-n-ruby-2 text-n-ruby-11"
+        class="flex flex-col gap-2 p-3 mt-3 text-sm rounded-lg"
+        :class="
+          cancelling === 'PERDIDO'
+            ? 'bg-n-amber-2 text-n-amber-11'
+            : 'bg-n-ruby-2 text-n-ruby-11'
+        "
         data-erp-cancel-quote-confirm
+        :data-erp-cancel-quote-status="cancelling"
       >
-        <p class="mb-0">
-          {{
-            t('OUTSIDER_ERP.RECORDS.CANCEL_QUOTE.CONFIRM', {
-              number: view.number,
-            })
-          }}
-        </p>
+        <p class="mb-0">{{ closeText('CONFIRM') }}</p>
         <div class="flex flex-wrap justify-end gap-2">
           <Button
             size="sm"
@@ -773,13 +797,15 @@ const LABEL =
             color="slate"
             :label="t('OUTSIDER_ERP.RECORDS.CANCEL_QUOTE.KEEP')"
             :disabled="busy === 'cancel'"
-            @click="cancelling = false"
+            @click="cancelling = ''"
           />
           <Button
             size="sm"
-            color="ruby"
-            icon="i-lucide-ban"
-            :label="t('OUTSIDER_ERP.RECORDS.CANCEL_QUOTE.YES')"
+            :color="cancelling === 'PERDIDO' ? 'amber' : 'ruby'"
+            :icon="
+              cancelling === 'PERDIDO' ? 'i-lucide-thumbs-down' : 'i-lucide-ban'
+            "
+            :label="closeText('YES')"
             :is-loading="busy === 'cancel'"
             data-erp-cancel-quote-yes
             @click="cancelQuote"

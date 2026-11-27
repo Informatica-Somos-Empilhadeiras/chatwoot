@@ -989,17 +989,25 @@
       "MACHINE_SCOPE": "Service orders of machine {name}",
       "CLEAR_MACHINE": "Show all service orders",
       "CANCEL_QUOTE": {
-        "BUTTON": "Cancel quote",
-        "CONFIRM": "Cancel quote {number} in Mais Prático? It becomes CANCELADO and cannot go back to negotiation from here.",
+        "CANCEL": {
+          "BUTTON": "Cancel quote",
+          "CONFIRM": "Cancel quote {number} in Mais Prático? It becomes CANCELADO and cannot go back to negotiation from here.",
+          "YES": "Yes, cancel",
+          "DONE": "Quote cancelled in the ERP."
+        },
+        "LOST": {
+          "BUTTON": "Mark as lost",
+          "CONFIRM": "Mark quote {number} as PERDIDO in Mais Prático (the customer did not close)? It cannot go back to negotiation from here.",
+          "YES": "Yes, mark as lost",
+          "DONE": "Quote marked as lost in the ERP."
+        },
         "KEEP": "Back",
-        "YES": "Yes, cancel",
-        "DONE": "Quote cancelled in the ERP.",
         "ERRORS": {
           "STATUS": "The quote is no longer in NEGOCIAÇÃO. Nothing was saved.",
           "LINKED": "The quote already became a service order or a sales order. Nothing was saved.",
           "IN_USE": "Someone has this quote open in Mais Prático. Nothing was saved; try again once it is closed there.",
           "NOT_FOUND": "Quote not found in the ERP.",
-          "NOT_SAVED": "The ERP did not confirm the cancellation. Open the quote again and check."
+          "NOT_SAVED": "The ERP did not confirm the change. Open the quote again and check."
         }
       }
     },
