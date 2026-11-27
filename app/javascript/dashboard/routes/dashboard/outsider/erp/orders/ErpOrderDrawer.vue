@@ -1,7 +1,7 @@
 <script setup>
-// OUTSIDER: gaveta da Nova OS feita no chat (Outsider::Erp::OrderDraft), no mesmo jeito da gaveta do orçamento:
-// rascunho que salva sozinho a cada mudança (cliente, máquina, tipo, técnico, datas, classe, defeitos, peças e
-// serviços), "Gravar no ERP" grava no Sidekiq e a gaveta acompanha; parou no meio: "Tentar de novo" continua a mesma OS.
+// OUTSIDER: gaveta da Nova OS feita no chat (Outsider::Erp::OrderDraft), no mesmo jeito da gaveta do orçamento: rascunho
+// por etapas (ErpStepper: 1 Cliente e atendimento, 2 Máquina e defeito, 3 Peças e serviços, 4 Revisão) que salva sozinho
+// a cada mudança e lembra a etapa neste navegador; "Concluir e gravar no ERP", na revisão, grava no Sidekiq e a gaveta acompanha; parou no meio: "Tentar de novo" continua a mesma OS.
 // Gravada (Nova OS ou conversão): o número oficial e o que foi conferido no ERP (ErpOrderResult), "Cancelar OS" (só muda
 // a situação para CANCELADA) e o atalho para a OS na seção ERP.
 import { ref, computed, watch, nextTick, onBeforeUnmount } from 'vue';
@@ -16,22 +16,20 @@ import ErpPicker from '../components/ErpPicker.vue';
 import ErpBudgetItems from '../budgets/ErpBudgetItems.vue';
 import ErpOrderFields from './ErpOrderFields.vue';
 import ErpOrderResult from './ErpOrderResult.vue';
+import ErpOrderSummary from './ErpOrderSummary.vue';
+import ErpOrderReview from './ErpOrderReview.vue';
+import ErpStepper from '../components/ErpStepper.vue';
+import ErpStepCard from '../components/ErpStepCard.vue';
 import { erpTabs } from '../sidebar';
 import {
   ERP_ROUTE,
   erpState,
   companyName,
   formatDate,
-  formatMoney,
   withLoadingRetry,
 } from '../erpStore';
 import { parseNumber } from '../budgets/budgetHelpers';
-import {
-  draftChip,
-  orderErrorMessage,
-  orderReasonText,
-  orderTotals,
-} from './orderHelpers';
+import { draftChip, orderErrorMessage, orderReasonText } from './orderHelpers';
 
 const props = defineProps({
   contactId: { type: Number, default: null },
@@ -57,6 +55,10 @@ const picking = ref(false);
 const pickCompany = ref('');
 const pending = ref(null);
 const itemsRef = ref(null);
+const bodyRef = ref(null);
+// etapa aberta (0 a 3)
+const step = ref(0);
+const LAST_STEP = 3;
 
 const SAVE_DELAY = 800;
 const POLL_EVERY = 2000;
@@ -86,25 +88,47 @@ const title = computed(() =>
     : t('OUTSIDER_ERP.ORDER_DRAFT.DRAWER.NEW')
 );
 const chip = computed(() => (draft.value ? draftChip(t, draft.value) : null));
-const totals = computed(() => orderTotals(items.value));
 const erpUser = computed(() => options.value.erp_user);
 const errorText = computed(() => orderReasonText(t, draft.value?.error));
 const failedCheck = computed(() =>
   (draft.value?.checks || []).find(check => !check.ok)
 );
 
-// o que falta para gravar (o servidor confere tudo de novo, no ERP)
-const missing = computed(() => {
-  if (!draft.value || !canEdit.value) return '';
-  if (!draft.value.customer_code) return 'sem_cliente';
-  if (options.value.company && !erpUser.value) return 'usuario_erp';
-  if (options.value.machine_required && !Number(fields.value.maquina))
-    return 'maquina_obrigatoria';
-  if (!fields.value.tipo_atendimento) return 'tipo_atendimento';
-  if (!Number(fields.value.classe)) return 'classe';
-  if (!items.value.length) return 'sem_itens';
-  return '';
+// o que falta em cada etapa (o servidor confere tudo de novo, no ERP)
+const stepMissing = computed(() => {
+  if (!draft.value || !canEdit.value) return ['', '', '', ''];
+  let first = '';
+  if (!draft.value.customer_code) first = 'sem_cliente';
+  else if (options.value.company && !erpUser.value) first = 'usuario_erp';
+  else if (!fields.value.tipo_atendimento) first = 'tipo_atendimento';
+  else if (!Number(fields.value.classe)) first = 'classe';
+  return [
+    first,
+    options.value.machine_required && !Number(fields.value.maquina)
+      ? 'maquina_obrigatoria'
+      : '',
+    items.value.length ? '' : 'sem_itens',
+    '',
+  ];
 });
+const missing = computed(() => stepMissing.value.find(Boolean) || '');
+const steps = computed(() =>
+  ['CUSTOMER', 'MACHINE', 'ITEMS', 'REVIEW'].map((key, index) => ({
+    key: key.toLowerCase(),
+    title: t(`OUTSIDER_ERP.STEPS.ORDER.STEP_${key}`),
+    hint: t(`OUTSIDER_ERP.STEPS.ORDER.HINT_${key}`),
+    missing: stepMissing.value[index],
+  }))
+);
+const reviewMissing = computed(() =>
+  stepMissing.value.map(key => (key ? orderReasonText(t, key) : ''))
+);
+const isLastStep = computed(() => step.value === LAST_STEP);
+const showSubmit = computed(
+  () =>
+    (status.value === 'draft' || draft.value?.stuck) &&
+    (isLastStep.value || !!draft.value?.erp_number || !!draft.value?.stuck)
+);
 
 // a OS na seção ERP (aba OS aberta no perfil)
 const erpLink = computed(() =>
@@ -143,6 +167,44 @@ const fill = data => {
   }));
   saved = snapshot();
   saveState.value = 'saved';
+};
+
+// a etapa de cada rascunho fica neste navegador (sem ela, abre na primeira)
+const stepKey = id => `outsider-erp-order-step:${id}`;
+const savedStep = id => {
+  try {
+    const value = Number(window.localStorage.getItem(stepKey(id)));
+    return Number.isInteger(value) && value >= 0 && value <= LAST_STEP
+      ? value
+      : 0;
+  } catch {
+    return 0;
+  }
+};
+const rememberStep = () => {
+  if (!draft.value?.id) return;
+  try {
+    window.localStorage.setItem(stepKey(draft.value.id), String(step.value));
+  } catch {
+    // sem armazenamento: só não lembra a etapa
+  }
+};
+
+const go = async index => {
+  if (index < 0 || index > LAST_STEP) return;
+  // eslint-disable-next-line no-use-before-define
+  await saveNow();
+  step.value = index;
+  picking.value = false;
+  rememberStep();
+  nextTick(() => {
+    bodyRef.value?.scrollTo?.({ top: 0 });
+    if (index === 2) itemsRef.value?.focusSearch();
+  });
+};
+const next = () => {
+  if (canEdit.value && stepMissing.value[step.value]) return;
+  go(step.value + 1);
 };
 
 const loadOptions = async company => {
@@ -296,7 +358,6 @@ const applyCustomer = async (row, clearItems = false) => {
     ...payload(),
   });
   await loadOptions(row.empresa);
-  nextTick(() => itemsRef.value?.focusSearch());
 };
 
 const chooseCustomer = row => {
@@ -323,13 +384,15 @@ const open = async (draftOrId, { focus = false } = {}) => {
       data = response.data.draft;
     }
     fill(data);
+    step.value = data.customer_code ? savedStep(data.id) : 0;
     if (!isRecorded.value) await loadOptions(data.company);
     if (data.status === 'submitting' && !data.stuck) {
       polls = 0;
       poll();
     }
     if (canEdit.value && !data.customer_code) startPicking();
-    else if (focus) nextTick(() => itemsRef.value?.focusSearch());
+    else if (focus && step.value === 2)
+      nextTick(() => itemsRef.value?.focusSearch());
   } catch (error) {
     useAlert(orderErrorMessage(t, error));
     isOpen.value = false;
@@ -569,72 +632,81 @@ defineExpose({ open });
             </footer>
           </template>
 
-          <!-- rascunho (ou gravação em andamento) -->
+          <!-- rascunho (ou gravação em andamento), por etapas -->
           <template v-else>
-            <div class="flex-1 min-h-0 px-4 py-4 overflow-y-auto sm:px-6">
-              <div class="flex flex-col gap-4">
-                <p
-                  v-if="status === 'draft' && !draft.can_edit"
-                  class="flex items-center gap-2 p-3 mb-0 text-sm rounded-lg bg-n-alpha-2 text-n-slate-11"
-                >
-                  <Icon icon="i-lucide-lock" class="size-4 shrink-0" />
-                  {{
-                    t('OUTSIDER_ERP.ORDER_DRAFT.DRAWER.READ_ONLY', {
-                      user: draft.user?.name || '—',
-                    })
-                  }}
-                </p>
-                <p
-                  v-if="errorText && !isSubmitting"
-                  class="flex items-start gap-2 p-3 mb-0 text-sm rounded-lg bg-n-ruby-2 text-n-ruby-11"
-                  data-erp-order-error
-                >
-                  <Icon
-                    icon="i-lucide-circle-alert"
-                    class="mt-0.5 size-4 shrink-0"
-                  />
-                  <span>
-                    {{ t('OUTSIDER_ERP.ORDER_DRAFT.DRAWER.NOT_RECORDED') }}
+            <ErpStepper
+              :steps="steps"
+              :current="step"
+              :free="!canEdit"
+              @go="go"
+            />
+            <div
+              ref="bodyRef"
+              class="flex-1 min-h-0 px-4 py-4 overflow-y-auto sm:px-6 sm:py-5"
+            >
+              <div
+                class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]"
+              >
+                <div class="flex flex-col min-w-0 gap-3">
+                  <p
+                    v-if="status === 'draft' && !draft.can_edit"
+                    class="flex items-center gap-2 p-3 mb-0 text-sm rounded-lg bg-n-alpha-2 text-n-slate-11"
+                  >
+                    <Icon icon="i-lucide-lock" class="size-4 shrink-0" />
                     {{
-                      failedCheck
-                        ? orderReasonText(
-                            t,
-                            failedCheck.key,
-                            failedCheck.detail
-                          )
-                        : errorText
+                      t('OUTSIDER_ERP.ORDER_DRAFT.DRAWER.READ_ONLY', {
+                        user: draft.user?.name || '—',
+                      })
                     }}
-                  </span>
-                </p>
-                <p
-                  v-if="draft.erp_number"
-                  class="p-3 mb-0 text-sm rounded-lg bg-n-amber-2 text-n-amber-11"
-                >
-                  {{
-                    t('OUTSIDER_ERP.ORDER_DRAFT.DRAWER.HALF_DONE', {
-                      number: draft.erp_number,
-                    })
-                  }}
-                </p>
+                  </p>
+                  <p
+                    v-if="errorText && !isSubmitting"
+                    class="flex items-start gap-2 p-3 mb-0 text-sm rounded-lg bg-n-ruby-2 text-n-ruby-11"
+                    data-erp-order-error
+                  >
+                    <Icon
+                      icon="i-lucide-circle-alert"
+                      class="mt-0.5 size-4 shrink-0"
+                    />
+                    <span>
+                      {{ t('OUTSIDER_ERP.ORDER_DRAFT.DRAWER.NOT_RECORDED') }}
+                      {{
+                        failedCheck
+                          ? orderReasonText(
+                              t,
+                              failedCheck.key,
+                              failedCheck.detail
+                            )
+                          : errorText
+                      }}
+                    </span>
+                  </p>
+                  <p
+                    v-if="draft.erp_number"
+                    class="p-3 mb-0 text-sm rounded-lg bg-n-amber-2 text-n-amber-11"
+                  >
+                    {{
+                      t('OUTSIDER_ERP.ORDER_DRAFT.DRAWER.HALF_DONE', {
+                        number: draft.erp_number,
+                      })
+                    }}
+                  </p>
 
-                <ErpOrderFields
-                  v-model="fields"
-                  :company="draft.company"
-                  :customer="draft.customer_code"
-                  :options="options"
-                  :read-only="!canEdit"
-                  :missing="missing"
-                >
-                  <template #customer>
-                    <div class="flex flex-col gap-1">
-                      <span :class="LABEL">
-                        {{ t('OUTSIDER_ERP.ORDER_DRAFT.FIELDS.CUSTOMER') }}
-                      </span>
+                  <!-- 1: cliente e atendimento -->
+                  <template v-if="step === 0">
+                    <ErpStepCard
+                      icon="i-lucide-user-round"
+                      :title="t('OUTSIDER_ERP.STEPS.QUOTE.CUSTOMER_CARD')"
+                      :hint="t('OUTSIDER_ERP.STEPS.ORDER.CUSTOMER_HINT')"
+                    >
                       <div
-                        class="flex items-center gap-3 px-3 py-1.5 border rounded-xl border-n-weak bg-n-alpha-1"
+                        class="flex items-center gap-3 px-3 py-2.5 border rounded-xl border-n-weak bg-n-alpha-1"
+                        :class="{
+                          '!border-n-ruby-7': !draft.customer_code && canEdit,
+                        }"
                       >
                         <span
-                          class="flex items-center justify-center text-sm font-semibold rounded-lg shrink-0 size-8 bg-n-teal-3 text-n-teal-11"
+                          class="flex items-center justify-center text-sm font-semibold rounded-lg shrink-0 size-10 bg-n-teal-3 text-n-teal-11"
                         >
                           {{ initials }}
                         </span>
@@ -672,199 +744,239 @@ defineExpose({ open });
                           {{ t('OUTSIDER_ERP.BUDGET.CUSTOMER.CHANGE') }}
                         </button>
                       </div>
-                    </div>
-                  </template>
-                </ErpOrderFields>
 
-                <div v-if="picking" class="flex flex-col gap-2">
-                  <div
-                    class="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
-                  >
-                    <label :class="LABEL">
-                      {{ t('OUTSIDER_ERP.BUDGET.CUSTOMER.STEP_UNIT') }}
-                      <select v-model="pickCompany" :class="SELECT">
-                        <option
-                          v-for="db in orderCompanies"
-                          :key="db"
-                          :value="db"
+                      <div v-if="picking" class="flex flex-col gap-2">
+                        <div
+                          class="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
                         >
-                          {{ companyName(db) }}
-                        </option>
-                      </select>
-                    </label>
-                    <div class="flex flex-col min-w-0 gap-1">
-                      <span :class="LABEL">
-                        {{ t('OUTSIDER_ERP.BUDGET.CUSTOMER.STEP_CUSTOMER') }}
-                      </span>
-                      <ErpPicker
-                        v-if="pickCompany"
-                        :source="pickCompany"
-                        :search="searchCustomers"
-                        :row-key="row => `${row.empresa}:${row.codigo}`"
-                        :placeholder="
-                          t('OUTSIDER_ERP.CONTACT.FILTER_PLACEHOLDER')
-                        "
-                        :empty-text="t('OUTSIDER_ERP.CONTACT.NO_RESULTS')"
-                        @select="chooseCustomer"
-                      >
-                        <template #row="{ row }">
-                          <span
-                            class="text-xs font-medium truncate text-n-slate-12"
-                          >
-                            {{ row.nome }}
-                          </span>
-                          <span class="text-xs truncate text-n-slate-10">
+                          <label :class="LABEL">
+                            {{ t('OUTSIDER_ERP.BUDGET.CUSTOMER.STEP_UNIT') }}
+                            <select v-model="pickCompany" :class="SELECT">
+                              <option
+                                v-for="db in orderCompanies"
+                                :key="db"
+                                :value="db"
+                              >
+                                {{ companyName(db) }}
+                              </option>
+                            </select>
+                          </label>
+                          <div class="flex flex-col min-w-0 gap-1">
+                            <span :class="LABEL">
+                              {{
+                                t('OUTSIDER_ERP.BUDGET.CUSTOMER.STEP_CUSTOMER')
+                              }}
+                            </span>
+                            <ErpPicker
+                              v-if="pickCompany"
+                              :source="pickCompany"
+                              :search="searchCustomers"
+                              :row-key="row => `${row.empresa}:${row.codigo}`"
+                              :placeholder="
+                                t('OUTSIDER_ERP.CONTACT.FILTER_PLACEHOLDER')
+                              "
+                              :empty-text="t('OUTSIDER_ERP.CONTACT.NO_RESULTS')"
+                              @select="chooseCustomer"
+                            >
+                              <template #row="{ row }">
+                                <span
+                                  class="text-xs font-medium truncate text-n-slate-12"
+                                >
+                                  {{ row.nome }}
+                                </span>
+                                <span class="text-xs truncate text-n-slate-10">
+                                  {{
+                                    [
+                                      `#${row.codigo}`,
+                                      row.fantasia,
+                                      row.cidade &&
+                                        [row.cidade, row.uf]
+                                          .filter(Boolean)
+                                          .join('/'),
+                                      row.documento,
+                                    ]
+                                      .filter(Boolean)
+                                      .join(' · ')
+                                  }}
+                                </span>
+                              </template>
+                            </ErpPicker>
+                          </div>
+                        </div>
+                        <div
+                          v-if="pending"
+                          class="flex flex-wrap items-center gap-3 p-3 text-sm rounded-lg bg-n-amber-2 text-n-amber-11"
+                        >
+                          <Icon
+                            icon="i-lucide-triangle-alert"
+                            class="size-4 shrink-0"
+                          />
+                          <span class="flex-1 min-w-[12rem]">
                             {{
-                              [
-                                `#${row.codigo}`,
-                                row.fantasia,
-                                row.cidade &&
-                                  [row.cidade, row.uf]
-                                    .filter(Boolean)
-                                    .join('/'),
-                                row.documento,
-                              ]
-                                .filter(Boolean)
-                                .join(' · ')
+                              t('OUTSIDER_ERP.BUDGET.CUSTOMER.OTHER_UNIT', {
+                                company: companyName(pending.empresa),
+                              })
                             }}
                           </span>
-                        </template>
-                      </ErpPicker>
-                    </div>
-                  </div>
-                  <div
-                    v-if="pending"
-                    class="flex flex-wrap items-center gap-3 p-3 text-sm rounded-lg bg-n-amber-2 text-n-amber-11"
-                  >
-                    <Icon
+                          <button
+                            type="button"
+                            class="font-medium underline"
+                            @click="applyCustomer(pending, true)"
+                          >
+                            {{
+                              t('OUTSIDER_ERP.BUDGET.CUSTOMER.OTHER_UNIT_OK')
+                            }}
+                          </button>
+                          <button
+                            type="button"
+                            class="underline"
+                            @click="pending = null"
+                          >
+                            {{ t('OUTSIDER_ERP.CANCEL') }}
+                          </button>
+                        </div>
+                      </div>
+                    </ErpStepCard>
+
+                    <ErpStepCard
+                      icon="i-lucide-wrench"
+                      :title="t('OUTSIDER_ERP.STEPS.ORDER.SERVICE_CARD')"
+                      :hint="t('OUTSIDER_ERP.STEPS.ORDER.SERVICE_HINT')"
+                    >
+                      <ErpOrderFields
+                        v-model="fields"
+                        part="service"
+                        :company="draft.company"
+                        :customer="draft.customer_code"
+                        :options="options"
+                        :read-only="!canEdit"
+                        :missing="stepMissing[0]"
+                      />
+                    </ErpStepCard>
+                  </template>
+
+                  <!-- 2: máquina e defeito -->
+                  <template v-else-if="step === 1">
+                    <ErpStepCard
+                      icon="i-lucide-forklift"
+                      :title="t('OUTSIDER_ERP.STEPS.ORDER.MACHINE_CARD')"
+                      :hint="
+                        options.machine_required
+                          ? t('OUTSIDER_ERP.STEPS.ORDER.MACHINE_REQUIRED')
+                          : t('OUTSIDER_ERP.STEPS.ORDER.MACHINE_HINT')
+                      "
+                    >
+                      <ErpOrderFields
+                        v-model="fields"
+                        part="machine"
+                        :company="draft.company"
+                        :customer="draft.customer_code"
+                        :options="options"
+                        :read-only="!canEdit"
+                        :missing="stepMissing[1]"
+                      />
+                    </ErpStepCard>
+                    <ErpStepCard
                       icon="i-lucide-triangle-alert"
-                      class="size-4 shrink-0"
+                      :title="t('OUTSIDER_ERP.STEPS.ORDER.DEFECTS_CARD')"
+                      :hint="t('OUTSIDER_ERP.STEPS.ORDER.DEFECTS_HINT')"
+                    >
+                      <ErpOrderFields
+                        v-model="fields"
+                        part="defects"
+                        :company="draft.company"
+                        :customer="draft.customer_code"
+                        :options="options"
+                        :read-only="!canEdit"
+                      />
+                    </ErpStepCard>
+                  </template>
+
+                  <!-- 3: peças e serviços -->
+                  <ErpStepCard
+                    v-else-if="step === 2"
+                    icon="i-lucide-package"
+                    :title="t('OUTSIDER_ERP.ORDER_DRAFT.ITEMS.TITLE')"
+                    :hint="
+                      canEdit ? t('OUTSIDER_ERP.ORDER_DRAFT.ITEMS.HINT') : ''
+                    "
+                  >
+                    <ErpBudgetItems
+                      v-if="draft.customer_code"
+                      ref="itemsRef"
+                      v-model="items"
+                      :company="draft.company"
+                      :read-only="!canEdit"
+                      :discount="false"
                     />
-                    <span class="flex-1 min-w-[12rem]">
-                      {{
-                        t('OUTSIDER_ERP.BUDGET.CUSTOMER.OTHER_UNIT', {
-                          company: companyName(pending.empresa),
-                        })
-                      }}
-                    </span>
-                    <button
-                      type="button"
-                      class="font-medium underline"
-                      @click="applyCustomer(pending, true)"
-                    >
-                      {{ t('OUTSIDER_ERP.BUDGET.CUSTOMER.OTHER_UNIT_OK') }}
-                    </button>
-                    <button
-                      type="button"
-                      class="underline"
-                      @click="pending = null"
-                    >
-                      {{ t('OUTSIDER_ERP.CANCEL') }}
-                    </button>
-                  </div>
-                </div>
-
-                <section class="flex flex-col gap-2">
-                  <div
-                    class="flex flex-wrap items-baseline justify-between gap-2"
-                  >
-                    <h4
-                      class="mb-0 text-[11px] font-medium tracking-wide uppercase text-n-slate-10"
-                    >
-                      {{ t('OUTSIDER_ERP.ORDER_DRAFT.ITEMS.TITLE') }}
-                    </h4>
-                    <span v-if="canEdit" class="text-xs text-n-slate-10">
-                      {{ t('OUTSIDER_ERP.ORDER_DRAFT.ITEMS.HINT') }}
-                    </span>
-                  </div>
-                  <ErpBudgetItems
-                    v-if="draft.customer_code"
-                    ref="itemsRef"
-                    v-model="items"
-                    :company="draft.company"
-                    :read-only="!canEdit"
-                    :discount="false"
-                  />
-                  <p v-else class="mb-0 text-sm text-n-slate-10">
-                    {{ t('OUTSIDER_ERP.ORDER_DRAFT.ITEMS.CUSTOMER_FIRST') }}
-                  </p>
-                </section>
-
-                <div
-                  class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]"
-                >
-                  <div class="flex flex-col gap-2 text-sm">
-                    <label
-                      class="flex items-center gap-2 text-n-slate-12"
-                      :class="{ 'opacity-70': !canEdit }"
-                    >
-                      <input
-                        :checked="fields.agendar === true"
-                        type="checkbox"
-                        :disabled="!canEdit"
-                        @change="
-                          fields = { ...fields, agendar: $event.target.checked }
-                        "
-                      />
-                      {{ t('OUTSIDER_ERP.ORDER_DRAFT.FIELDS.SCHEDULE') }}
-                    </label>
-                    <p
-                      v-if="erpUser"
-                      class="mb-0 text-xs text-n-slate-11"
-                      data-erp-order-user
-                    >
-                      {{
-                        t('OUTSIDER_ERP.ORDER_DRAFT.DRAWER.WILL_RECORD_AS', {
-                          name: erpUser.nome || `#${erpUser.codigo}`,
-                          code: erpUser.codigo,
-                        })
-                      }}
+                    <p v-else class="mb-0 text-sm text-n-slate-10">
+                      {{ t('OUTSIDER_ERP.ORDER_DRAFT.ITEMS.CUSTOMER_FIRST') }}
                     </p>
-                    <p
-                      v-else-if="options.company"
-                      class="flex items-start gap-1.5 mb-0 text-xs text-n-amber-11"
-                    >
-                      <Icon
-                        icon="i-lucide-triangle-alert"
-                        class="size-3.5 shrink-0 mt-px"
-                      />
-                      {{ orderReasonText(t, 'usuario_erp') }}
-                    </p>
-                  </div>
-                  <div
-                    class="flex flex-col gap-1.5 p-4 text-sm border rounded-xl border-n-weak bg-n-alpha-1"
+                  </ErpStepCard>
+
+                  <!-- 4: revisão -->
+                  <ErpOrderReview
+                    v-else
+                    :draft="draft"
+                    :fields="fields"
+                    :items="items"
+                    :options="options"
+                    :missing="reviewMissing"
+                    @go="go"
                   >
-                    <div class="flex justify-between text-n-slate-11">
-                      <span>{{
-                        t('OUTSIDER_ERP.ORDER_DRAFT.TOTALS.PARTS')
-                      }}</span>
-                      <span class="tabular-nums">{{
-                        formatMoney(totals.parts)
-                      }}</span>
-                    </div>
-                    <div class="flex justify-between text-n-slate-11">
-                      <span>{{
-                        t('OUTSIDER_ERP.ORDER_DRAFT.TOTALS.SERVICES')
-                      }}</span>
-                      <span class="tabular-nums">{{
-                        formatMoney(totals.services)
-                      }}</span>
-                    </div>
-                    <div
-                      class="flex justify-between pt-1.5 mt-0.5 font-semibold border-t border-n-weak text-[15px] text-n-slate-12"
+                    <section
+                      class="flex flex-col gap-2 p-4 text-sm border rounded-xl border-n-weak bg-n-solid-1"
                     >
-                      <span>{{
-                        t('OUTSIDER_ERP.ORDER_DRAFT.TOTALS.TOTAL')
-                      }}</span>
-                      <span class="tabular-nums">{{
-                        formatMoney(totals.total)
-                      }}</span>
-                    </div>
-                    <span class="text-xs text-n-slate-10">
-                      {{ t('OUTSIDER_ERP.ORDER_DRAFT.TOTALS.HINT') }}
-                    </span>
-                  </div>
+                      <label
+                        class="flex items-center gap-2 text-n-slate-12"
+                        :class="{ 'opacity-70': !canEdit }"
+                      >
+                        <input
+                          :checked="fields.agendar === true"
+                          type="checkbox"
+                          :disabled="!canEdit"
+                          @change="
+                            fields = {
+                              ...fields,
+                              agendar: $event.target.checked,
+                            }
+                          "
+                        />
+                        {{ t('OUTSIDER_ERP.ORDER_DRAFT.FIELDS.SCHEDULE') }}
+                      </label>
+                      <p
+                        v-if="erpUser"
+                        class="mb-0 text-xs text-n-slate-11"
+                        data-erp-order-user
+                      >
+                        {{
+                          t('OUTSIDER_ERP.ORDER_DRAFT.DRAWER.WILL_RECORD_AS', {
+                            name: erpUser.nome || `#${erpUser.codigo}`,
+                            code: erpUser.codigo,
+                          })
+                        }}
+                      </p>
+                      <p
+                        v-else-if="options.company"
+                        class="flex items-start gap-1.5 mb-0 text-xs text-n-amber-11"
+                      >
+                        <Icon
+                          icon="i-lucide-triangle-alert"
+                          class="size-3.5 shrink-0 mt-px"
+                        />
+                        {{ orderReasonText(t, 'usuario_erp') }}
+                      </p>
+                    </section>
+                  </ErpOrderReview>
                 </div>
+                <ErpOrderSummary
+                  :draft="draft"
+                  :fields="fields"
+                  :items="items"
+                  :options="options"
+                  class="lg:sticky lg:top-0"
+                  :class="isLastStep ? '' : 'hidden lg:flex'"
+                />
               </div>
             </div>
 
@@ -878,12 +990,20 @@ defineExpose({ open });
                 <template v-else-if="!erpState.canCreateOrder">
                   {{ orderReasonText(t, 'order_write_disabled') }}
                 </template>
-                <template v-else-if="missing">
-                  {{ orderReasonText(t, missing) }}
+                <template v-else-if="stepMissing[step]">
+                  <span class="text-n-ruby-11" data-erp-step-missing>
+                    {{
+                      t('OUTSIDER_ERP.STEPS.MISSING', {
+                        what: orderReasonText(t, stepMissing[step]),
+                      })
+                    }}
+                  </span>
                 </template>
                 <template v-else>
                   {{
-                    t('OUTSIDER_ERP.ORDER_DRAFT.DRAWER.FOOTER', {
+                    t('OUTSIDER_ERP.STEPS.FOOTER', {
+                      current: step + 1,
+                      total: steps.length,
                       count: items.length,
                     })
                   }}
@@ -920,13 +1040,33 @@ defineExpose({ open });
                 @blur="confirmCancel = false"
               />
               <Button
-                v-if="status === 'draft' || draft.stuck"
+                v-if="step > 0"
+                size="sm"
+                variant="faded"
+                color="slate"
+                icon="i-lucide-arrow-left"
+                :label="t('OUTSIDER_ERP.STEPS.BACK')"
+                data-erp-step-back
+                @click="go(step - 1)"
+              />
+              <Button
+                v-if="!isLastStep"
+                size="sm"
+                trailing-icon
+                icon="i-lucide-arrow-right"
+                :label="t('OUTSIDER_ERP.STEPS.NEXT')"
+                :disabled="canEdit && !!stepMissing[step]"
+                data-erp-step-next
+                @click="next"
+              />
+              <Button
+                v-if="showSubmit"
                 size="sm"
                 icon="i-lucide-cloud-upload"
                 :label="
                   draft.erp_number || draft.stuck
                     ? t('OUTSIDER_ERP.ORDER_DRAFT.ACTIONS.SUBMIT_AGAIN')
-                    : t('OUTSIDER_ERP.ORDER_DRAFT.ACTIONS.SUBMIT')
+                    : t('OUTSIDER_ERP.STEPS.FINISH')
                 "
                 :is-loading="busy === 'submit'"
                 :disabled="

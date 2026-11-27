@@ -272,6 +272,13 @@ class ErpAPI extends ApiClient {
     );
   }
 
+  // OS gravada: a lista inteira de itens como ficou na tela (o servidor grava só a diferença)
+  updateOrderItems(company, number, items) {
+    return axios.put(`${this.url}/records/orders/${company}/${number}/items`, {
+      items,
+    });
+  }
+
   createOrderDraft(data) {
     return axios.post(`${this.url}/order_drafts`, data);
   }

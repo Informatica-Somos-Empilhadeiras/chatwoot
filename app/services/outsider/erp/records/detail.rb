@@ -89,9 +89,21 @@ class Outsider::Erp::Records::Detail
     when 'quotes'
       in_use = self.class.in_use?(header)
       { 'edit' => { 'allowed' => header['status'] == 'NEGOCIAÇÃO' && !in_use, 'in_use_by' => (header['em_uso_por'] if in_use) } }
-    when 'orders' then { 'editor' => editor(data), 'substatus_options' => substatus_options(data['company']), 'schedules' => schedules(data) }
+    when 'orders'
+      { 'editor' => editor(data), 'substatus_options' => substatus_options(data['company']), 'schedules' => schedules(data),
+        'items_edit' => items_edit(data) }
     else {}
     end
+  end
+
+  # itens da OS gravada: dá para editar só com "Nova OS pelo chat" ligada na unidade e a OS em NEGOCIAÇÃO, não liberada para
+  # a separação e fechada no Mais Prático (Outsider::Erp::Orders::ItemsEditor confere de novo ao gravar)
+  def items_edit(data)
+    return { 'enabled' => false } unless @settings.order_create_enabled? && @settings.order_company?(data['company'])
+
+    reason = Outsider::Erp::Orders::ItemsEditor.blocked_reason(data['header'], data['conference'])
+    { 'enabled' => true, 'allowed' => reason.empty?, 'reason' => reason.presence,
+      'in_use_by' => (data['header']['em_uso_por'] if reason == 'in_use') }
   end
 
   # os próximos agendamentos da OS nas agendas (Outsider::Erp::OrderScheduler), para o painel mostrar

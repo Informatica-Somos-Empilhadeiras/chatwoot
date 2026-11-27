@@ -110,6 +110,8 @@ Rails.application.routes.prepend do
               scope 'records/orders/:company/:number', constraints: { company: /[a-z0-9_]+/, number: /\d+/ } do
                 get 'conference', to: 'order_releases#show'
                 post 'release', to: 'order_releases#create'
+                # itens da OS gravada (só em NEGOCIAÇÃO e antes da liberação para a separação)
+                put 'items', to: 'order_items#update'
               end
               # OS feita no chat (Nova OS) e conversão de orçamento do ERP em OS
               resources :order_drafts, only: [:index, :show, :create, :update, :destroy] do

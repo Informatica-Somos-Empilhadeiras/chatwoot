@@ -1,15 +1,16 @@
 <script setup>
-// OUTSIDER: condições do orçamento (pagamento, gênero, frete, vendedor, prazos e observações) e o quadro de totais. Já
-// vêm com o padrão das Configurações; "Mais condições" abre o resto das "Demais Condições" do Mais Prático. "locked":
-// campos que não mudam (na edição de um orçamento já gravado: pagamento, gênero, frete e valor do frete ficam como no ERP).
+// OUTSIDER: condições do orçamento, em duas partes da tela por etapas: "sale" (gênero e vendedor, na etapa Cliente e
+// vendedor) e "payment" (pagamento e frete, prazos e garantia, observações, na etapa Pagamento e condições). Já vêm com o
+// padrão das Configurações; "Mais condições" abre o resto das "Demais Condições" do Mais Prático. Os totais ficam no
+// resumo da gaveta (ErpBudgetSummary). "locked": campos que não mudam (na edição de um orçamento já gravado: pagamento,
+// gênero, frete e valor do frete ficam como no ERP).
 import { ref, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
-import { formatMoney } from '../erpStore';
-import { budgetTotals } from './budgetHelpers';
+import ErpStepCard from '../components/ErpStepCard.vue';
 
 const props = defineProps({
-  items: { type: Array, default: () => [] },
+  part: { type: String, required: true },
   options: { type: Object, default: () => ({}) },
   readOnly: { type: Boolean, default: false },
   locked: { type: Array, default: () => [] },
@@ -26,9 +27,7 @@ const MORE = [
   'armazenagem',
   'cancelamento',
 ];
-const more = ref(
-  MORE.some(key => terms.value[key]) || Number(terms.value.frete_valor) > 0
-);
+const more = ref(MORE.some(key => terms.value[key]));
 
 const set = (key, value) => {
   terms.value = { ...terms.value, [key]: value };
@@ -59,10 +58,6 @@ const sellers = computed(() =>
   )
 );
 
-const totals = computed(() =>
-  budgetTotals(props.items, terms.value.frete_valor)
-);
-
 // formas de pagamento que o ERP não deixou ler: o motivo aparece embaixo, no lugar de só "Código 1"
 const paymentError = computed(() =>
   (props.options.payment_terms || []).length
@@ -76,12 +71,23 @@ const fixedGenero = computed(() =>
   generos.value.length === 1 ? generos.value[0].codigo : null
 );
 
-const SELECTS = computed(() => [
-  { key: 'forma_pagto', list: payments.value, pick: true },
-  { key: 'genero', list: generos.value, fixed: fixedGenero.value },
-  { key: 'tipo_frete', list: props.options.fretes || [] },
-  { key: 'vendedor', list: sellers.value, pick: true },
-]);
+const SELECTS = computed(() =>
+  props.part === 'sale'
+    ? [
+        { key: 'vendedor', list: sellers.value, pick: true },
+        { key: 'genero', list: generos.value, fixed: fixedGenero.value },
+      ]
+    : [
+        { key: 'forma_pagto', list: payments.value, pick: true },
+        { key: 'tipo_frete', list: props.options.fretes || [] },
+      ]
+);
+// o que falta e fica em vermelho (o rodapé diz o motivo)
+const bad = field =>
+  field.pick &&
+  !props.readOnly &&
+  !Number(terms.value[field.key]) &&
+  '!outline-n-ruby-9';
 
 const INPUT =
   '!mb-0 w-full h-9 px-2.5 text-sm rounded-lg reset-base bg-n-solid-1 text-n-slate-12 outline outline-1 -outline-offset-1 outline-n-slate-6 focus:outline-n-brand disabled:opacity-70';
@@ -90,25 +96,73 @@ const LABEL =
 </script>
 
 <template>
-  <div class="flex flex-col gap-4 lg:flex-row lg:items-start">
-    <div class="flex flex-col flex-1 min-w-0 gap-3">
-      <h4 class="mb-0 text-base font-medium text-n-slate-12">
-        {{ t('OUTSIDER_ERP.BUDGET.TERMS.TITLE') }}
-        <span class="text-xs font-normal text-n-slate-10">
-          · {{ t('OUTSIDER_ERP.BUDGET.TERMS.DEFAULTS') }}
-        </span>
-      </h4>
-      <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+  <div v-if="part === 'sale'" class="grid gap-3 sm:grid-cols-2">
+    <label v-for="field in SELECTS" :key="field.key" :class="LABEL">
+      <span>
+        {{ t(`OUTSIDER_ERP.BUDGET.TERMS.${field.key.toUpperCase()}`) }}
+        <span v-if="field.pick" class="text-n-ruby-11">*</span>
+      </span>
+      <select
+        v-if="field.list.length"
+        :value="field.fixed ?? terms[field.key] ?? (field.pick ? 0 : '')"
+        :disabled="
+          readOnly || locked.includes(field.key) || field.fixed != null
+        "
+        :class="[INPUT, bad(field)]"
+        class="normal-case !pr-7 bg-[right_-1.25rem_center]"
+        :data-erp-term="field.key"
+        @change="set(field.key, Number($event.target.value))"
+      >
+        <option v-if="field.pick" :value="0">
+          {{ t('OUTSIDER_ERP.BUDGET.TERMS.PICK') }}
+        </option>
+        <option
+          v-for="item in field.list"
+          :key="item.codigo"
+          :value="item.codigo"
+        >
+          {{ item.descricao || item.codigo }}
+        </option>
+      </select>
+      <input
+        v-else
+        :value="terms[field.key]"
+        type="number"
+        min="0"
+        :disabled="readOnly || locked.includes(field.key)"
+        :placeholder="t('OUTSIDER_ERP.BUDGET.TERMS.CODE_PLACEHOLDER')"
+        :class="[INPUT, bad(field)]"
+        class="normal-case"
+        @input="set(field.key, Number($event.target.value) || null)"
+      />
+    </label>
+  </div>
+
+  <div v-else class="flex flex-col gap-4">
+    <ErpStepCard
+      icon="i-lucide-credit-card"
+      :title="t('OUTSIDER_ERP.STEPS.QUOTE.PAYMENT_CARD')"
+      :hint="
+        locked.includes('forma_pagto')
+          ? t('OUTSIDER_ERP.STEPS.QUOTE.PAYMENT_LOCKED')
+          : t('OUTSIDER_ERP.BUDGET.TERMS.DEFAULTS')
+      "
+    >
+      <div class="grid gap-3 sm:grid-cols-3">
         <label v-for="field in SELECTS" :key="field.key" :class="LABEL">
-          {{ t(`OUTSIDER_ERP.BUDGET.TERMS.${field.key.toUpperCase()}`) }}
+          <span>
+            {{ t(`OUTSIDER_ERP.BUDGET.TERMS.${field.key.toUpperCase()}`) }}
+            <span v-if="field.pick" class="text-n-ruby-11">*</span>
+          </span>
           <select
             v-if="field.list.length"
             :value="field.fixed ?? terms[field.key] ?? (field.pick ? 0 : '')"
             :disabled="
               readOnly || locked.includes(field.key) || field.fixed != null
             "
-            :class="INPUT"
+            :class="[INPUT, locked.includes(field.key) ? '' : bad(field)]"
             class="normal-case !pr-7 bg-[right_-1.25rem_center]"
+            :data-erp-term="field.key"
             @change="set(field.key, Number($event.target.value))"
           >
             <option v-if="field.pick" :value="0">
@@ -129,9 +183,20 @@ const LABEL =
             min="0"
             :disabled="readOnly || locked.includes(field.key)"
             :placeholder="t('OUTSIDER_ERP.BUDGET.TERMS.CODE_PLACEHOLDER')"
-            :class="INPUT"
+            :class="[INPUT, locked.includes(field.key) ? '' : bad(field)]"
             class="normal-case"
             @input="set(field.key, Number($event.target.value) || null)"
+          />
+        </label>
+        <label :class="LABEL">
+          {{ t('OUTSIDER_ERP.BUDGET.TERMS.FRETE_VALOR') }}
+          <input
+            :value="terms.frete_valor"
+            inputmode="decimal"
+            :disabled="readOnly || locked.includes('frete_valor')"
+            :class="INPUT"
+            class="text-right normal-case"
+            @input="set('frete_valor', $event.target.value)"
           />
         </label>
       </div>
@@ -144,8 +209,14 @@ const LABEL =
           t('OUTSIDER_ERP.BUDGET.TERMS.PAYMENT_ERROR', { error: paymentError })
         }}
       </p>
+    </ErpStepCard>
 
-      <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+    <ErpStepCard
+      icon="i-lucide-calendar-clock"
+      :title="t('OUTSIDER_ERP.STEPS.QUOTE.TERMS_CARD')"
+      :hint="t('OUTSIDER_ERP.STEPS.QUOTE.TERMS_HINT')"
+    >
+      <div class="grid gap-3 sm:grid-cols-3">
         <label
           v-for="key in ['prazo_entrega', 'validade', 'garantia']"
           :key="key"
@@ -161,18 +232,17 @@ const LABEL =
             @input="set(key, $event.target.value)"
           />
         </label>
-        <button
-          v-if="!more"
-          type="button"
-          class="flex items-center self-end gap-1 h-9 text-sm font-medium text-n-brand hover:underline"
-          @click="more = true"
-        >
-          <Icon icon="i-lucide-plus" class="size-4" />
-          {{ t('OUTSIDER_ERP.BUDGET.TERMS.MORE') }}
-        </button>
       </div>
-
-      <div v-if="more" class="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <button
+        v-if="!more"
+        type="button"
+        class="flex items-center self-start gap-1 p-0 text-sm font-medium text-n-brand hover:underline"
+        @click="more = true"
+      >
+        <Icon icon="i-lucide-plus" class="size-4" />
+        {{ t('OUTSIDER_ERP.STEPS.QUOTE.MORE') }}
+      </button>
+      <div v-else class="grid grid-cols-2 gap-3 md:grid-cols-3">
         <label v-for="key in MORE" :key="key" :class="LABEL">
           {{ t(`OUTSIDER_ERP.BUDGET.TERMS.${key.toUpperCase()}`) }}
           <input
@@ -184,66 +254,23 @@ const LABEL =
             @input="set(key, $event.target.value)"
           />
         </label>
-        <label :class="LABEL">
-          {{ t('OUTSIDER_ERP.BUDGET.TERMS.FRETE_VALOR') }}
-          <input
-            :value="terms.frete_valor"
-            inputmode="decimal"
-            :disabled="readOnly || locked.includes('frete_valor')"
-            :class="INPUT"
-            class="text-right normal-case"
-            @input="set('frete_valor', $event.target.value)"
-          />
-        </label>
       </div>
+    </ErpStepCard>
 
-      <label :class="LABEL">
-        {{ t('OUTSIDER_ERP.BUDGET.TERMS.OBSERVACOES') }}
-        <textarea
-          :value="terms.observacoes"
-          rows="2"
-          maxlength="2000"
-          :disabled="readOnly"
-          class="!mb-0 w-full px-2.5 py-2 text-sm normal-case rounded-lg reset-base bg-n-solid-1 text-n-slate-12 outline outline-1 -outline-offset-1 outline-n-slate-6 focus:outline-n-brand disabled:opacity-70"
-          @input="set('observacoes', $event.target.value)"
-        />
-      </label>
-    </div>
-
-    <aside
-      class="flex flex-col gap-1.5 p-4 text-sm border lg:w-72 shrink-0 rounded-xl border-n-weak bg-n-alpha-1"
+    <ErpStepCard
+      icon="i-lucide-notebook-pen"
+      :title="t('OUTSIDER_ERP.STEPS.QUOTE.NOTES_CARD')"
+      :hint="t('OUTSIDER_ERP.STEPS.QUOTE.NOTES_HINT')"
     >
-      <div class="flex justify-between text-n-slate-11">
-        <span>{{ t('OUTSIDER_ERP.BUDGET.TOTALS.PARTS') }}</span>
-        <span class="tabular-nums">{{ formatMoney(totals.parts) }}</span>
-      </div>
-      <div class="flex justify-between text-n-slate-11">
-        <span>{{ t('OUTSIDER_ERP.BUDGET.TOTALS.SERVICES') }}</span>
-        <span class="tabular-nums">{{ formatMoney(totals.services) }}</span>
-      </div>
-      <div v-if="totals.discounts" class="flex justify-between text-n-slate-11">
-        <span>{{ t('OUTSIDER_ERP.BUDGET.TOTALS.DISCOUNTS') }}</span>
-        <span class="tabular-nums text-n-ruby-11">
-          − {{ formatMoney(totals.discounts) }}
-        </span>
-      </div>
-      <div v-if="totals.freight" class="flex justify-between text-n-slate-11">
-        <span>{{ t('OUTSIDER_ERP.BUDGET.TOTALS.FREIGHT') }}</span>
-        <span class="tabular-nums">{{ formatMoney(totals.freight) }}</span>
-      </div>
-      <div
-        class="flex items-baseline justify-between pt-2 mt-1 border-t border-n-weak"
-      >
-        <strong class="text-n-slate-12">{{
-          t('OUTSIDER_ERP.BUDGET.TOTALS.TOTAL')
-        }}</strong>
-        <strong class="text-lg tabular-nums text-n-slate-12">
-          {{ formatMoney(totals.total) }}
-        </strong>
-      </div>
-      <p class="mt-1 mb-0 text-xs text-n-slate-10">
-        {{ t('OUTSIDER_ERP.BUDGET.TOTALS.TAXES') }}
-      </p>
-    </aside>
+      <textarea
+        :value="terms.observacoes"
+        rows="3"
+        maxlength="2000"
+        :disabled="readOnly"
+        :aria-label="t('OUTSIDER_ERP.BUDGET.TERMS.OBSERVACOES')"
+        class="!mb-0 w-full px-2.5 py-2 text-sm normal-case rounded-lg reset-base bg-n-solid-1 text-n-slate-12 outline outline-1 -outline-offset-1 outline-n-slate-6 focus:outline-n-brand disabled:opacity-70"
+        @input="set('observacoes', $event.target.value)"
+      />
+    </ErpStepCard>
   </div>
 </template>

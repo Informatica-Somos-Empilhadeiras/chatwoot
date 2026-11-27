@@ -24,7 +24,8 @@ module Outsider::Erp::Records::DetailFields
         'tecnico' => %w[Tecnico], 'vendedor' => %w[Vendedor], 'previsao' => %w[DataPrevisao], 'entrega' => %w[DataEntrega],
         'validade' => %w[DataValidade], 'serie' => %w[NSerie], 'horimetro' => %w[Horimetro], 'garantia' => %w[Garantia],
         'defeitos' => %w[Defeitos], 'acessorios' => %w[Acessorios], 'equipamento' => %w[Modelo DescricaoMaquina Equipamento],
-        'orcamento' => %w[Orcamento], 'pedido' => %w[Pedido], 'produtos' => %w[TotalProdutos], 'servicos' => %w[TotalServicos]
+        'orcamento' => %w[Orcamento], 'pedido' => %w[Pedido], 'produtos' => %w[TotalProdutos], 'servicos' => %w[TotalServicos],
+        'em_uso' => %w[EmUtilizacao], 'em_uso_por' => %w[NomeUserEmUtilizacao], 'em_uso_desde' => %w[DataEmUtilizacao]
       }
     },
     'sales' => {

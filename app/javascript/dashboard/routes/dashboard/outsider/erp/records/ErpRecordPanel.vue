@@ -6,7 +6,9 @@
 // (ErpQuoteConvertDialog, em NEGOCIAÇÃO, sem OS e sem pedido, na unidade liberada). OS: a edição de sempre
 // (ErpOrderEditor), travada quando a OS está fechada. Pedido: técnico e OS informados no chat (ErpSaleAttribution, só
 // no Chatwoot). Notas (NF-e, NFS-e): só leitura. Um nó da corrente troca o
-// painel aqui mesmo (sem mudar de aba), com "Voltar" para o registro anterior.
+// painel aqui mesmo (sem mudar de aba), com "Voltar" para o registro anterior. Orçamento e OS ficam em abas (Resumo,
+// Itens, Pagamento e condições ou Máquina e defeito, Linha do tempo), cada uma com "Editar esta parte": no orçamento
+// abre a gaveta na etapa daquela parte; na OS, os itens se editam ali (ErpOrderItemsEditor) e o resto no editor da OS.
 import { ref, computed, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
@@ -27,6 +29,7 @@ import ErpDocumentSendDialog from '../components/ErpDocumentSendDialog.vue';
 import ErpClientChat from './ErpClientChat.vue';
 import ErpOrderScheduleDialog from '../components/ErpOrderScheduleDialog.vue';
 import ErpQuoteConvertDialog from '../orders/ErpQuoteConvertDialog.vue';
+import ErpOrderItemsEditor from './ErpOrderItemsEditor.vue';
 import { isNegotiation } from '../orders/orderHelpers';
 import { useOrderReady } from '../components/orderReady';
 import { fetchCloud, cloudKey, CLOUD_KINDS } from './invoiceCloud';
@@ -270,6 +273,51 @@ const longTexts = computed(() =>
   ].filter(([, value]) => String(value || '').trim())
 );
 
+// ---- abas (só orçamento e OS): cada dado mora numa aba; o que não está listado fica no Resumo ----
+const TABS = {
+  quotes: ['summary', 'items', 'terms', 'timeline'],
+  orders: ['summary', 'items', 'machine', 'timeline'],
+};
+const TAB_FIELDS = {
+  quotes: {
+    terms: ['PAYMENT', 'VALIDITY', 'DELIVERY_TIME', 'WARRANTY', 'NOTES'],
+  },
+  orders: {
+    machine: [
+      'EQUIPMENT',
+      'SERIES',
+      'HOURMETER',
+      'DEFECTS',
+      'ACCESSORIES',
+      'NOTES',
+    ],
+  },
+};
+const tabs = computed(() => TABS[viewKind.value] || null);
+const tab = ref('summary');
+const itemsEditing = ref(false);
+watch(
+  () => cacheKey(view.value),
+  () => {
+    tab.value = 'summary';
+    itemsEditing.value = false;
+  }
+);
+const visible = part => !tabs.value || tab.value === part;
+const fieldTab = key => {
+  const groups = TAB_FIELDS[viewKind.value] || {};
+  return (
+    Object.keys(groups).find(group => groups[group].includes(key)) || 'summary'
+  );
+};
+const inTab = (list, part) =>
+  tabs.value ? list.filter(([key]) => fieldTab(key) === part) : list;
+const tabLabel = part =>
+  t(
+    `OUTSIDER_ERP.STEPS.RECORD.TAB_${part.toUpperCase()}`,
+    part === 'items' ? { count: items.value.length } : {}
+  );
+
 const accountId = computed(() => route.params.accountId);
 const chatUrl = computed(() => {
   if (detail.value?.conversation_id)
@@ -330,7 +378,7 @@ const ensureBudget = async () => {
   return data.budget;
 };
 
-const startEdit = () =>
+const startEdit = step =>
   run('edit', async () => {
     const { data } = await ErpAPI.reviseBudget({
       company: view.value.company,
@@ -338,7 +386,10 @@ const startEdit = () =>
       contact_id: detail.value.contact_id || undefined,
     });
     detail.value = { ...detail.value, budget_id: data.budget.id };
-    drawerRef.value?.open(data.budget, { focus: true });
+    drawerRef.value?.open(data.budget, {
+      focus: true,
+      step: typeof step === 'number' ? step : undefined,
+    });
   });
 
 // Converter em OS: como no desktop, só orçamento em NEGOCIAÇÃO que ainda não virou OS nem pedido (a tela confere de novo)
@@ -479,6 +530,66 @@ const copy = () =>
   });
 
 const orderLocked = computed(() => isOrderLocked(detail.value?.editor));
+const orderEditable = computed(
+  () =>
+    erpState.ordersEnabled &&
+    erpState.canEdit &&
+    !orderLocked.value &&
+    !!detail.value?.editor
+);
+
+// itens da OS gravada: função "Nova OS pelo chat" ligada na unidade + "Usa" no perfil; o motivo quando a OS não deixa
+const itemsEdit = computed(() => detail.value?.items_edit || {});
+const itemsEditShown = computed(
+  () =>
+    viewKind.value === 'orders' &&
+    itemsEdit.value.enabled &&
+    erpState.canCreateOrder
+);
+const itemsBlocked = computed(() => {
+  const reason = itemsEdit.value.reason;
+  if (!reason) return '';
+  return t(`OUTSIDER_ERP.STEPS.ITEMS_EDIT.BLOCKED_${reason.toUpperCase()}`, {
+    status: header.value.status || '—',
+    name: itemsEdit.value.in_use_by || '—',
+  });
+});
+const itemsSaved = () => {
+  itemsEditing.value = false;
+  refresh();
+};
+
+// "Editar esta parte" de cada aba: { run, disabled, title }; null quando a aba não tem edição para este usuário
+const QUOTE_STEP = { summary: 0, items: 1, terms: 2 };
+const partEdit = computed(() => {
+  if (!detail.value || !tabs.value) return null;
+  if (viewKind.value === 'quotes') {
+    if (!(tab.value in QUOTE_STEP) || !canUseQuotes.value) return null;
+    if (!erpState.quoteWriteEnabled) return null;
+    return {
+      run: () => startEdit(QUOTE_STEP[tab.value]),
+      disabled: !!editBlocked.value,
+      title: editBlocked.value,
+    };
+  }
+  if (tab.value === 'items' && itemsEditShown.value && !itemsEditing.value)
+    return {
+      run: () => {
+        itemsEditing.value = true;
+      },
+      disabled: !!itemsBlocked.value,
+      title: itemsBlocked.value,
+    };
+  if (tab.value === 'machine' && orderEditable.value && !editOpen.value)
+    return {
+      run: () => {
+        editOpen.value = true;
+      },
+      disabled: false,
+      title: '',
+    };
+  return null;
+});
 
 const LABEL =
   'text-[11px] font-medium uppercase tracking-wider text-n-slate-10';
@@ -486,12 +597,15 @@ const LABEL =
 
 <template>
   <aside
-    class="flex flex-col w-full max-w-[32rem] shrink-0 bg-n-solid-2 border-n-weak"
-    :class="
+    class="flex flex-col w-full shrink-0 bg-n-solid-2 border-n-weak"
+    :class="[
+      itemsEditing
+        ? 'max-w-[46rem] xl:w-[46rem]'
+        : 'max-w-[32rem] xl:w-[30rem]',
       floating
         ? 'fixed inset-y-0 right-0 z-50 border-l shadow-2xl'
-        : 'fixed inset-y-0 right-0 z-40 border-l shadow-xl xl:shadow-none xl:static xl:z-auto xl:w-[30rem] xl:ml-4 xl:mb-4 xl:rounded-xl xl:border'
-    "
+        : 'fixed inset-y-0 right-0 z-40 border-l shadow-xl xl:shadow-none xl:static xl:z-auto xl:ml-4 xl:mb-4 xl:rounded-xl xl:border',
+    ]"
   >
     <header class="px-5 pt-4 pb-3 border-b border-n-weak">
       <button
@@ -712,6 +826,30 @@ const LABEL =
       </div>
     </header>
 
+    <!-- OUTSIDER: orçamento e OS em abas; os outros tipos seguem numa página só -->
+    <nav
+      v-if="!loading && !failure && detail && tabs"
+      class="flex gap-1 px-3 overflow-x-auto border-b border-n-weak shrink-0"
+      data-erp-record-tabs
+    >
+      <button
+        v-for="part in tabs"
+        :key="part"
+        type="button"
+        class="px-2.5 py-2.5 -mb-px text-[13px] font-medium whitespace-nowrap border-b-2"
+        :class="
+          tab === part
+            ? 'border-n-teal-9 text-n-slate-12'
+            : 'border-transparent text-n-slate-10 hover:text-n-slate-12'
+        "
+        :aria-selected="tab === part"
+        :data-erp-record-tab="part"
+        @click="tab = part"
+      >
+        {{ tabLabel(part) }}
+      </button>
+    </nav>
+
     <div v-if="loading" class="flex items-center justify-center flex-1">
       <Spinner class="text-n-slate-10" />
     </div>
@@ -733,7 +871,29 @@ const LABEL =
       v-else
       class="flex flex-col flex-1 min-h-0 gap-5 px-5 pt-4 overflow-y-auto pb-24 md:pb-4"
     >
-      <section v-if="detail.chain.length > 1" class="flex flex-col gap-2">
+      <div
+        v-if="partEdit"
+        class="flex items-center justify-between gap-2 -mb-2"
+        data-erp-part-edit-row
+      >
+        <span :class="LABEL">{{ tabLabel(tab) }}</span>
+        <button
+          type="button"
+          class="inline-flex items-center gap-1 text-xs font-medium text-n-brand hover:underline disabled:opacity-50 disabled:no-underline disabled:cursor-default"
+          :disabled="partEdit.disabled"
+          :title="partEdit.title"
+          data-erp-part-edit
+          @click="partEdit.run"
+        >
+          <Icon icon="i-lucide-pencil" class="size-3.5" />
+          {{ t('OUTSIDER_ERP.STEPS.RECORD.EDIT_PART') }}
+        </button>
+      </div>
+
+      <section
+        v-if="visible('summary') && detail.chain.length > 1"
+        class="flex flex-col gap-2"
+      >
         <span :class="LABEL">{{ t('OUTSIDER_ERP.RECORDS.CHAIN.TITLE') }}</span>
         <ErpRecordChain :chain="detail.chain" @jump="openNode" />
       </section>
@@ -748,14 +908,14 @@ const LABEL =
       />
 
       <p
-        v-if="viewKind === 'orders' && orderLocked"
+        v-if="visible('summary') && viewKind === 'orders' && orderLocked"
         class="flex items-start gap-2 p-3 mb-0 text-sm rounded-lg bg-n-alpha-2 text-n-slate-11"
       >
         <Icon icon="i-lucide-lock" class="mt-0.5 size-4 shrink-0" />
         {{ t('OUTSIDER_ERP.RECORDS.ORDERS.LOCKED', { status: header.status }) }}
       </p>
       <p
-        v-else-if="forecastLate"
+        v-else-if="visible('summary') && forecastLate"
         class="flex items-center gap-2 p-3 mb-0 text-sm rounded-lg bg-n-ruby-2 text-n-ruby-11"
       >
         <Icon icon="i-lucide-alarm-clock" class="size-4 shrink-0" />
@@ -766,8 +926,17 @@ const LABEL =
         }}
       </p>
 
-      <dl class="grid grid-cols-2 mb-0 gap-x-5 gap-y-3 text-[13px]">
-        <div v-for="[key, value] in facts" :key="key" class="min-w-0">
+      <dl
+        v-for="part in tabs ? [tab] : ['summary']"
+        v-show="inTab(facts, part).length || part === 'summary'"
+        :key="part"
+        class="grid grid-cols-2 mb-0 gap-x-5 gap-y-3 text-[13px]"
+      >
+        <div
+          v-for="[key, value] in inTab(facts, part)"
+          :key="key"
+          class="min-w-0"
+        >
           <dt :class="LABEL" class="mb-0.5">
             {{ t(`OUTSIDER_ERP.RECORDS.FIELDS.${key}`) }}
           </dt>
@@ -784,7 +953,10 @@ const LABEL =
           </dd>
         </div>
         <!-- OUTSIDER: cliente do ERP ligado a vários contatos do chat: escolhe qual conversa abrir -->
-        <div v-if="(detail.contacts || []).length > 1" class="min-w-0">
+        <div
+          v-if="part === 'summary' && (detail.contacts || []).length > 1"
+          class="min-w-0"
+        >
           <dt :class="LABEL" class="mb-0.5">
             {{ t('OUTSIDER_ERP.RECORDS.FIELDS.CHAT') }}
           </dt>
@@ -792,7 +964,7 @@ const LABEL =
             <ErpClientChat :contacts="detail.contacts" />
           </dd>
         </div>
-        <div v-else-if="chatUrl" class="min-w-0">
+        <div v-else-if="part === 'summary' && chatUrl" class="min-w-0">
           <dt :class="LABEL" class="mb-0.5">
             {{ t('OUTSIDER_ERP.RECORDS.FIELDS.CHAT') }}
           </dt>
@@ -813,7 +985,7 @@ const LABEL =
       </dl>
 
       <section
-        v-if="client.nome"
+        v-if="visible('summary') && client.nome"
         class="flex flex-col gap-1 p-3 text-[13px] rounded-lg bg-n-alpha-1"
       >
         <span :class="LABEL">{{ t('OUTSIDER_ERP.RECORDS.CLIENT') }}</span>
@@ -834,7 +1006,31 @@ const LABEL =
         </span>
       </section>
 
+      <p
+        v-if="
+          tabs &&
+          tab === 'items' &&
+          itemsEditShown &&
+          itemsBlocked &&
+          !itemsEditing
+        "
+        class="flex items-start gap-2 p-3 mb-0 text-xs rounded-lg bg-n-alpha-2 text-n-slate-11"
+        data-erp-items-blocked
+      >
+        <Icon icon="i-lucide-lock" class="size-4 shrink-0 mt-px" />
+        {{ itemsBlocked }}
+      </p>
+      <ErpOrderItemsEditor
+        v-if="visible('items') && itemsEditing"
+        :key="`edit:${view.company}:${view.number}`"
+        :items="items"
+        :company="view.company"
+        :number="view.number"
+        @saved="itemsSaved"
+        @cancel="itemsEditing = false"
+      />
       <ErpRecordItems
+        v-else-if="visible('items')"
         :key="`${view.kind}:${view.company}:${view.number}`"
         :items="items"
         :header="header"
@@ -846,7 +1042,7 @@ const LABEL =
       />
 
       <section
-        v-for="[key, value] in longTexts"
+        v-for="[key, value] in inTab(longTexts, tabs ? tab : 'summary')"
         :key="key"
         class="flex flex-col gap-1"
       >
@@ -864,13 +1060,7 @@ const LABEL =
       </section>
 
       <section
-        v-if="
-          viewKind === 'orders' &&
-          erpState.ordersEnabled &&
-          erpState.canEdit &&
-          !orderLocked &&
-          detail.editor
-        "
+        v-if="viewKind === 'orders' && orderEditable && visible('machine')"
         class="flex flex-col gap-2 rounded-xl outline outline-1 -outline-offset-1 outline-n-weak"
         data-erp-order-edit
       >
@@ -902,8 +1092,17 @@ const LABEL =
         </div>
       </section>
 
-      <section v-if="detail.timeline.length" class="flex flex-col gap-2">
-        <span :class="LABEL">{{
+      <p
+        v-if="tabs && tab === 'timeline' && !detail.timeline.length"
+        class="mb-0 text-sm text-n-slate-10"
+      >
+        {{ t('OUTSIDER_ERP.STEPS.RECORD.EMPTY_TIMELINE') }}
+      </p>
+      <section
+        v-if="visible('timeline') && detail.timeline.length"
+        class="flex flex-col gap-2"
+      >
+        <span v-if="!tabs" :class="LABEL">{{
           t('OUTSIDER_ERP.RECORDS.TIMELINE.TITLE')
         }}</span>
         <ErpRecordTimeline :events="detail.timeline" />

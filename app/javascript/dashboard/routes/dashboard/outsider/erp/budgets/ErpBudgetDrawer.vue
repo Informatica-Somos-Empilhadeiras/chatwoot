@@ -1,9 +1,11 @@
 <script setup>
-// OUTSIDER: gaveta do orçamento de peças e serviços (Outsider::Erp::Budget). Rascunho: o formulário (ErpBudgetForm)
-// salva sozinho a cada mudança; "Ver PDF" mostra a prévia e "Gravar no ERP" manda para o Mais Prático (o servidor
+// OUTSIDER: gaveta do orçamento de peças e serviços (Outsider::Erp::Budget). Rascunho por etapas (ErpStepper): 1 Cliente e
+// vendedor, 2 Peças e serviços, 3 Pagamento e condições, 4 Revisão; "Avançar" só com a etapa completa e, na revisão,
+// "Concluir e gravar no ERP". O formulário (ErpBudgetForm) salva sozinho a cada mudança e a etapa fica lembrada neste
+// navegador (fechar e abrir volta nela); "Ver PDF" mostra a prévia e a gravação vai para o Mais Prático (o servidor
 // grava no Sidekiq e a gaveta acompanha). Gravado: o PDF oficial e o envio por WhatsApp/e-mail (ErpBudgetSend).
-// Edição de um orçamento já gravado (status "revising", aberta pela seção ERP): o mesmo formulário, com cliente,
-// pagamento e frete travados; "Salvar no ERP" regrava as linhas e "Descartar" volta como estava.
+// Edição de um orçamento já gravado (status "revising", aberta pela seção ERP, já na etapa escolhida): as mesmas etapas,
+// todas livres, com cliente, pagamento e frete travados; "Salvar no ERP" regrava as linhas e "Descartar" volta como estava.
 import { ref, computed, watch, nextTick, provide, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
@@ -15,6 +17,9 @@ import ErpBudgetForm from './ErpBudgetForm.vue';
 import ErpBudgetSend from './ErpBudgetSend.vue';
 import ErpPdfDialog from './ErpPdfDialog.vue';
 import ErpDiscountApproval from './ErpDiscountApproval.vue';
+import ErpBudgetSummary from './ErpBudgetSummary.vue';
+import ErpBudgetReview from './ErpBudgetReview.vue';
+import ErpStepper from '../components/ErpStepper.vue';
 import { quoteClass, companyName } from '../erpStore';
 import { budgetErrorMessage, reasonText } from './budgetHelpers';
 
@@ -40,6 +45,10 @@ const confirmDelete = ref(false);
 const erpStatus = ref('');
 const formRef = ref(null);
 const pdfRef = ref(null);
+const bodyRef = ref(null);
+// etapa aberta (0 a 3)
+const step = ref(0);
+const LAST_STEP = 3;
 
 const SAVE_DELAY = 800;
 const POLL_EVERY = 2000;
@@ -93,21 +102,53 @@ const discount = computed(() => budget.value?.discount || {});
 const discountBlocked = computed(
   () => discount.value.needs_approval && !discount.value.approved
 );
-// o que falta para gravar (o servidor confere de novo)
-const missing = computed(() => {
-  if (!budget.value) return '';
-  if (isRevising.value) {
-    if (!items.value.length) return 'sem_itens';
-    return discountBlocked.value ? 'desconto_sem_liberacao' : '';
-  }
-  if (!budget.value.customer_code) return 'sem_cliente';
-  if (!items.value.length) return 'sem_itens';
-  if (!Number(terms.value.forma_pagto)) return 'forma_pagto';
-  if (!Number(terms.value.vendedor)) return 'vendedor';
-  if (discountBlocked.value && !budget.value.erp_number)
-    return 'desconto_sem_liberacao';
-  return '';
+// o que falta em cada etapa (o servidor confere tudo de novo ao gravar)
+const stepMissing = computed(() => {
+  if (!budget.value) return ['', '', '', ''];
+  const noItems = items.value.length ? '' : 'sem_itens';
+  if (isRevising.value)
+    return [
+      '',
+      noItems,
+      '',
+      discountBlocked.value ? 'desconto_sem_liberacao' : '',
+    ];
+  let first = '';
+  if (!budget.value.customer_code) first = 'sem_cliente';
+  else if (!Number(terms.value.vendedor)) first = 'vendedor';
+  return [
+    first,
+    noItems,
+    Number(terms.value.forma_pagto) ? '' : 'forma_pagto',
+    discountBlocked.value && !budget.value.erp_number
+      ? 'desconto_sem_liberacao'
+      : '',
+  ];
 });
+const missing = computed(() => stepMissing.value.find(Boolean) || '');
+// edição de um gravado e só leitura: etapas livres
+const freeSteps = computed(() => isRevising.value || !canEdit.value);
+const steps = computed(() =>
+  ['CUSTOMER', 'ITEMS', 'PAYMENT', 'REVIEW'].map((key, index) => ({
+    key: key.toLowerCase(),
+    title: t(`OUTSIDER_ERP.STEPS.QUOTE.STEP_${key}`),
+    hint: t(`OUTSIDER_ERP.STEPS.QUOTE.HINT_${key}`),
+    missing: canEdit.value ? stepMissing.value[index] : '',
+  }))
+);
+const reviewMissing = computed(() =>
+  stepMissing.value.map(key => (key ? reasonText(t, key) : ''))
+);
+const isLastStep = computed(() => step.value === LAST_STEP);
+// "Gravar" fica na revisão; na edição de um gravado e numa gravação que parou no meio, em qualquer etapa
+const showSubmit = computed(
+  () =>
+    (isDraft.value || status.value === 'revising' || budget.value?.stuck) &&
+    (isLastStep.value ||
+      isRevising.value ||
+      !!budget.value?.erp_number ||
+      !!budget.value?.stuck)
+);
 const errorText = computed(() => reasonText(t, budget.value?.error));
 // o que o ERP deixou de fora: { codigo, descricao, motivo } -> "1180 RODA DE CARGA"
 const skipped = computed(() =>
@@ -128,6 +169,44 @@ const fill = data => {
   items.value = plainItems(data.items || []);
   saved = snapshot();
   saveState.value = 'saved';
+};
+
+// a etapa de cada rascunho fica neste navegador (sem ela, abre na primeira)
+const stepKey = id => `outsider-erp-budget-step:${id}`;
+const savedStep = id => {
+  try {
+    const value = Number(window.localStorage.getItem(stepKey(id)));
+    return Number.isInteger(value) && value >= 0 && value <= LAST_STEP
+      ? value
+      : 0;
+  } catch {
+    return 0;
+  }
+};
+const rememberStep = () => {
+  if (!budget.value?.id) return;
+  try {
+    window.localStorage.setItem(stepKey(budget.value.id), String(step.value));
+  } catch {
+    // sem armazenamento: só não lembra a etapa
+  }
+};
+
+const go = async index => {
+  if (index < 0 || index > LAST_STEP) return;
+  // eslint-disable-next-line no-use-before-define
+  await saveNow();
+  step.value = index;
+  rememberStep();
+  nextTick(() => {
+    bodyRef.value?.scrollTo?.({ top: 0 });
+    if (index === 1) formRef.value?.focusSearch();
+  });
+};
+const next = () => {
+  if (canEdit.value && !freeSteps.value && stepMissing.value[step.value])
+    return;
+  go(step.value + 1);
 };
 
 const loadOptions = async company => {
@@ -235,10 +314,9 @@ const changeCustomer = async payload => {
     items: plainItems(items.value),
   });
   await loadOptions(budget.value.company);
-  nextTick(() => formRef.value?.focusSearch());
 };
 
-const open = async (budgetOrId, { focus = false } = {}) => {
+const open = async (budgetOrId, { focus = false, step: startStep } = {}) => {
   stopPolling();
   confirmDelete.value = false;
   erpStatus.value = '';
@@ -251,12 +329,14 @@ const open = async (budgetOrId, { focus = false } = {}) => {
       data = response.data.budget;
     }
     fill(data);
+    step.value =
+      startStep ?? (data.status === 'revising' ? 1 : savedStep(data.id));
     await loadOptions(data.company);
     if (data.status === 'submitting' && !data.stuck) {
       polls = 0;
       poll();
     }
-    if (focus && data.customer_code)
+    if (focus && data.customer_code && step.value === 1)
       nextTick(() => formRef.value?.focusSearch());
   } catch (error) {
     useAlert(budgetErrorMessage(t, error));
@@ -358,7 +438,7 @@ const copy = async () => {
       opportunity_id: props.opportunityId || undefined,
     });
     emit('changed', data.budget);
-    await open(data.budget, { focus: true });
+    await open(data.budget, { focus: true, step: 1 });
   } catch (error) {
     useAlert(budgetErrorMessage(t, error));
   } finally {
@@ -538,78 +618,136 @@ defineExpose({ open });
             />
           </div>
 
-          <!-- rascunho (ou gravação em andamento) -->
+          <!-- rascunho (ou gravação em andamento), por etapas -->
           <template v-else>
-            <div class="flex-1 min-h-0 px-4 py-4 overflow-y-auto sm:px-6">
-              <div class="flex flex-col gap-3">
-                <p
-                  v-if="isRevising"
-                  class="flex items-start gap-2 p-3 mb-0 text-sm rounded-lg bg-n-blue-2 text-n-blue-11"
-                >
-                  <Icon icon="i-lucide-pencil" class="mt-0.5 size-4 shrink-0" />
-                  <span>
+            <ErpStepper
+              :steps="steps"
+              :current="step"
+              :free="freeSteps"
+              @go="go"
+            />
+            <div
+              ref="bodyRef"
+              class="flex-1 min-h-0 px-4 py-4 overflow-y-auto sm:px-6 sm:py-5"
+            >
+              <div
+                class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]"
+              >
+                <div class="flex flex-col min-w-0 gap-3">
+                  <p
+                    v-if="isRevising"
+                    class="flex items-start gap-2 p-3 mb-0 text-sm rounded-lg bg-n-blue-2 text-n-blue-11"
+                  >
+                    <Icon
+                      icon="i-lucide-pencil"
+                      class="mt-0.5 size-4 shrink-0"
+                    />
+                    <span>
+                      {{
+                        budget.can_edit
+                          ? t('OUTSIDER_ERP.BUDGET.DRAWER.REVISING_HINT', {
+                              number: budget.erp_number,
+                            })
+                          : t('OUTSIDER_ERP.BUDGET.DRAWER.REVISING_OTHER', {
+                              user: budget.revision?.name || '—',
+                            })
+                      }}
+                    </span>
+                  </p>
+                  <p
+                    v-if="isDraft && !budget.can_edit"
+                    class="flex items-center gap-2 p-3 mb-0 text-sm rounded-lg bg-n-alpha-2 text-n-slate-11"
+                  >
+                    <Icon icon="i-lucide-lock" class="size-4 shrink-0" />
                     {{
-                      budget.can_edit
-                        ? t('OUTSIDER_ERP.BUDGET.DRAWER.REVISING_HINT', {
-                            number: budget.erp_number,
-                          })
-                        : t('OUTSIDER_ERP.BUDGET.DRAWER.REVISING_OTHER', {
-                            user: budget.revision?.name || '—',
-                          })
+                      t('OUTSIDER_ERP.BUDGET.DRAWER.READ_ONLY', {
+                        user: budget.user?.name || '—',
+                      })
                     }}
-                  </span>
-                </p>
-                <p
-                  v-if="isDraft && !budget.can_edit"
-                  class="flex items-center gap-2 p-3 mb-0 text-sm rounded-lg bg-n-alpha-2 text-n-slate-11"
-                >
-                  <Icon icon="i-lucide-lock" class="size-4 shrink-0" />
-                  {{
-                    t('OUTSIDER_ERP.BUDGET.DRAWER.READ_ONLY', {
-                      user: budget.user?.name || '—',
-                    })
-                  }}
-                </p>
-                <p
-                  v-if="errorText && !isSubmitting"
-                  class="flex items-start gap-2 p-3 mb-0 text-sm rounded-lg bg-n-ruby-2 text-n-ruby-11"
-                >
-                  <Icon
-                    icon="i-lucide-circle-alert"
-                    class="mt-0.5 size-4 shrink-0"
+                  </p>
+                  <p
+                    v-if="errorText && !isSubmitting"
+                    class="flex items-start gap-2 p-3 mb-0 text-sm rounded-lg bg-n-ruby-2 text-n-ruby-11"
+                  >
+                    <Icon
+                      icon="i-lucide-circle-alert"
+                      class="mt-0.5 size-4 shrink-0"
+                    />
+                    <span>
+                      {{ t('OUTSIDER_ERP.BUDGET.DRAWER.NOT_RECORDED') }}
+                      {{ errorText }}
+                    </span>
+                  </p>
+                  <p
+                    v-if="budget.erp_number && !isRecorded && !isRevising"
+                    class="p-3 mb-0 text-sm rounded-lg bg-n-amber-2 text-n-amber-11"
+                  >
+                    {{
+                      t('OUTSIDER_ERP.BUDGET.DRAWER.HALF_DONE', {
+                        number: budget.erp_number,
+                      })
+                    }}
+                  </p>
+                  <p
+                    v-if="isRevising && locked.length && step !== 1"
+                    class="flex items-start gap-2 p-3 mb-0 text-sm rounded-lg bg-n-alpha-2 text-n-slate-11"
+                    data-erp-budget-locked-note
+                  >
+                    <Icon icon="i-lucide-lock" class="mt-0.5 size-4 shrink-0" />
+                    {{ t('OUTSIDER_ERP.STEPS.QUOTE.LOCKED_NOTE') }}
+                  </p>
+                  <ErpBudgetReview
+                    v-if="isLastStep"
+                    :budget="budget"
+                    :terms="terms"
+                    :items="items"
+                    :options="options"
+                    :missing="canEdit ? reviewMissing : []"
+                    :read-only="false"
+                    @go="go"
                   />
-                  <span>
-                    {{ t('OUTSIDER_ERP.BUDGET.DRAWER.NOT_RECORDED') }}
-                    {{ errorText }}
-                  </span>
-                </p>
-                <p
-                  v-if="budget.erp_number && !isRecorded && !isRevising"
-                  class="p-3 mb-0 text-sm rounded-lg bg-n-amber-2 text-n-amber-11"
-                >
-                  {{
-                    t('OUTSIDER_ERP.BUDGET.DRAWER.HALF_DONE', {
-                      number: budget.erp_number,
-                    })
-                  }}
-                </p>
-                <ErpBudgetForm
-                  ref="formRef"
-                  v-model:terms="terms"
-                  v-model:items="items"
+                  <ErpBudgetForm
+                    v-else
+                    :key="step"
+                    ref="formRef"
+                    v-model:terms="terms"
+                    v-model:items="items"
+                    :step="step"
+                    :budget="budget"
+                    :options="options"
+                    :contact-id="contactId"
+                    :read-only="!canEdit"
+                    :locked="locked"
+                    @customer="changeCustomer"
+                  />
+                  <p
+                    v-if="isLastStep && canEdit && !missing && !isRevising"
+                    class="flex items-start gap-2 p-3 mb-0 text-sm rounded-lg bg-n-teal-2 text-n-teal-11"
+                    data-erp-budget-ready
+                  >
+                    <Icon
+                      icon="i-lucide-circle-check"
+                      class="mt-0.5 size-4 shrink-0"
+                    />
+                    {{ t('OUTSIDER_ERP.STEPS.QUOTE.READY') }}
+                  </p>
+                </div>
+                <ErpBudgetSummary
                   :budget="budget"
+                  :terms="terms"
+                  :items="items"
                   :options="options"
-                  :contact-id="contactId"
-                  :read-only="!canEdit"
-                  :locked="locked"
-                  @customer="changeCustomer"
+                  class="lg:sticky lg:top-0"
+                  :class="isLastStep ? '' : 'hidden lg:flex'"
                 />
               </div>
             </div>
 
             <div
               v-if="
-                discount.needs_approval && (!budget.erp_number || isRevising)
+                discount.needs_approval &&
+                (!budget.erp_number || isRevising) &&
+                step > 0
               "
               class="px-4 pt-3 border-t sm:px-6 border-n-weak"
             >
@@ -626,7 +764,8 @@ defineExpose({ open });
               :class="{
                 'border-t border-n-weak':
                   !discount.needs_approval ||
-                  (budget.erp_number && !isRevising),
+                  (budget.erp_number && !isRevising) ||
+                  step === 0,
               }"
             >
               <span class="flex-1 min-w-[10rem] text-xs text-n-slate-10">
@@ -636,12 +775,20 @@ defineExpose({ open });
                 <template v-else-if="!canCreate">
                   {{ reasonText(t, 'quote_write_disabled') }}
                 </template>
-                <template v-else-if="canEdit && missing">
-                  {{ reasonText(t, missing) }}
+                <template v-else-if="canEdit && stepMissing[step]">
+                  <span class="text-n-ruby-11" data-erp-step-missing>
+                    {{
+                      t('OUTSIDER_ERP.STEPS.MISSING', {
+                        what: reasonText(t, stepMissing[step]),
+                      })
+                    }}
+                  </span>
                 </template>
                 <template v-else>
                   {{
-                    t('OUTSIDER_ERP.BUDGET.DRAWER.FOOTER', {
+                    t('OUTSIDER_ERP.STEPS.FOOTER', {
+                      current: step + 1,
+                      total: steps.length,
                       count: items.length,
                     })
                   }}
@@ -673,6 +820,17 @@ defineExpose({ open });
                 @blur="confirmDelete = false"
               />
               <Button
+                v-if="step > 0"
+                size="sm"
+                variant="faded"
+                color="slate"
+                icon="i-lucide-arrow-left"
+                :label="t('OUTSIDER_ERP.STEPS.BACK')"
+                data-erp-step-back
+                @click="go(step - 1)"
+              />
+              <Button
+                v-if="isLastStep || isRevising"
                 size="sm"
                 variant="faded"
                 color="slate"
@@ -682,7 +840,19 @@ defineExpose({ open });
                 @click="showPdf"
               />
               <Button
-                v-if="isDraft || status === 'revising' || budget.stuck"
+                v-if="!isLastStep"
+                size="sm"
+                :variant="isRevising ? 'faded' : null"
+                :color="isRevising ? 'slate' : null"
+                trailing-icon
+                icon="i-lucide-arrow-right"
+                :label="t('OUTSIDER_ERP.STEPS.NEXT')"
+                :disabled="canEdit && !freeSteps && !!stepMissing[step]"
+                data-erp-step-next
+                @click="next"
+              />
+              <Button
+                v-if="showSubmit"
                 size="sm"
                 icon="i-lucide-cloud-upload"
                 :label="
@@ -690,7 +860,7 @@ defineExpose({ open });
                     ? t('OUTSIDER_ERP.BUDGET.ACTIONS.SAVE_REVISION')
                     : budget.erp_number || budget.stuck
                       ? t('OUTSIDER_ERP.BUDGET.ACTIONS.SUBMIT_AGAIN')
-                      : t('OUTSIDER_ERP.BUDGET.ACTIONS.SUBMIT')
+                      : t('OUTSIDER_ERP.STEPS.FINISH')
                 "
                 :is-loading="busy === 'submit'"
                 :disabled="

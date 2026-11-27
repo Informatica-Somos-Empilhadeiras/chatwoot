@@ -149,3 +149,31 @@ export const isNegotiation = status =>
 
 // muda a cada OS convertida ou cancelada fora da lista do contato (orçamento, seção ERP): a lista lê de novo
 export const orderDraftsTick = ref(0);
+
+// OUTSIDER: "2026-11-27T14:00" ou "2026-11-27" (campos da tela) -> "27/11/2026 14:00" / "27/11/2026"
+export const formatFieldDate = value => {
+  const [day, time] = String(value || '').split('T');
+  const [y, m, d] = day.split('-');
+  if (!d) return '';
+  return `${d}/${m}/${y}${time ? ` ${time.slice(0, 5)}` : ''}`;
+};
+
+// o que a Nova OS mostra no resumo e na revisão: tipo · classe, máquina · série
+export const orderLabels = (fields, options) => {
+  const classe = (options.classes || []).find(
+    item => String(item.codigo) === String(fields.classe)
+  );
+  return {
+    attendance: [fields.tipo_atendimento, classe?.descricao]
+      .filter(Boolean)
+      .join(' · '),
+    machine: fields.maquina
+      ? [
+          fields.maquina_descricao || `#${fields.maquina}`,
+          fields.serie && `série ${fields.serie}`,
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : '',
+  };
+};
