@@ -155,8 +155,8 @@ defineExpose({ focusSearch: () => itemsRef.value?.focusSearch() });
       </div>
 
       <div v-if="picking" class="flex flex-col gap-2">
-        <div class="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-          <label :class="LABEL">
+        <div class="flex flex-col gap-3">
+          <label :class="LABEL" class="sm:max-w-xs">
             {{ t('OUTSIDER_ERP.BUDGET.CUSTOMER.STEP_UNIT') }}
             <select
               v-model="pickCompany"

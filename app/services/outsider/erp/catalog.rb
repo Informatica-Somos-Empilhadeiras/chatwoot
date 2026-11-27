@@ -7,6 +7,9 @@ class Outsider::Erp::Catalog
   S = Outsider::Erp::Sql
   TABLE = 'produtos'.freeze
   LIMIT = 50
+  # a lista inteira da unidade, para a busca do orçamento filtrar no navegador (sem ir ao ERP a cada letra)
+  ALL_LIMIT = 30_000
+  ALL_TTL = 15.minutes
   MAX_WORDS = 5
   DESCRIPTION = %w[Descricao DescricaoProduto Nome].freeze
   # chave na resposta => colunas candidatas (vale a primeira que existir na unidade)
@@ -28,6 +31,21 @@ class Outsider::Erp::Catalog
     company = scoped_company(company)
     column = description_column(company)
     @client.query_execute(sql(company, column, query.to_s.squish)).grep(Hash).map { |row| present(row) }
+  end
+
+  # todos os ativos com descrição da unidade, em ordem alfabética, guardados 15 minutos no cache (Redis): uma consulta ao
+  # ERP serve todos os orçamentos e OS desse tempo. complete: false quando passou de ALL_LIMIT (a tela volta a buscar no ERP)
+  def all(company)
+    company = scoped_company(company)
+    Rails.cache.fetch(['outsider-erp-catalog-all', @account.id, company], expires_in: ALL_TTL, race_condition_ttl: 1.minute) do
+      column = description_column(company)
+      sql = "SELECT P.CodigoProduto AS codigo, #{column} AS descricao, #{schema.select_list(company, TABLE, 'P', FIELDS)} " \
+            "FROM #{S.ident(company)}.produtos P WHERE #{conditions(company, column, '').join(' AND ')} ORDER BY #{column} " \
+            "LIMIT #{ALL_LIMIT + 1}"
+      rows = @client.query_execute(sql).grep(Hash)
+      { 'products' => rows.first(ALL_LIMIT).map { |row| present(row).compact }, 'complete' => rows.size <= ALL_LIMIT,
+        'at' => Time.current.iso8601 }
+    end
   end
 
   # descrição técnica de um produto (aberta só quando o agente pede, para a lista não pesar)

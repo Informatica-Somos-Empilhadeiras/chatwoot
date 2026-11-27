@@ -14,6 +14,7 @@ import ErpPhotoViewer from '../products/ErpPhotoViewer.vue';
 import ErpPhotoThumb from '../products/ErpPhotoThumb.vue';
 import { erpState, erpErrorMessage, formatMoney } from '../erpStore';
 import { formatQty, parseNumber } from './budgetHelpers';
+import { loadCatalog, preloadCatalog, filterCatalog } from './catalogCache';
 
 const props = defineProps({
   company: { type: String, required: true },
@@ -46,11 +47,16 @@ const setQuantity = (product, value) => {
   quantities.value = { ...quantities.value, [product.codigo]: value };
 };
 
-const load = async () => {
-  lastRun += 1;
-  const mine = lastRun;
-  loading.value = true;
+// a lista da unidade já carregada (catalogCache): filtra aqui, na hora; sem ela, pergunta ao ERP como antes
+const catalog = ref(null);
+const filterLocal = () => {
+  products.value = filterCatalog(catalog.value.products, query.value);
+  active.value = 0;
+  loading.value = false;
   failure.value = '';
+};
+
+const searchErp = async mine => {
   try {
     const { data } = await ErpAPI.catalog(props.company, query.value.trim());
     if (mine !== lastRun) return;
@@ -66,14 +72,45 @@ const load = async () => {
   }
 };
 
+const load = async () => {
+  lastRun += 1;
+  const mine = lastRun;
+  if (catalog.value?.complete) {
+    filterLocal();
+    return;
+  }
+  loading.value = true;
+  failure.value = '';
+  try {
+    const list = await loadCatalog(props.company);
+    if (mine !== lastRun) return;
+    catalog.value = list;
+    if (list.complete) {
+      filterLocal();
+      return;
+    }
+  } catch {
+    // sem a lista inteira: busca no ERP
+  }
+  if (mine === lastRun) await searchErp(mine);
+};
+
 const loadLater = debounce(load, 300);
-watch(query, () => open.value && loadLater());
+// com a lista na memória não precisa esperar: filtra a cada letra
+watch(query, () => {
+  if (!open.value) return;
+  if (catalog.value?.complete) load();
+  else loadLater();
+});
 watch(
   () => props.company,
-  () => {
+  company => {
     products.value = [];
+    catalog.value = null;
+    preloadCatalog(company);
     if (open.value) load();
-  }
+  },
+  { immediate: true }
 );
 
 const show = () => {

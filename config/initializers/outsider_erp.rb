@@ -57,6 +57,7 @@ Rails.application.routes.prepend do
               resources :lists, only: [:index]
               resources :catalog, only: [:index, :show] do
                 get :technical, on: :collection
+                get :all, on: :collection
                 get :photo_counts, action: :photo_counts_for, on: :collection
                 # aba Produtos e orçamento: as fotos do produto (no Nextcloud) e o envio de uma ao cliente
                 member do

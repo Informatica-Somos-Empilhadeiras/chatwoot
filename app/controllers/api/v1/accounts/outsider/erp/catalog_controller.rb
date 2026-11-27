@@ -26,6 +26,16 @@ class Api::V1::Accounts::Outsider::Erp::CatalogController < Api::V1::Accounts::O
     render json: { products: products }
   end
 
+  # a lista inteira da unidade (Outsider::Erp::Catalog#all, do cache): a busca do orçamento e da OS filtra no navegador
+  def all
+    data = catalog.all(params.require(:company))
+    counts = photo_counts
+    if settings.product_photos_enabled? && counts
+      data = data.merge('products' => data['products'].map { |product| product.merge(fotos: counts.fetch(product[:codigo], 0)) })
+    end
+    render json: data
+  end
+
   # quantas fotos têm os produtos já escolhidos no orçamento (codes=1022,59)
   def photo_counts_for
     counts = product_photos.counts

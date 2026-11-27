@@ -124,6 +124,11 @@ class ErpAPI extends ApiClient {
     return axios.get(`${this.url}/catalog`, { params: { company, q } });
   }
 
+  // a lista inteira da unidade (do cache do servidor), para a busca filtrar no navegador
+  catalogAll(company) {
+    return axios.get(`${this.url}/catalog/all`, { params: { company } });
+  }
+
   // descrição técnica de um produto (aberta só quando pedida)
   technical(company, code) {
     return axios.get(`${this.url}/catalog/technical`, {

@@ -1,6 +1,6 @@
 <script setup>
 // OUTSIDER: peças e serviços do orçamento. Quantidade, valor e desconto (%) se editam direto na linha; a busca de produto
-// fica embaixo da tabela (ErpProductSearch), assim a lista que abre não tapa os itens já escolhidos. Item com foto tem o
+// (ErpProductSearch) fica fixa no topo, acima da tabela, e não desce conforme a lista cresce. Item com foto tem o
 // botão "Fotos (n)", que abre o carrossel (ErpPhotoViewer) como na busca. discount: false (OS feita no chat) tira a coluna
 // de desconto: na OS o desconto fica para o escritório, como no app.
 import { ref, computed, watch, inject } from 'vue';
@@ -111,6 +111,14 @@ defineExpose({ focusSearch: () => searchRef.value?.focus() });
 
 <template>
   <div class="flex flex-col gap-2">
+    <!-- OUTSIDER: a busca fica fixa no topo enquanto a lista de itens cresce -->
+    <div
+      v-if="!readOnly"
+      class="sticky z-20 pt-4 pb-2 -top-4 sm:pt-5 sm:-top-5 -mt-3 bg-n-solid-1"
+      data-erp-product-search-bar
+    >
+      <ErpProductSearch ref="searchRef" :company="props.company" @add="add" />
+    </div>
     <div
       v-if="items.length"
       :class="ROW"
@@ -235,12 +243,6 @@ defineExpose({ focusSearch: () => searchRef.value?.focus() });
       <span v-else />
     </div>
 
-    <ErpProductSearch
-      v-if="!readOnly"
-      ref="searchRef"
-      :company="props.company"
-      @add="add"
-    />
     <p v-if="!items.length && readOnly" class="mb-0 text-sm text-n-slate-10">
       {{ t('OUTSIDER_ERP.BUDGET.ITEMS.EMPTY') }}
     </p>

@@ -19,6 +19,7 @@ import ErpPdfDialog from './ErpPdfDialog.vue';
 import ErpDiscountApproval from './ErpDiscountApproval.vue';
 import ErpBudgetSummary from './ErpBudgetSummary.vue';
 import ErpBudgetReview from './ErpBudgetReview.vue';
+import { preloadCatalog } from '../budgets/catalogCache';
 import ErpStepper from '../components/ErpStepper.vue';
 import { quoteClass, companyName } from '../erpStore';
 import { budgetErrorMessage, reasonText } from './budgetHelpers';
@@ -475,6 +476,9 @@ onBeforeUnmount(() => {
 });
 
 defineExpose({ open });
+
+// a lista de produtos da unidade já começa a carregar (catalogCache): a busca da etapa das peças fica instantânea
+watch(() => budget.value?.company, preloadCatalog, { immediate: true });
 </script>
 
 <template>

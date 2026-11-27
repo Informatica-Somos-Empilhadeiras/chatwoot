@@ -18,6 +18,7 @@ import ErpOrderFields from './ErpOrderFields.vue';
 import ErpOrderResult from './ErpOrderResult.vue';
 import ErpOrderSummary from './ErpOrderSummary.vue';
 import ErpOrderReview from './ErpOrderReview.vue';
+import { preloadCatalog } from '../budgets/catalogCache';
 import ErpStepper from '../components/ErpStepper.vue';
 import ErpStepCard from '../components/ErpStepCard.vue';
 import { erpTabs } from '../sidebar';
@@ -492,6 +493,9 @@ const SELECT =
   '!mb-0 w-full h-9 px-2.5 text-sm rounded-lg reset-base bg-n-solid-1 text-n-slate-12 outline outline-1 -outline-offset-1 outline-n-slate-6 focus:outline-n-brand normal-case !pr-7 bg-[right_-1.25rem_center]';
 
 defineExpose({ open });
+
+// a lista de produtos da unidade já começa a carregar (catalogCache): a busca da etapa das peças fica instantânea
+watch(() => draft.value?.company, preloadCatalog, { immediate: true });
 </script>
 
 <template>
@@ -746,10 +750,8 @@ defineExpose({ open });
                       </div>
 
                       <div v-if="picking" class="flex flex-col gap-2">
-                        <div
-                          class="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
-                        >
-                          <label :class="LABEL">
+                        <div class="flex flex-col gap-3">
+                          <label :class="LABEL" class="sm:max-w-xs">
                             {{ t('OUTSIDER_ERP.BUDGET.CUSTOMER.STEP_UNIT') }}
                             <select v-model="pickCompany" :class="SELECT">
                               <option
