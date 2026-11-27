@@ -90,6 +90,7 @@ let infoWindow = null;
 let renderers = [];
 let retries = 0;
 let retryTimer = null;
+let drawnZoom = null; // os grupos de pins só mudam com o zoom: arrastar o mapa não redesenha
 
 const clients = computed(() => data.value?.clients || []);
 const missing = computed(() => data.value?.missing || []);
@@ -292,6 +293,7 @@ const openClient = (client, marker) => {
 
 const drawMarkers = () => {
   if (!map || !map.getProjection()) return;
+  drawnZoom = map.getZoom();
   clearMarkers();
   clusterize(clients.value, toPixel).forEach(group => {
     const position = { lat: group.latitude, lng: group.longitude };
@@ -360,7 +362,9 @@ const initMap = async () => {
     ...(mapsState.mapId ? { mapId: mapsState.mapId } : {}),
   });
   infoWindow = new maps.InfoWindow();
-  map.addListener('idle', drawMarkers);
+  map.addListener('idle', () => {
+    if (map.getZoom() !== drawnZoom) drawMarkers();
+  });
   mapReady.value = true;
   drawMarkers();
   fitAll();
