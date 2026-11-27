@@ -64,7 +64,7 @@ const props = defineProps({
 
 const emit = defineEmits(['close', 'changed']);
 
-const { t } = useI18n();
+const { t, te } = useI18n();
 const route = useRoute();
 const detail = ref(null);
 const loading = ref(true);
@@ -296,11 +296,14 @@ const TAB_FIELDS = {
 const tabs = computed(() => TABS[viewKind.value] || null);
 const tab = ref('summary');
 const itemsEditing = ref(false);
+// Cancelar orçamento: a confirmação aberta no painel
+const cancelling = ref(false);
 watch(
   () => cacheKey(view.value),
   () => {
     tab.value = 'summary';
     itemsEditing.value = false;
+    cancelling.value = false;
   }
 );
 const visible = part => !tabs.value || tab.value === part;
@@ -392,6 +395,36 @@ const startEdit = step =>
     });
   });
 
+// Cancelar orçamento: mesma regra da edição (NEGOCIAÇÃO, fechado no Mais Prático) e ainda sem OS nem pedido; confirma
+// antes, aqui mesmo no painel
+const cancellable = computed(
+  () =>
+    canUseQuotes.value &&
+    erpState.quoteWriteEnabled &&
+    isNegotiation(header.value.status) &&
+    !(detail.value?.chain || []).some(node =>
+      ['orders', 'sales'].includes(node.kind)
+    )
+);
+const cancelBlocked = computed(() =>
+  edit.value.in_use_by
+    ? t('OUTSIDER_ERP.RECORDS.EDIT.IN_USE', { name: edit.value.in_use_by })
+    : ''
+);
+const cancelQuote = () =>
+  run('cancel', async () => {
+    try {
+      await ErpAPI.cancelQuote(view.value.company, view.value.number);
+      useAlert(t('OUTSIDER_ERP.RECORDS.CANCEL_QUOTE.DONE'));
+      cancelling.value = false;
+      refresh();
+    } catch (error) {
+      const reason = error?.response?.data?.reason;
+      const key = `OUTSIDER_ERP.RECORDS.CANCEL_QUOTE.ERRORS.${String(reason || '').toUpperCase()}`;
+      useAlert(reason && te(key) ? t(key) : erpErrorMessage(t, error));
+    }
+  });
+
 // Converter em OS: como no desktop, só orçamento em NEGOCIAÇÃO que ainda não virou OS nem pedido (a tela confere de novo)
 const convertRef = ref(null);
 const convertible = computed(
@@ -413,15 +446,12 @@ const convert = () =>
     conversationId: detail.value?.conversation_id || null,
   });
 
-// PDF direto do ERP (sem criar registro); orçamento em edição no chat mostra a prévia dele
+// PDF direto do ERP (sem criar registro): sempre o gravado, também com uma edição aberta no chat
 const showPdf = () =>
   run('pdf', async () => {
-    if (detail.value.budget_id && detail.value.revising)
-      pdfRef.value?.open(detail.value.budget_id);
-    else
-      pdfRef.value?.open(() =>
-        ErpAPI.recordPdf(view.value.company, view.value.number)
-      );
+    pdfRef.value?.open(() =>
+      ErpAPI.recordPdf(view.value.company, view.value.number)
+    );
   });
 
 // OS: o relatório montado na hora pelo servidor, no modelo do Tipo de Atendimento dela (ERP > Modelos de relatório);
@@ -711,6 +741,50 @@ const LABEL =
           data-erp-convert-quote
           @click="convert"
         />
+        <Button
+          v-if="cancellable && !cancelling"
+          size="sm"
+          variant="faded"
+          color="ruby"
+          icon="i-lucide-ban"
+          :label="t('OUTSIDER_ERP.RECORDS.CANCEL_QUOTE.BUTTON')"
+          :disabled="!!cancelBlocked"
+          :title="cancelBlocked"
+          data-erp-cancel-quote
+          @click="cancelling = true"
+        />
+      </div>
+      <div
+        v-if="detail && viewKind === 'quotes' && cancelling"
+        class="flex flex-col gap-2 p-3 mt-3 text-sm rounded-lg bg-n-ruby-2 text-n-ruby-11"
+        data-erp-cancel-quote-confirm
+      >
+        <p class="mb-0">
+          {{
+            t('OUTSIDER_ERP.RECORDS.CANCEL_QUOTE.CONFIRM', {
+              number: view.number,
+            })
+          }}
+        </p>
+        <div class="flex flex-wrap justify-end gap-2">
+          <Button
+            size="sm"
+            variant="faded"
+            color="slate"
+            :label="t('OUTSIDER_ERP.RECORDS.CANCEL_QUOTE.KEEP')"
+            :disabled="busy === 'cancel'"
+            @click="cancelling = false"
+          />
+          <Button
+            size="sm"
+            color="ruby"
+            icon="i-lucide-ban"
+            :label="t('OUTSIDER_ERP.RECORDS.CANCEL_QUOTE.YES')"
+            :is-loading="busy === 'cancel'"
+            data-erp-cancel-quote-yes
+            @click="cancelQuote"
+          />
+        </div>
       </div>
       <p
         v-if="

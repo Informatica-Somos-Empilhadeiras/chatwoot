@@ -203,12 +203,6 @@ RSpec.describe 'Outsider ERP parts and services budget' do # rubocop:disable RSp
       expect(pdf.render).to start_with('%PDF')
       expect(erp.writes_made).to be_empty
     end
-
-    it 'renders the draft preview with a watermark name' do
-      pdf = described_class.new(Outsider::Erp::BudgetPreview.new(budget).build)
-      expect(pdf.filename).to start_with('PREVIA ORCAMENTO')
-      expect(pdf.render).to start_with('%PDF')
-    end
   end
 
   describe Outsider::Erp::BudgetCopy do

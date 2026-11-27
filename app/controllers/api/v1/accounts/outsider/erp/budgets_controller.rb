@@ -68,15 +68,12 @@ class Api::V1::Accounts::Outsider::Erp::BudgetsController < Api::V1::Accounts::O
     render json: { budget: serializer.full(@budget) }
   end
 
-  # PDF no modelo de orçamento escolhido (Modelos de relatório) ou no do relatório do Mais Prático: o oficial (do ERP)
-  # quando já gravado, senão a prévia do rascunho (também
-  # na edição de um orçamento gravado, para ver como fica antes de salvar)
+  # PDF no modelo de orçamento escolhido (Modelos de relatório) ou no do relatório do Mais Prático: sempre o oficial, lido do
+  # ERP. Rascunho ainda não gravado não tem PDF (sem prévia: o documento que vai ao cliente é sempre o que está no ERP)
   def pdf
-    report = if @budget.in_erp? && !@budget.revising?
-               ::Outsider::Erp::QuoteReport.new(Current.account).build(@budget.company, @budget.erp_number)
-             else
-               ::Outsider::Erp::BudgetPreview.new(@budget).build
-             end
+    return render json: { error: 'invalid', reason: 'not_recorded' }, status: :unprocessable_entity unless @budget.in_erp?
+
+    report = ::Outsider::Erp::QuoteReport.new(Current.account).build(@budget.company, @budget.erp_number)
     document = ::Outsider::Erp::Prints::Document.quote(Current.account, report)
     send_data document.render, filename: document.filename, type: 'application/pdf', disposition: 'inline'
   end

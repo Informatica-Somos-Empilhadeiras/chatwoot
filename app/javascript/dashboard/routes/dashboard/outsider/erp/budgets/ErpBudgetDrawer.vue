@@ -2,7 +2,7 @@
 // OUTSIDER: gaveta do orçamento de peças e serviços (Outsider::Erp::Budget). Rascunho por etapas (ErpStepper): 1 Cliente e
 // vendedor, 2 Peças e serviços, 3 Pagamento e condições, 4 Revisão; "Avançar" só com a etapa completa e, na revisão,
 // "Concluir e gravar no ERP". O formulário (ErpBudgetForm) salva sozinho a cada mudança e a etapa fica lembrada neste
-// navegador (fechar e abrir volta nela); "Ver PDF" mostra a prévia e a gravação vai para o Mais Prático (o servidor
+// navegador (fechar e abrir volta nela); rascunho não tem PDF (sem prévia) e a gravação vai para o Mais Prático (o servidor
 // grava no Sidekiq e a gaveta acompanha). Gravado: o PDF oficial e o envio por WhatsApp/e-mail (ErpBudgetSend).
 // Edição de um orçamento já gravado (status "revising", aberta pela seção ERP, já na etapa escolhida): as mesmas etapas,
 // todas livres, com cliente, pagamento e frete travados; "Salvar no ERP" regrava as linhas e "Descartar" volta como estava.
@@ -15,7 +15,6 @@ import Icon from 'dashboard/components-next/icon/Icon.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import ErpBudgetForm from './ErpBudgetForm.vue';
 import ErpBudgetSend from './ErpBudgetSend.vue';
-import ErpPdfDialog from './ErpPdfDialog.vue';
 import ErpDiscountApproval from './ErpDiscountApproval.vue';
 import ErpBudgetSummary from './ErpBudgetSummary.vue';
 import ErpBudgetReview from './ErpBudgetReview.vue';
@@ -45,7 +44,6 @@ const busy = ref('');
 const confirmDelete = ref(false);
 const erpStatus = ref('');
 const formRef = ref(null);
-const pdfRef = ref(null);
 const bodyRef = ref(null);
 // etapa aberta (0 a 3)
 const step = ref(0);
@@ -424,11 +422,6 @@ const discard = async () => {
   }
 };
 
-const showPdf = async () => {
-  await saveNow();
-  pdfRef.value?.open(budget.value.id);
-};
-
 // rascunho novo com o mesmo cliente, itens e condições: abre aqui mesmo
 const copy = async () => {
   busy.value = 'copy';
@@ -462,12 +455,7 @@ provide(
 );
 
 const onKey = event => {
-  if (
-    event.key === 'Escape' &&
-    !event.defaultPrevented &&
-    !pdfRef.value?.isOpen
-  )
-    close();
+  if (event.key === 'Escape' && !event.defaultPrevented) close();
 };
 
 onBeforeUnmount(() => {
@@ -834,16 +822,6 @@ watch(() => budget.value?.company, preloadCatalog, { immediate: true });
                 @click="go(step - 1)"
               />
               <Button
-                v-if="isLastStep || isRevising"
-                size="sm"
-                variant="faded"
-                color="slate"
-                icon="i-lucide-eye"
-                :label="t('OUTSIDER_ERP.BUDGET.ACTIONS.PDF')"
-                :disabled="!items.length"
-                @click="showPdf"
-              />
-              <Button
                 v-if="!isLastStep"
                 size="sm"
                 :variant="isRevising ? 'faded' : null"
@@ -880,6 +858,5 @@ watch(() => budget.value?.company, preloadCatalog, { immediate: true });
         </template>
       </section>
     </div>
-    <ErpPdfDialog ref="pdfRef" />
   </Teleport>
 </template>

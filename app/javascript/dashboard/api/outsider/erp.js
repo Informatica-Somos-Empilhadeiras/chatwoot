@@ -277,6 +277,11 @@ class ErpAPI extends ApiClient {
     );
   }
 
+  // orçamento do ERP: cancelar (só em NEGOCIAÇÃO, sem OS nem pedido)
+  cancelQuote(company, number) {
+    return axios.post(`${this.url}/records/quotes/${company}/${number}/cancel`);
+  }
+
   // OS gravada: a lista inteira de itens como ficou na tela (o servidor grava só a diferença)
   updateOrderItems(company, number, items) {
     return axios.put(`${this.url}/records/orders/${company}/${number}/items`, {

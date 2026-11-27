@@ -987,7 +987,21 @@
       "LINK_EMPTY": "Digite para procurar um contato",
       "LINKED": "{name} ligado a este cliente do ERP",
       "MACHINE_SCOPE": "OS da máquina {name}",
-      "CLEAR_MACHINE": "Mostrar todas as OS"
+      "CLEAR_MACHINE": "Mostrar todas as OS",
+      "CANCEL_QUOTE": {
+        "BUTTON": "Cancelar orçamento",
+        "CONFIRM": "Cancelar o orçamento {number} no Mais Prático? Ele fica como CANCELADO e não volta para negociação por aqui.",
+        "KEEP": "Voltar",
+        "YES": "Sim, cancelar",
+        "DONE": "Orçamento cancelado no ERP.",
+        "ERRORS": {
+          "STATUS": "O orçamento não está mais em NEGOCIAÇÃO. Nada foi gravado.",
+          "LINKED": "O orçamento já virou OS ou pedido. Nada foi gravado.",
+          "IN_USE": "Alguém está com este orçamento aberto no Mais Prático. Nada foi gravado; tente de novo quando fechar lá.",
+          "NOT_FOUND": "Orçamento não encontrado no ERP.",
+          "NOT_SAVED": "O ERP não confirmou o cancelamento. Abra o orçamento de novo e confira."
+        }
+      }
     },
     "CLIENT": {
       "NEW": "Novo cliente",
@@ -1298,7 +1312,7 @@
         "ORIGINAL": "Original do Mais Prático",
         "NO_TYPES": "Nenhum tipo de atendimento veio do ERP agora. Adicione abaixo, escrito como aparece no ERP.",
         "QUOTE_DEFAULT": "Modelo dos orçamentos",
-        "QUOTE_HELP": "Vale para o PDF do orçamento do ERP, do feito no chat e da prévia do rascunho.",
+        "QUOTE_HELP": "Vale para o PDF do orçamento do ERP e do feito no chat.",
         "TEMPLATES_OS": "Modelos de OS",
         "TEMPLATES_QUOTE": "Modelos de orçamento",
         "NEW": "Novo modelo",

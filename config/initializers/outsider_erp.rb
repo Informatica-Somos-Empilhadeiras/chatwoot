@@ -107,6 +107,9 @@ Rails.application.routes.prepend do
                 put 'attribution', to: 'sale_attributions#update'
                 delete 'attribution', to: 'sale_attributions#destroy'
               end
+              # orçamento do ERP: cancelar (só em NEGOCIAÇÃO, sem OS nem pedido)
+              post 'records/quotes/:company/:number/cancel', to: 'quote_cancellations#create',
+                                                             constraints: { company: /[a-z0-9_]+/, number: /\d+/ }
               # OS do ERP: liberar para a separação do estoque (Libera Conferência)
               scope 'records/orders/:company/:number', constraints: { company: /[a-z0-9_]+/, number: /\d+/ } do
                 get 'conference', to: 'order_releases#show'

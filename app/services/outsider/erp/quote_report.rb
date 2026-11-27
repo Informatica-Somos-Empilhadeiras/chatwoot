@@ -1,7 +1,7 @@
 # OUTSIDER: lê do ERP tudo que o PDF de um orçamento precisa, no formato do relatório do Mais Prático (orçamento 3309):
 # cabeçalho, cliente, linhas com NCM/CST/ICMS, condições de pagamento, Demais Condições, totais e observações. Serve
 # para qualquer orçamento da unidade, feito no chat ou no próprio ERP. Só leitura, filtrado pelo banco e pelo número.
-# Devolve o hash que o Outsider::Erp::QuotePdf desenha (o mesmo que o Outsider::Erp::BudgetPreview monta do rascunho).
+# Devolve o hash que o Outsider::Erp::QuotePdf desenha.
 class Outsider::Erp::QuoteReport
   S = Outsider::Erp::Sql
   HEADER = {

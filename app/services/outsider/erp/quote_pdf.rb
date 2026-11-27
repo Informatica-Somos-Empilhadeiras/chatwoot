@@ -1,7 +1,7 @@
 # OUTSIDER: PDF do orçamento de peças e serviços no modelo do relatório do Mais Prático (orçamento 3309): cabeçalho com
 # logo e dados do emitente, cliente, linhas com NCM/CST/ICMS, condições de pagamento, Demais Condições, totais,
-# observações e assinatura do vendedor. Só desenha o hash do Outsider::Erp::QuoteReport (orçamento do ERP) ou do
-# Outsider::Erp::BudgetPreview (rascunho, marcado como prévia). Fontes do próprio PDF: o texto sai em Windows-1252.
+# observações e assinatura do vendedor. Só desenha o hash do Outsider::Erp::QuoteReport (orçamento gravado no ERP; não
+# há prévia de rascunho). Fontes do próprio PDF: o texto sai em Windows-1252.
 class Outsider::Erp::QuotePdf
   include Outsider::Erp::QuotePdfText
   MARGIN = 28
@@ -20,7 +20,7 @@ class Outsider::Erp::QuotePdf
 
   def filename
     customer = @report.dig('cliente', 'nome').to_s.parameterize(separator: ' ').upcase.first(50)
-    "#{@report['previa'] ? 'PREVIA ORCAMENTO' : "ORCAMENTO #{@report['numero']}"} - #{customer}.pdf".squeeze(' ')
+    "ORCAMENTO #{@report['numero']} - #{customer}.pdf".squeeze(' ')
   end
 
   def render
@@ -32,7 +32,6 @@ class Outsider::Erp::QuotePdf
     closing
     observations
     signature
-    watermark if @report['previa']
     page_numbers
     @pdf.render
   end
@@ -53,7 +52,7 @@ class Outsider::Erp::QuotePdf
     end
   end
 
-  def title = @report['previa'] ? 'Prévia do orçamento' : "Orçamento Nº #{@report['numero']}"
+  def title = "Orçamento Nº #{@report['numero']}"
 
   def logo(bytes)
     return if bytes.blank?
@@ -183,15 +182,6 @@ class Outsider::Erp::QuotePdf
     @pdf.stroke_line([width - 220, @pdf.cursor], [width - 10, @pdf.cursor])
     @pdf.move_down 3
     @pdf.text_box(clean(@report['vendedor'].to_s.upcase), at: [width - 220, @pdf.cursor], width: 210, align: :center, size: 8.5)
-  end
-
-  def watermark
-    @pdf.repeat(:all) do
-      @pdf.transparent(0.12) do
-        @pdf.text_box('PRÉVIA - NÃO GRAVADO NO ERP'.encode('Windows-1252').encode('UTF-8'), at: [20, 470], width: width - 40, size: 34,
-                                                                                            style: :bold, align: :center, rotate: 30)
-      end
-    end
   end
 
   def page_numbers

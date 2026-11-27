@@ -987,7 +987,21 @@
       "LINK_EMPTY": "Type to search for a contact",
       "LINKED": "{name} linked to this ERP customer",
       "MACHINE_SCOPE": "Service orders of machine {name}",
-      "CLEAR_MACHINE": "Show all service orders"
+      "CLEAR_MACHINE": "Show all service orders",
+      "CANCEL_QUOTE": {
+        "BUTTON": "Cancel quote",
+        "CONFIRM": "Cancel quote {number} in Mais Prático? It becomes CANCELADO and cannot go back to negotiation from here.",
+        "KEEP": "Back",
+        "YES": "Yes, cancel",
+        "DONE": "Quote cancelled in the ERP.",
+        "ERRORS": {
+          "STATUS": "The quote is no longer in NEGOCIAÇÃO. Nothing was saved.",
+          "LINKED": "The quote already became a service order or a sales order. Nothing was saved.",
+          "IN_USE": "Someone has this quote open in Mais Prático. Nothing was saved; try again once it is closed there.",
+          "NOT_FOUND": "Quote not found in the ERP.",
+          "NOT_SAVED": "The ERP did not confirm the cancellation. Open the quote again and check."
+        }
+      }
     },
     "CLIENT": {
       "NEW": "New customer",
@@ -1298,7 +1312,7 @@
         "ORIGINAL": "Mais Prático original",
         "NO_TYPES": "No service types came from the ERP. Add one below, spelled as in the ERP.",
         "QUOTE_DEFAULT": "Quote template",
-        "QUOTE_HELP": "Applies to the PDF of ERP quotes, quotes made in the chat and draft previews.",
+        "QUOTE_HELP": "Applies to the PDF of ERP quotes and quotes made in the chat.",
         "TEMPLATES_OS": "Order templates",
         "TEMPLATES_QUOTE": "Quote templates",
         "NEW": "New template",
