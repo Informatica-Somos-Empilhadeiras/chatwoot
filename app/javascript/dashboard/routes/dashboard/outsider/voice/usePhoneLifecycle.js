@@ -10,11 +10,15 @@
 // a ligação quando ela chegar; ?outsider_ring=id só a mostra tocando. No celular com o push ativo neste aparelho, a
 // linha sai da central com o app escondido (logo no iPhone, que congela o app; uns segundos no Android) e volta ao
 // abrir: as ligações chegam pelo aviso.
+// OUTSIDER (push com o app fechado): o telefone conta ao Chatwoot se está na frente. No celular, foi para o fundo, a
+// ligação de colega chega pelo push na hora (a central segura até o app voltar), mesmo que a linha ainda esteja
+// conectada; e o aviso que a página pede ao service worker só sai com o Chatwoot escondido.
 import { watch, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useEventListener } from '@vueuse/core';
 import { useAlert } from 'dashboard/composables';
 import { useAccount } from 'dashboard/composables/useAccount';
+import VoiceAPI from 'dashboard/api/outsider/voice';
 import { useCallInfo } from './useCallInfo';
 import { onCrmChange, onVoiceSignal, startLiveUpdates } from '../crm/live';
 import { ensureCrmContext } from '../crm/crmStore';
@@ -34,6 +38,8 @@ import {
 } from './phone';
 
 const SLEEP_AFTER = 20000;
+// o Chatwoot esquece que o telefone está na frente depois de 60 s (celular) ou 180 s (computador) sem notícia
+const FRONT_EVERY = 25000;
 const isMobileDevice = () =>
   /Android|iPhone|iPad|iPod/.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -88,7 +94,11 @@ export const usePhoneLifecycle = ({ popout = false } = {}) => {
         closeNotification();
         return;
       }
-      if (!('Notification' in window) || Notification.permission !== 'granted')
+      if (
+        (isMobileDevice() && !document.hidden) ||
+        !('Notification' in window) ||
+        Notification.permission !== 'granted'
+      )
         return;
       ringing = true;
       worker({
@@ -174,7 +184,28 @@ export const usePhoneLifecycle = ({ popout = false } = {}) => {
       isAppleDevice() ? 0 : SLEEP_AFTER
     );
   };
+  // OUTSIDER (push com o app fechado): na frente = esta aba está com a linha conectada e, no celular, está à vista
+  let frontTimer = null;
+  let front = false;
+  const frontClient = Math.random().toString(36).slice(2, 12);
+  const reportFront = value =>
+    VoiceAPI.front(frontClient, value, isMobileDevice()).catch(() => null);
+  const updateFront = () => {
+    const now =
+      phone.holder &&
+      phone.status === 'ready' &&
+      !(isMobileDevice() && document.hidden);
+    if (now === front) return;
+    front = now;
+    clearInterval(frontTimer);
+    frontTimer = null;
+    reportFront(now);
+    if (now) frontTimer = setInterval(() => reportFront(true), FRONT_EVERY);
+  };
+  watch(() => [phone.holder, phone.status], updateFront, { immediate: true });
+
   useEventListener(document, 'visibilitychange', () => {
+    updateFront();
     if (document.hidden) scheduleSleep();
     else {
       cancelSleep();
@@ -260,6 +291,8 @@ export const usePhoneLifecycle = ({ popout = false } = {}) => {
 
   onBeforeUnmount(() => {
     cancelSleep();
+    clearInterval(frontTimer);
+    if (front) reportFront(false);
     stopSignals();
     stopFollowingSettings();
     clearTimeout(settingsTimer);

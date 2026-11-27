@@ -22,6 +22,15 @@ class VoiceAPI extends ApiClient {
     return axios.get(`${this.url}/voice/recent`);
   }
 
+  // OUTSIDER (push com o app fechado): o telefone está na frente (renovado a cada poucos segundos) ou foi para o fundo
+  front(client, front, mobile) {
+    return axios.post(`${this.url}/voice/front`, {
+      client,
+      front: front ? 1 : 0,
+      mobile: mobile ? 1 : 0,
+    });
+  }
+
   lookup(number) {
     return axios.get(`${this.url}/voice/lookup`, { params: { number } });
   }

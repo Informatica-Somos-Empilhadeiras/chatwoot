@@ -34,8 +34,10 @@ class Outsider::VoiceCentralController < ActionController::API
 
   # OUTSIDER (técnicos): ramal sem telefone conectado. Manda o push de ligação e diz quantos segundos esperar (0: ninguém
   # para acordar, a central segue como antes). wake_status: o que a pessoa fez no aviso (accept|segundos, decline ou wait).
+  # OUTSIDER (push com o app fechado): online=1 é o ramal conectado na central; recebe o push se o app não está na frente
   def wake
-    render plain: wake_service.start(linkedid: params.require(:linkedid), extension: params[:extension], target: params[:target].to_s).to_s
+    render plain: wake_service.start(linkedid: params.require(:linkedid), extension: params[:extension], target: params[:target].to_s,
+                                     online: params[:online] == '1').to_s
   end
 
   def wake_status

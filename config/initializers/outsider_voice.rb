@@ -17,6 +17,8 @@ Rails.application.routes.prepend do
               post :signal
               # técnicos: ligações da própria pessoa (aba Recentes do telefone)
               get :recent
+              # push com o app fechado: o telefone está na frente ou no fundo
+              post :front
             end
             namespace :crm do
               resource :voice_settings, only: [:show, :update]

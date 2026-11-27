@@ -23,8 +23,8 @@ RSpec.describe 'Outsider voice central: wake the technician phone', type: :reque
     Outsider::AccessMember.create!(account: account, user: technician, profile: technician_profile)
   end
 
-  def wake(linkedid = 'L1')
-    post "#{base}/wake", params: { linkedid: linkedid, extension: '201', target: '230' }, headers: headers
+  def wake(linkedid = 'L1', online: 0)
+    post "#{base}/wake", params: { linkedid: linkedid, extension: '201', target: '230', online: online }, headers: headers
     response.body
   end
 
@@ -83,6 +83,64 @@ RSpec.describe 'Outsider voice central: wake the technician phone', type: :reque
       post '/outsider/push/call', params: { token: 'forged', call_action: 'accept' }
       expect(response).to have_http_status(:unauthorized)
       expect(wake_status).to eq('wait')
+    end
+
+    context 'when the phone is still connected to the central (online)' do
+      let(:front_url) { "/api/v1/accounts/#{account.id}/outsider/voice/front" }
+
+      def front(value, client: 'cel', mobile: 1)
+        post front_url, params: { client: client, front: value, mobile: mobile }, headers: technician.create_new_auth_token, as: :json
+        expect(response).to have_http_status(:no_content)
+      end
+
+      it 'rings right away when the app is in front' do
+        front(1)
+        expect(wake(online: 1)).to eq('0')
+        expect(wake_jobs).to be_empty
+      end
+
+      it 'pushes when the app went to the background and dials once it comes back' do
+        front(1)
+        front(0)
+        expect(wake(online: 1)).to eq(Outsider::Voice::Wake::WAIT.to_s)
+        expect(wake_jobs).to eq(['ring'])
+        expect(wake_status).to eq('wait')
+        front(1)
+        expect(wake_status).to eq('ready')
+      end
+
+      it 'pushes when the app never said it is in front and still gives busy on Recusar' do
+        expect(wake(online: 1)).to eq(Outsider::Voice::Wake::WAIT.to_s)
+        push_token = Outsider::Voice::Wake.token(account.id, 'L1', '230', technician.id)
+        post '/outsider/push/call', params: { token: push_token, call_action: 'decline' }
+        front(1)
+        expect(wake_status).to eq('decline')
+      end
+
+      it 'keeps the computer in front when the phone goes to the background' do
+        front(1, client: 'pc', mobile: 0)
+        front(1)
+        front(0)
+        expect(wake(online: 1)).to eq('0')
+      end
+
+      it 'dials after Atender even when the page never says it came back' do
+        wake(online: 1)
+        push_token = Outsider::Voice::Wake.token(account.id, 'L1', '230', technician.id)
+        post '/outsider/push/call', params: { token: push_token, call_action: 'accept' }
+        expect(wake_status).to eq("accept|#{Outsider::Voice::Wake::ACCEPT_WAIT}")
+        travel(Outsider::Voice::Wake::ACCEPT_DIAL_AFTER.seconds) { expect(wake_status).to eq('ready') }
+      end
+
+      it 'forgets a phone in front after a minute without news' do
+        front(1)
+        travel(61.seconds) { expect(wake(online: 1)).to eq(Outsider::Voice::Wake::WAIT.to_s) }
+      end
+
+      it 'still wakes an unconnected phone even with the app in front elsewhere' do
+        front(1)
+        expect(wake(online: 0)).to eq(Outsider::Voice::Wake::WAIT.to_s)
+      end
     end
 
     it 'sends the ring notice like a WhatsApp call, with Atender and Recusar' do

@@ -62,6 +62,19 @@ class Api::V1::Accounts::Outsider::VoiceController < Api::V1::Accounts::BaseCont
     render json: calls.map { |call| recent_row(call, extension) }
   end
 
+  # OUTSIDER (push com o app fechado): o telefone diz se está na frente (front=1, renovado a cada poucos segundos) ou foi
+  # para o fundo (front=0, celular): no fundo, ligação de colega chega pelo push (Outsider::Voice::Wake)
+  def front
+    wake = ::Outsider::Voice::Wake.new(settings)
+    client = params.require(:client).to_s.first(40)
+    if params[:front].to_s == '1'
+      wake.front!(Current.user.id, client: client, mobile: params[:mobile].to_s == '1')
+    else
+      wake.back!(Current.user.id, client: client)
+    end
+    head :no_content
+  end
+
   # gravação do telefone, no fim da ligação (Outsider::Voice::Recording)
   def recording
     file = params.require(:file)

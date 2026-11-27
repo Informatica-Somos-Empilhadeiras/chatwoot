@@ -476,7 +476,18 @@ self.outsiderPush = (() => {
 
   const ring = async call => {
     const open = await appWindows();
-    if (open.some(client => client.focused)) return null;
+    // OUTSIDER (push com o app fechado): no celular, com o Chatwoot à vista a tela de ligação basta (o app nem sempre
+    // conta como "focused"); e o aviso que veio do push (Atender pelo push) não é trocado por este
+    const mobile = /Android|iPhone|iPad|iPod/.test(self.navigator.userAgent);
+    if (
+      open.some(
+        client =>
+          client.focused || (mobile && client.visibilityState === 'visible')
+      )
+    )
+      return null;
+    const shown = await self.registration.getNotifications({ tag: CALL_TAG });
+    if (shown.some(item => item.data && item.data.call === 'wake')) return null;
     const icon =
       (await avatar({
         person: call.person,
