@@ -767,7 +767,8 @@
         "LOCKED": "Work order {status}: it can no longer be changed here.",
         "LATE_SINCE": "Due date passed on {date}.",
         "BOARD": "Board",
-        "TABLE": "List"
+        "TABLE": "List",
+        "MAP": "Map"
       },
       "SALES": {
         "ONE": "Order {number}",

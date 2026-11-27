@@ -176,7 +176,8 @@ RSpec.describe 'Outsider ERP records section' do # rubocop:disable RSpec/Describ
     it 'builds the header, items and the quote -> OS -> pedido -> notes chain' do
       expect(detail['header']).to include('status' => 'NEGOCIAÇÃO', 'contato' => 'Gilmar')
       expect(detail['itens']).to eq([{ 'codigo' => 491, 'descricao' => 'MOLA', 'servico' => false, 'unidade' => '', 'quantidade' => 2.0,
-                                       'unitario' => 142.0, 'desconto' => 0.0, 'total' => 284.0 }])
+                                       'unitario' => 142.0, 'desconto' => 0.0, 'total' => 284.0, 'item' => 0, 'estoque' => nil,
+                                       'minimo' => 0.0, 'convertido' => false }])
       expect(detail['chain'].map { |node| [node['kind'], node['numero'], node['status'], node['current']] })
         .to eq([['quotes', 4119, 'NEGOCIAÇÃO', true], ['orders', 310, 'FECHADA', false], ['sales', 155, 'FECHADO', false],
                 ['invoices', 15_016, 'IMPRESSA', false], ['service_invoices', 77, 'IMPRESSA', false]])

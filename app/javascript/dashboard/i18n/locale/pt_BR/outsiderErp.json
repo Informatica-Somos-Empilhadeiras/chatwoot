@@ -767,7 +767,8 @@
         "LOCKED": "OS {status}: não dá mais para mudar por aqui.",
         "LATE_SINCE": "Previsão vencida em {date}.",
         "BOARD": "Quadro",
-        "TABLE": "Lista"
+        "TABLE": "Lista",
+        "MAP": "Mapa"
       },
       "SALES": {
         "ONE": "Pedido {number}",

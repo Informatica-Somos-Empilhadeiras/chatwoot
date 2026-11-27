@@ -5,7 +5,8 @@
 // gravacao de clientes ligada). Produtos: consulta do cadastro com as fotos (ErpProducts). Modelos de relatorio: o estudio
 // dos relatorios da OS e do orcamento (ErpPrints, administrador). Um erro dentro de uma aba aparece na tela com a mensagem em vez de deixar a pagina em branco.
 // Navegacao em dois niveis: os grupos (Orcamentos e OS, Fiscal e financeiro, Relatorios e desempenho, Configuracoes,
-// sidebar.js ERP_GROUPS) em cima e as abas do grupo embaixo; Lista/Quadro (OS) e Produtos/Servicos (notas) na linha das abas.
+// sidebar.js ERP_GROUPS) em cima e as abas do grupo embaixo; Lista/Quadro/Mapa (OS) e Produtos/Servicos (notas) na linha
+// das abas, em botões grandes. O Mapa dos agendamentos (apps/map/ScheduleMapArea) abre aqui dentro da aba OS.
 import { ref, computed, watch, onErrorCaptured } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
@@ -17,6 +18,7 @@ import ErpProducts from '../products/ErpProducts.vue';
 import ErpRecords from '../records/ErpRecords.vue';
 import ErpPrints from '../prints/ErpPrints.vue';
 import ErpClientDialog from '../clients/ErpClientDialog.vue';
+import ScheduleMapArea from '../../apps/map/ScheduleMapArea.vue';
 import { kindForTab } from '../records/recordsConfig';
 import { erpTabs, erpGroups } from '../sidebar';
 import { reportTabs } from '../../reports/reportsCatalog';
@@ -88,9 +90,27 @@ const currentReport = computed(() =>
 const kind = computed(() =>
   tab.value === 'notas' ? notesMode.value : kindForTab(tab.value)
 );
-const osMode = ref(stored(MODE_KEY, ['table', 'board'], 'table'));
-// o quadro (Kanban) tem linha própria no perfil de acesso: sem "Vê" fica só a lista
+const osMode = ref(
+  route.query.modo === 'mapa'
+    ? 'map'
+    : stored(MODE_KEY, ['table', 'board', 'map'], 'table')
+);
+// o quadro (Kanban) e o mapa têm linhas próprias no perfil de acesso: sem "Vê" fica só a lista
 const boardAllowed = computed(() => allows('erp_order_board', 'view'));
+const mapAllowed = computed(() => allows('erp_schedule_map', 'view'));
+const OS_MODES = [
+  { key: 'table', icon: 'i-lucide-list', label: 'TABLE' },
+  { key: 'board', icon: 'i-lucide-kanban', label: 'BOARD' },
+  { key: 'map', icon: 'i-lucide-map', label: 'MAP' },
+];
+const osModes = computed(() =>
+  OS_MODES.filter(
+    mode =>
+      mode.key === 'table' ||
+      (mode.key === 'board' && boardAllowed.value) ||
+      (mode.key === 'map' && mapAllowed.value)
+  )
+);
 // "Ver OS da máquina" (?machine=) abre sempre a lista, que filtra pela máquina
 const showBoard = computed(
   () =>
@@ -99,11 +119,38 @@ const showBoard = computed(
     boardAllowed.value &&
     !route.query.machine
 );
-const fills = computed(
-  () => (kind.value && !showBoard.value) || tab.value === 'produtos'
+const showMap = computed(
+  () =>
+    tab.value === 'os' &&
+    osMode.value === 'map' &&
+    mapAllowed.value &&
+    !route.query.machine &&
+    !route.query.open
 );
+// o botão aceso é o que está na tela ("Abrir OS" no balão do mapa mostra a lista com o painel; ao fechar, volta o mapa)
+const shownMode = computed(() => {
+  if (showMap.value) return 'map';
+  return showBoard.value ? 'board' : 'table';
+});
+const fills = computed(
+  () =>
+    (kind.value && !showBoard.value) ||
+    tab.value === 'produtos' ||
+    showMap.value
+);
+// os botões de Lista/Quadro/Mapa e Produtos/Serviços: grandes, o escolhido na cor da marca
+const MODE_BUTTON =
+  'flex items-center gap-2 h-9 px-3.5 text-[13px] font-medium rounded-lg whitespace-nowrap transition-colors';
+const modeClass = active =>
+  active
+    ? 'bg-n-brand text-white shadow-sm'
+    : 'text-n-slate-11 hover:text-n-slate-12 hover:bg-n-alpha-2';
 
 const setMode = value => {
+  // o mapa não mostra o painel da OS: escolher o mapa fecha o painel aberto
+  const open = value === 'map' ? undefined : route.query.open;
+  if (route.query.modo || open !== route.query.open)
+    router.replace({ query: { ...route.query, open, modo: undefined } });
   osMode.value = value;
   remember(MODE_KEY, value);
 };
@@ -218,48 +265,31 @@ watch(tab, () => {
             </nav>
             <div class="flex items-center gap-2 py-1.5">
               <div
-                v-if="tab === 'os' && boardAllowed"
-                class="flex items-center p-0.5 rounded-lg bg-n-alpha-2"
+                v-if="tab === 'os' && osModes.length > 1"
+                class="flex items-center gap-1 p-1 rounded-xl bg-n-alpha-1 outline outline-1 -outline-offset-1 outline-n-weak"
+                data-erp-os-modes
               >
                 <button
-                  v-for="mode in ['table', 'board']"
-                  :key="mode"
+                  v-for="mode in osModes"
+                  :key="mode.key"
                   type="button"
-                  class="flex items-center gap-1.5 h-7 px-2.5 text-xs rounded-md"
-                  :class="
-                    osMode === mode
-                      ? 'bg-n-solid-1 text-n-slate-12 font-medium shadow-sm'
-                      : 'text-n-slate-11 hover:text-n-slate-12'
-                  "
-                  @click="setMode(mode)"
+                  :class="[MODE_BUTTON, modeClass(shownMode === mode.key)]"
+                  :data-erp-os-mode="mode.key"
+                  @click="setMode(mode.key)"
                 >
-                  <Icon
-                    :icon="
-                      mode === 'board' ? 'i-lucide-kanban' : 'i-lucide-list'
-                    "
-                    class="size-3.5"
-                  />
-                  {{
-                    t(
-                      `OUTSIDER_ERP.RECORDS.ORDERS.${mode === 'board' ? 'BOARD' : 'TABLE'}`
-                    )
-                  }}
+                  <Icon :icon="mode.icon" class="size-4" />
+                  {{ t(`OUTSIDER_ERP.RECORDS.ORDERS.${mode.label}`) }}
                 </button>
               </div>
               <div
                 v-if="tab === 'notas'"
-                class="flex items-center p-0.5 rounded-lg bg-n-alpha-2"
+                class="flex items-center gap-1 p-1 rounded-xl bg-n-alpha-1 outline outline-1 -outline-offset-1 outline-n-weak"
               >
                 <button
                   v-for="mode in NOTE_KINDS"
                   :key="mode"
                   type="button"
-                  class="flex items-center gap-1.5 h-7 px-2.5 text-xs rounded-md whitespace-nowrap"
-                  :class="
-                    notesMode === mode
-                      ? 'bg-n-solid-1 text-n-slate-12 font-medium shadow-sm'
-                      : 'text-n-slate-11 hover:text-n-slate-12'
-                  "
+                  :class="[MODE_BUTTON, modeClass(notesMode === mode)]"
                   @click="setNotesMode(mode)"
                 >
                   <Icon
@@ -268,7 +298,7 @@ watch(tab, () => {
                         ? 'i-lucide-package'
                         : 'i-lucide-hammer'
                     "
-                    class="size-3.5"
+                    class="size-4"
                   />
                   {{
                     t(
@@ -311,6 +341,13 @@ watch(tab, () => {
             />
           </div>
           <ErpBoard v-else-if="showBoard" />
+          <div
+            v-else-if="showMap"
+            class="h-[calc(100vh-12rem)] md:h-full overflow-hidden rounded-xl outline outline-1 -outline-offset-1 outline-n-weak"
+            data-erp-os-map
+          >
+            <ScheduleMapArea />
+          </div>
           <ErpRecords v-else-if="kind" :key="kind" :kind="kind" />
           <ErpProducts v-else-if="tab === 'produtos'" />
           <component

@@ -3,12 +3,11 @@
 //   /apps/microsoft/outlook?folder=...&message=...   /apps/google/gmail?folder=...&message=...
 //   /apps/microsoft/onedrive                          /apps/google/drive
 //   /apps/microsoft/agenda?view=day|week|month&date=AAAA-MM-DD   /apps/google/agenda
-//   /apps/google/mapa  Mapa dos agendamentos (clientes com OS agendada, ficha, máquinas, OS abertas e a rota)
+//   /apps/google/mapa  leva ao Mapa dos agendamentos, que agora fica na aba OS do ERP (Lista/Quadro/Mapa)
 import { frontendURL } from 'dashboard/helper/URLHelper';
 import MailArea from './mail/MailArea.vue';
 import DriveArea from './drive/DriveArea.vue';
 import CalendarArea from './calendar/CalendarArea.vue';
-import ScheduleMapArea from './map/ScheduleMapArea.vue';
 import {
   MAIL_ROUTE,
   DRIVE_ROUTE,
@@ -46,7 +45,9 @@ export const routes = [
   {
     path: frontendURL('accounts/:accountId/apps/google/mapa'),
     name: SCHEDULE_MAP_ROUTE,
-    component: ScheduleMapArea,
-    meta,
+    redirect: to => ({
+      path: frontendURL(`accounts/${to.params.accountId}/erp/os`),
+      query: { modo: 'mapa' },
+    }),
   },
 ];
