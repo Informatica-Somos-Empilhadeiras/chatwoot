@@ -17,6 +17,7 @@ import {
 } from './novidadesStore';
 import { formatBody, formatDay, kindStyle } from './format';
 import { absolutePath } from './anchors';
+import { useStepAccess } from './useStepAccess';
 
 const props = defineProps({
   accountId: { type: [String, Number], required: true },
@@ -24,6 +25,7 @@ const props = defineProps({
 
 const { t } = useI18n();
 const router = useRouter();
+const { allowedSteps } = useStepAccess();
 
 const filter = ref('all');
 const managed = ref([]);
@@ -65,7 +67,9 @@ const items = computed(() =>
   })
 );
 const withTours = computed(() =>
-  source.value.filter(row => row.steps?.length && row.status === 'published')
+  source.value.filter(
+    row => allowedSteps(row).length && row.status === 'published'
+  )
 );
 const freshCount = computed(() => novidadesState.unseen);
 
@@ -209,7 +213,7 @@ const openAction = row =>
               />
               <div class="flex flex-wrap items-center gap-2 pt-1">
                 <button
-                  v-if="row.steps?.length"
+                  v-if="allowedSteps(row).length"
                   type="button"
                   class="onov-btn onov-btn--sm"
                   @click="showWhere(row)"
@@ -274,7 +278,7 @@ const openAction = row =>
                   ·
                   {{
                     t('OUTSIDER_NOVIDADES.PAGE.STEPS', {
-                      count: row.steps.length,
+                      count: allowedSteps(row).length,
                     })
                   }}
                 </span>

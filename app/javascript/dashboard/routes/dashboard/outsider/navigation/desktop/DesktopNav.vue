@@ -50,7 +50,7 @@ import {
   moduleOfItem,
 } from '../navModel';
 import { groupBySection } from '../sections';
-import { closeFlyout } from './navState';
+import { closeFlyout, navPeek } from './navState';
 import './nav.css';
 
 const props = defineProps({
@@ -322,7 +322,9 @@ const clickOutsideOptions = {
                 v-else
                 :module="module"
                 :collapsed="collapsed"
-                :open="openModule === module.name"
+                :open="
+                  openModule === module.name || navPeek.module === module.name
+                "
                 :active-here="activeModuleName === module.name"
                 :active-item="activeItem"
                 :count="countOfModule(module)"

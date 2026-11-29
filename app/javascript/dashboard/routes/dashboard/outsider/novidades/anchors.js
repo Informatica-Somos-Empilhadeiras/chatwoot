@@ -17,6 +17,24 @@ const CLICKABLE =
 const MAX_TEXT = 60;
 const AREA_LABEL = 'Área da tela';
 
+// ---------- tela de cada passo ----------
+const ACCOUNT_PATH = /^\/app\/accounts\/\d+\/?/;
+
+export const relativePath = fullPath =>
+  ACCOUNT_PATH.test(fullPath) ? fullPath.replace(ACCOUNT_PATH, '') : null;
+
+export const absolutePath = (accountId, relative) =>
+  `/app/accounts/${accountId}/${String(relative || '').replace(/^\/+/, '')}`;
+
+// o mesmo caminho, sem olhar a busca (?x=) nem a barra no fim
+export const samePath = (a, b) =>
+  String(a || '')
+    .split('?')[0]
+    .replace(/\/+$/, '') ===
+  String(b || '')
+    .split('?')[0]
+    .replace(/\/+$/, '');
+
 const norm = value =>
   String(value || '')
     .replace(/\s+/g, ' ')
@@ -137,6 +155,7 @@ export const buildAnchor = el => {
       text: ownText(target),
       label,
       fallback: `[data-nav-module="${name}"] > :first-child`,
+      path: relativePath(target.getAttribute('href') || '') || undefined,
     };
   }
   const own = attrSelector(target);
@@ -154,7 +173,7 @@ export const buildAnchor = el => {
   return { selector: pathSelector(target), text: text || undefined, label };
 };
 
-const findOne = anchor => {
+export const findExact = anchor => {
   if (!anchor?.selector) return null;
   let list;
   try {
@@ -174,26 +193,58 @@ const findOne = anchor => {
 };
 
 export const findAnchor = anchor =>
-  findOne(anchor) ||
-  (anchor?.fallback ? findOne({ selector: anchor.fallback }) : null);
+  findExact(anchor) ||
+  (anchor?.fallback ? findExact({ selector: anchor.fallback }) : null);
 
-// ---------- tela de cada passo ----------
-const ACCOUNT_PATH = /^\/app\/accounts\/\d+\/?/;
+// módulo do menu de uma opção apontada (ex.: OutsiderErp para ERP > Orçamentos)
+export const anchorModule = anchor =>
+  anchor?.fallback?.match(/data-nav-module="([^"]+)"/)?.[1] || null;
 
-export const relativePath = fullPath =>
-  ACCOUNT_PATH.test(fullPath) ? fullPath.replace(ACCOUNT_PATH, '') : null;
+// Opção de um módulo do menu que não está à vista: com o menu recolhido, abre o quadro do módulo como se o mouse
+// estivesse em cima do ícone; com o menu aberto e o módulo fechado, abre o módulo só durante o passo. Também abre o
+// grupo (ex.: "Orçamentos e OS") em que a opção está. Devolve como desfazer (fecha o que abriu e devolve os grupos
+// como estavam), ou null quando não há o que abrir.
+export const revealNavOption = async (
+  anchor,
+  { closeFlyout, navPeek, navState }
+) => {
+  const name = anchorModule(anchor);
+  if (!name || findExact(anchor)) return null;
+  const moduleLi = document.querySelector(`[data-nav-module="${esc(name)}"]`);
+  if (!moduleLi) return null;
+  const rail = moduleLi.querySelector(':scope > button.onav-ri');
+  if (rail) rail.dispatchEvent(new MouseEvent('mouseenter'));
+  else navPeek.module = name;
 
-export const absolutePath = (accountId, relative) =>
-  `/app/accounts/${accountId}/${String(relative || '').replace(/^\/+/, '')}`;
-
-// o mesmo caminho, sem olhar a busca (?x=) nem a barra no fim
-export const samePath = (a, b) =>
-  String(a || '')
-    .split('?')[0]
-    .replace(/\/+$/, '') ===
-  String(b || '')
-    .split('?')[0]
-    .replace(/\/+$/, '');
+  const opened = {};
+  const undo = () => {
+    Object.entries(opened).forEach(([group, before]) => {
+      if (before === undefined) delete navState.groups[group];
+      else navState.groups[group] = before;
+    });
+    if (rail) closeFlyout();
+    else navPeek.module = null;
+  };
+  const panelSelector = rail
+    ? `[data-nav-flyout="${esc(name)}"]`
+    : `[data-nav-module="${esc(name)}"]`;
+  for (let tries = 0; tries < 20 && !findExact(anchor); tries += 1) {
+    const panel = document.querySelector(panelSelector);
+    panel?.querySelectorAll('[data-nav-group]').forEach(section => {
+      const group = section.getAttribute('data-nav-group');
+      const header = section.querySelector('.onav-gh');
+      if (header?.getAttribute('aria-expanded') === 'false') {
+        if (!(group in opened)) opened[group] = navState.groups[group];
+        navState.groups[group] = true;
+      }
+    });
+    // eslint-disable-next-line no-await-in-loop
+    await new Promise(resolve => {
+      setTimeout(resolve, 60);
+    });
+  }
+  return undo;
+};
 
 // pontos do menu lateral que estão na tela (atalho no editor, sem precisar apontar)
 export const menuAnchors = () =>

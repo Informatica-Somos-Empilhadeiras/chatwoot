@@ -18,9 +18,11 @@ import {
 } from './novidadesStore';
 import { formatBody, formatDay, kindStyle } from './format';
 import { absolutePath } from './anchors';
+import { useStepAccess } from './useStepAccess';
 
 const { t } = useI18n();
 const router = useRouter();
+const { allowedSteps } = useStepAccess();
 
 const popup = computed(() => novidadesState.popup);
 const item = computed(() => popupItem());
@@ -144,7 +146,7 @@ useEventListener(document, 'keydown', event => {
               <Icon icon="i-lucide-arrow-left" class="size-4" />
             </button>
             <button
-              v-if="item.steps?.length"
+              v-if="allowedSteps(item).length"
               type="button"
               class="onov-btn"
               @click="showWhere"

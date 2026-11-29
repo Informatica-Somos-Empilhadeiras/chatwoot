@@ -10,8 +10,22 @@ import { useEventListener, useWindowSize } from '@vueuse/core';
 import Icon from 'next/icon/Icon.vue';
 import TeleportWithDirection from 'dashboard/components-next/TeleportWithDirection.vue';
 import { novidadesState, endTour } from './novidadesStore';
-import { absolutePath, findAnchor, samePath } from './anchors';
+import {
+  absolutePath,
+  findAnchor,
+  anchorModule,
+  findExact,
+  revealNavOption,
+  samePath,
+} from './anchors';
+// menu recolhido: o quadro do módulo abre para o passo mostrar a opção (e fecha depois)
+import {
+  closeFlyout,
+  navPeek,
+  navState,
+} from '../navigation/desktop/navState';
 import { formatBody } from './format';
+import { useStepAccess } from './useStepAccess';
 
 const { t } = useI18n();
 const router = useRouter();
@@ -19,7 +33,10 @@ const route = useRoute();
 const { width: winW, height: winH } = useWindowSize();
 
 const tour = computed(() => novidadesState.tour);
-const steps = computed(() => tour.value.item?.steps || []);
+const { allowedSteps } = useStepAccess();
+// só os passos de telas e opções que a pessoa acessa
+const steps = computed(() => allowedSteps(tour.value.item));
+let direction = 1;
 const step = computed(() => steps.value[tour.value.index] || null);
 const isLast = computed(() => tour.value.index >= steps.value.length - 1);
 
@@ -30,6 +47,11 @@ const card = ref(null);
 const cardSize = ref({ w: 360, h: 200 });
 let target = null;
 let frame = null;
+let undoReveal = null;
+const unreveal = () => {
+  if (undoReveal) undoReveal();
+  undoReveal = null;
+};
 let run = 0;
 
 const PAD = 6;
@@ -90,6 +112,7 @@ const wait = ms =>
   });
 
 const showStep = async () => {
+  unreveal();
   run += 1;
   const mine = run;
   target = null;
@@ -106,15 +129,34 @@ const showStep = async () => {
 
   let found = null;
   if (step.value.anchor) {
+    // a opção do menu primeiro (abrindo o quadro do menu recolhido); só depois o ícone do módulo
     const until = Date.now() + 5000;
+    const exactUntil = Date.now() + 1500;
     while (!found && Date.now() < until && mine === run) {
-      found = findAnchor(step.value.anchor);
+      found = findExact(step.value.anchor);
+      if (!found && !undoReveal) {
+        // eslint-disable-next-line no-await-in-loop
+        undoReveal = await revealNavOption(step.value.anchor, {
+          closeFlyout,
+          navPeek,
+          navState,
+        });
+        if (mine !== run) return;
+        found = findExact(step.value.anchor);
+      }
+      if (!found && Date.now() > exactUntil)
+        found = findAnchor(step.value.anchor);
       if (!found) await wait(150); // eslint-disable-line no-await-in-loop
     }
   }
   if (mine !== run) return;
   searching.value = false;
   if (!found) {
+    // opção do menu que não existe para esta pessoa (sem acesso ou desligada): o passo não aparece
+    if (anchorModule(step.value.anchor)) {
+      skipStep();
+      return;
+    }
     missing.value = !!step.value.anchor && !target;
     return;
   }
@@ -135,10 +177,14 @@ watch(
   },
   { immediate: true }
 );
-onBeforeUnmount(stopMeasure);
+onBeforeUnmount(() => {
+  stopMeasure();
+  unreveal();
+});
 
 const finish = done => {
   stopMeasure();
+  unreveal();
   run += 1;
   target = null;
   rect.value = null;
@@ -146,12 +192,20 @@ const finish = done => {
   if (returnTo) router.push(returnTo).catch(() => {});
 };
 const next = () => {
+  direction = 1;
   if (isLast.value) finish(true);
   else tour.value.index += 1;
 };
 const previous = () => {
+  direction = -1;
   if (tour.value.index > 0) tour.value.index -= 1;
 };
+// pula o passo que não aparece, no sentido em que a pessoa estava indo
+function skipStep() {
+  if (direction < 0 && tour.value.index > 0) tour.value.index -= 1;
+  else if (isLast.value) finish(true);
+  else tour.value.index += 1;
+}
 
 useEventListener(
   document,

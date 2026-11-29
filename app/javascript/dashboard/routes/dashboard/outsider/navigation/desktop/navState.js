@@ -58,3 +58,6 @@ export const closeFlyout = (delay = 0) => {
   }, delay);
 };
 export const keepFlyout = () => clearTimeout(closeTimer);
+
+// Novidades (passo a passo): abre um módulo do menu aberto só enquanto o passo mostra uma opção dele
+export const navPeek = reactive({ module: null });
