@@ -1814,6 +1814,36 @@
       "CONFERRED": "Conferido",
       "BELOW_MIN": "$ Abaixo do mínimo",
       "BELOW_MIN_HINT": "Abaixo do preço mínimo do ERP ({min})"
+    },
+    "SETTINGS_PAGES": {
+      "CONNECTION": "Conexão",
+      "READING": "Leitura e cache",
+      "ORDERS": "Ordens de serviço",
+      "QUOTES": "Orçamentos",
+      "CLIENTS": "Cadastro de clientes",
+      "MESSAGES": "Mensagens de envio",
+      "NEXTCLOUD": "Notas e fotos (Nextcloud)",
+      "COMPANIES": "Empresas e unidades",
+      "COMPANIES_HINT": "Quais bancos do ERP o Chatwoot lê e grava, e o nome que cada unidade mostra nas telas.",
+      "VISIBLE": "O que aparece",
+      "VISIBLE_HINT": "Liga ou desliga a leitura de cada módulo. Desligar só esconde: nada é apagado no ERP.",
+      "QUOTE_DEFAULTS": "Padrões do orçamento novo",
+      "QUOTE_DEFAULTS_HINT": "Já vêm preenchidos em cada orçamento novo; o vendedor pode trocar.",
+      "DISCOUNT": "Desconto",
+      "MESSAGES_HINT": "O texto que vai junto do PDF quando alguém envia um documento ao cliente por e-mail ou WhatsApp. Escolha o documento:",
+      "DOCS": {
+        "QUOTE": "Orçamento",
+        "OS": "Relatório da OS",
+        "NF": "Nota fiscal",
+        "CONTRACT": "Contrato",
+        "MACHINE": "Ficha da máquina"
+      },
+      "PHOTOS": "Fotos dos produtos",
+      "PHOTOS_HINT": "As fotos aparecem na aba Produtos e na busca de produtos do orçamento.",
+      "DIRTY": "Alterações não salvas em {pages}. Salvar grava todas as páginas.",
+      "ERRORS": "Confira os campos marcados em vermelho em {pages}.",
+      "CLEAN": "Tudo salvo. Salvar grava todas as páginas.",
+      "ORDER_WRITE": "Gravar em OS que já existe"
     }
   }
 }

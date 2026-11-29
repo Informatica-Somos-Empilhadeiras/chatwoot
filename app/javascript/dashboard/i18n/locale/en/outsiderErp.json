@@ -1814,6 +1814,36 @@
       "CONFERRED": "Checked",
       "BELOW_MIN": "$ Below minimum",
       "BELOW_MIN_HINT": "Below the ERP minimum price ({min})"
+    },
+    "SETTINGS_PAGES": {
+      "CONNECTION": "Connection",
+      "READING": "Reading and cache",
+      "ORDERS": "Service orders",
+      "QUOTES": "Quotes",
+      "CLIENTS": "Customer registration",
+      "MESSAGES": "Sending messages",
+      "NEXTCLOUD": "Invoices and photos (Nextcloud)",
+      "COMPANIES": "Companies and units",
+      "COMPANIES_HINT": "Which ERP databases Chatwoot reads and writes, and the name each unit shows on screen.",
+      "VISIBLE": "What shows up",
+      "VISIBLE_HINT": "Turns reading of each module on or off. Turning off only hides: nothing is deleted in the ERP.",
+      "QUOTE_DEFAULTS": "New quote defaults",
+      "QUOTE_DEFAULTS_HINT": "Prefilled on every new quote; the seller can change them.",
+      "DISCOUNT": "Discount",
+      "MESSAGES_HINT": "The text sent with the PDF when someone sends a document to the customer by e-mail or WhatsApp. Pick the document:",
+      "DOCS": {
+        "QUOTE": "Quote",
+        "OS": "Service order report",
+        "NF": "Invoice",
+        "CONTRACT": "Contract",
+        "MACHINE": "Machine sheet"
+      },
+      "PHOTOS": "Product photos",
+      "PHOTOS_HINT": "Photos show in the Products tab and in the quote product search.",
+      "DIRTY": "Unsaved changes in {pages}. Save stores every page.",
+      "ERRORS": "Check the fields marked in red in {pages}.",
+      "CLEAN": "All saved. Save stores every page.",
+      "ORDER_WRITE": "Write to an existing service order"
     }
   }
 }

@@ -1,12 +1,14 @@
 // OUTSIDER: menu "ERP" no menu lateral (secao Atendimento) com uma aba por modulo, em cinco grupos (os mesmos das abas
 // da secao, ErpIndex): Orcamentos e OS (orcamentos, OS, produtos), Locacao e maquinas (contratos, maquinas, faturas de
 // locacao; linha erp_rentals do perfil), Fiscal e financeiro (pedidos, notas fiscais),
-// Relatorios e desempenho (os relatorios de reports/reportsCatalog.js e os Modelos de relatorio) e Configuracoes. Cada
+// Relatorios e desempenho (os relatorios de reports/reportsCatalog.js e os Modelos de relatorio) e Configuracoes (uma
+// aba por pagina: Conexao, Leitura e cache, OS, Orcamentos, Clientes, Mensagens de envio, Nextcloud). Cada
 // aba segue o que esta ligado nas Configuracoes e a linha dela no perfil de acesso (erp_quotes, erp_orders, erp_sales,
 // erp_invoices, erp_products, abaixo da tela "erp"); com a integracao desligada so o admin ve. Grupo sem aba some.
 import { allows } from '../access/accessStore';
 import { erpState, ERP_ROUTE } from './erpStore';
 import { reportTabs } from '../reports/reportsCatalog';
+import { SETTINGS_PAGES, SETTINGS_TAB_NAMES } from './settings/settingsPages';
 
 export const ERP_TABS = [
   {
@@ -51,11 +53,12 @@ export const ERP_TABS = [
     label: 'OUTSIDER_ERP.TABS.MODELOS',
     icon: 'i-lucide-printer',
   },
-  {
-    name: 'settings',
-    label: 'OUTSIDER_ERP.TABS.SETTINGS',
-    icon: 'i-lucide-settings-2',
-  },
+  // as páginas das Configurações do ERP (settings/settingsPages.js), cada uma numa aba
+  ...SETTINGS_PAGES.map(page => ({
+    name: page.name,
+    label: `OUTSIDER_ERP.SETTINGS_PAGES.${page.key}`,
+    icon: page.icon,
+  })),
 ];
 
 // os grupos, na ordem do menu; '@reports' = os relatórios que a pessoa abre
@@ -88,7 +91,7 @@ export const ERP_GROUPS = [
     key: 'config',
     label: 'OUTSIDER_ERP.GROUPS.SETTINGS',
     icon: 'i-lucide-settings-2',
-    tabs: ['settings'],
+    tabs: SETTINGS_TAB_NAMES,
   },
 ];
 
@@ -106,7 +109,9 @@ export const erpTabs = () => {
     maquinas: erpState.enabled && allows('erp_rentals'),
     faturas: erpState.enabled && allows('erp_rentals'),
     modelos: erpState.enabled && erpState.administrator,
-    settings: erpState.administrator,
+    ...Object.fromEntries(
+      SETTINGS_TAB_NAMES.map(name => [name, erpState.administrator])
+    ),
   };
   return ERP_TABS.filter(tab => open[tab.name]);
 };

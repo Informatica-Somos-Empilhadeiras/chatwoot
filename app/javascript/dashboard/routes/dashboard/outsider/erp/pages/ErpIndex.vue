@@ -6,7 +6,8 @@
 // dos relatorios da OS e do orcamento (ErpPrints, administrador). Um erro dentro de uma aba aparece na tela com a mensagem em vez de deixar a pagina em branco.
 // Navegacao em dois niveis: os grupos (Orcamentos e OS, Fiscal e financeiro, Relatorios e desempenho, Configuracoes,
 // sidebar.js ERP_GROUPS) em cima e as abas do grupo embaixo; Lista/Quadro/Mapa (OS) e Produtos/Servicos (notas) na linha
-// das abas, em botões grandes. O Mapa dos agendamentos (apps/map/ScheduleMapArea) abre aqui dentro da aba OS.
+// das abas, em botões grandes. As Configuracoes sao varias abas (settings/settingsPages.js) com um ErpSettings so (a
+// mesma instancia entre elas, para nao perder o que foi digitado); erp/settings abre a primeira. O Mapa dos agendamentos (apps/map/ScheduleMapArea) abre aqui dentro da aba OS.
 import { ref, computed, watch, onErrorCaptured } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
@@ -23,6 +24,11 @@ import { kindForTab } from '../records/recordsConfig';
 import { erpTabs, erpGroups } from '../sidebar';
 import { reportTabs } from '../../reports/reportsCatalog';
 import { erpState, ERP_ROUTE } from '../erpStore';
+import {
+  SETTINGS_TAB_NAMES,
+  LEGACY_SETTINGS_TAB,
+  settingsNav,
+} from '../settings/settingsPages';
 import { allows } from '../../access/accessStore';
 
 const { t } = useI18n();
@@ -53,8 +59,20 @@ const tabs = computed(() => erpTabs());
 const reports = computed(() => (erpState.loaded ? reportTabs() : []));
 const tab = computed(() => {
   const names = [...tabs.value, ...reports.value].map(item => item.name);
-  return names.includes(route.params.tab) ? route.params.tab : names[0] || '';
+  // o endereço antigo erp/settings abre a primeira página das Configurações
+  const asked =
+    route.params.tab === LEGACY_SETTINGS_TAB
+      ? SETTINGS_TAB_NAMES[0]
+      : route.params.tab;
+  return names.includes(asked) ? asked : names[0] || '';
 });
+const isSettings = computed(() => SETTINGS_TAB_NAMES.includes(tab.value));
+// aba das Configurações com campo errado (vermelho) ou alteração não salva (âmbar)
+const settingsMark = name => {
+  if (settingsNav.errorPages.includes(name)) return 'bg-n-ruby-9';
+  if (settingsNav.dirtyPages.includes(name)) return 'bg-n-amber-9';
+  return '';
+};
 const go = name => {
   if (name === tab.value) return;
   router.push({ name: ERP_ROUTE, params: { ...route.params, tab: name } });
@@ -192,9 +210,11 @@ watch(tab, () => {
                   {{
                     currentReport
                       ? t(currentReport.label)
-                      : tab
-                        ? t(`OUTSIDER_ERP.TABS.${tab.toUpperCase()}`)
-                        : t('OUTSIDER_ERP.SIDEBAR')
+                      : isSettings
+                        ? t('OUTSIDER_ERP.TABS.SETTINGS')
+                        : tab
+                          ? t(`OUTSIDER_ERP.TABS.${tab.toUpperCase()}`)
+                          : t('OUTSIDER_ERP.SIDEBAR')
                   }}
                 </h1>
                 <Button
@@ -261,6 +281,11 @@ watch(tab, () => {
               >
                 <Icon :icon="item.icon" class="size-4" />
                 {{ t(item.label) }}
+                <span
+                  v-if="settingsMark(item.name)"
+                  class="rounded-full size-2"
+                  :class="settingsMark(item.name)"
+                />
               </button>
             </nav>
             <div class="flex items-center gap-2 py-1.5">
@@ -356,7 +381,7 @@ watch(tab, () => {
             :key="currentReport.name"
           />
           <ErpPrints v-else-if="tab === 'modelos'" />
-          <ErpSettings v-else-if="tab === 'settings'" />
+          <ErpSettings v-else-if="isSettings" :page="tab" />
           <div
             v-else
             class="flex flex-col items-center gap-3 p-10 text-center rounded-xl bg-n-alpha-1"
