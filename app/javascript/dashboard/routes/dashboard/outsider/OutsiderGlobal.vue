@@ -9,6 +9,8 @@ import FileViewer from 'dashboard/components-next/outsider/fileViewer/FileViewer
 import PushBanner from './push/PushBanner.vue';
 // botão do telefone no canto inferior esquerdo (computador e tablet; no celular fica na barra de baixo)
 import PhoneFab from './voice/PhoneFab.vue';
+// Novidades: janela ao entrar, passo a passo com foco e o "Escolher na tela" do editor
+import NovidadesGlobal from './novidades/NovidadesGlobal.vue';
 import { useAccountBranding } from './branding/useAccountBranding';
 // perfis de acesso: o que o perfil não abre volta para a tela inicial dele (técnico: Meu telefone)
 import { useAccessGuard } from './access/useAccessGuard';
@@ -43,4 +45,5 @@ watch(currentAccountId, id => id && loadErpStatus(id), { immediate: true });
   <FileViewer />
   <PushBanner />
   <PhoneFab />
+  <NovidadesGlobal />
 </template>

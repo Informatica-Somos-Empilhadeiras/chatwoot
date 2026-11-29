@@ -1,0 +1,37 @@
+/* OUTSIDER: Novidades (janela, passo a passo, página e editor) */
+.onov-btn {
+  @apply inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-lg text-sm font-medium
+    text-n-slate-12 bg-n-solid-1 outline outline-1 -outline-offset-1 outline-n-weak
+    hover:bg-n-alpha-2 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap;
+}
+.onov-btn--primary {
+  @apply text-white bg-n-brand outline-n-brand hover:bg-n-brand hover:brightness-110;
+}
+.onov-btn--danger {
+  @apply text-n-ruby-11 hover:bg-n-ruby-3;
+}
+.onov-btn--sm {
+  @apply h-8 px-2.5 text-[13px];
+}
+.onov-body p {
+  @apply mb-2 last:mb-0;
+}
+.onov-body ul {
+  @apply mb-2 list-disc ps-5;
+}
+.onov-body ol {
+  @apply mb-2 list-decimal ps-5;
+}
+.onov-body strong {
+  @apply font-semibold text-n-slate-12;
+}
+.onov-body a {
+  @apply underline text-n-blue-11;
+}
+.onov-chip {
+  @apply inline-flex items-center gap-1 h-8 px-3 rounded-full text-[13px] text-n-slate-11
+    outline outline-1 -outline-offset-1 outline-n-weak bg-n-solid-1 hover:bg-n-alpha-2;
+}
+.onov-chip.is-on {
+  @apply font-semibold text-n-teal-11 bg-n-teal-3 outline-n-teal-6;
+}

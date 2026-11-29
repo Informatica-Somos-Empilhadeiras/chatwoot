@@ -17,6 +17,8 @@ import GoogleSettings from '../apps/GoogleSettings.vue';
 import AccessSettings from '../access/AccessSettings.vue';
 // Aplicativos: Outlook, OneDrive e Agenda (blocos Microsoft e Google do menu)
 import { routes as appsRoutes } from '../apps/routes';
+// Novidades: página (todos) e editor (administrador)
+import { routes as novidadesRoutes } from '../novidades/routes';
 
 const meta = { permissions: ['administrator'] };
 
@@ -81,4 +83,5 @@ export const routes = [
     meta: { permissions: ['administrator', 'agent'] },
   },
   ...appsRoutes,
+  ...novidadesRoutes,
 ];

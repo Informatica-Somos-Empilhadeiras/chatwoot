@@ -38,6 +38,7 @@ export const toModule = (item, allowed) => {
           to: item.to,
           activeOn: item.activeOn || [],
           getterKeys: item.getterKeys,
+          badgeCount: item.badgeCount,
           navSection: item.navSection,
           countMode: item.countMode,
           groups: [],

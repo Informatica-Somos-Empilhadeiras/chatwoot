@@ -9,7 +9,13 @@ export const NAV_SECTIONS = [
   {
     key: 'atendimento',
     label: 'OUTSIDER_NAV.SECTIONS.SERVICE',
-    items: ['Conversation', 'Inbox', 'WhatsappStatus', 'OutsiderErp'],
+    items: [
+      'Conversation',
+      'Inbox',
+      'WhatsappStatus',
+      'OutsiderNovidades',
+      'OutsiderErp',
+    ],
   },
   // blocos por empresa (Microsoft, Google), cada um com os aplicativos dela
   {

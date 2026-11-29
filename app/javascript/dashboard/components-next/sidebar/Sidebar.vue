@@ -26,6 +26,7 @@ import { voiceSidebarItems } from 'dashboard/routes/dashboard/outsider/voice/sid
 import { teamsSidebarItems } from 'dashboard/routes/dashboard/outsider/teams/sidebar'; // OUTSIDER: área Teams
 import { erpSidebarItems } from 'dashboard/routes/dashboard/outsider/erp/sidebar'; // OUTSIDER: Ordens de serviço do ERP
 import { outsiderSettingsItems } from 'dashboard/routes/dashboard/outsider/settings/sidebar'; // OUTSIDER: Aparência e bot
+import { novidadesSidebarItems } from 'dashboard/routes/dashboard/outsider/novidades/sidebar'; // OUTSIDER: Novidades
 import OutsiderMobileTabbar from 'dashboard/routes/dashboard/outsider/responsive/MobileTabbar.vue'; // OUTSIDER: barra de baixo no celular
 import OutsiderDesktopNav from 'dashboard/routes/dashboard/outsider/navigation/desktop/DesktopNav.vue'; // OUTSIDER: menu do computador
 import ComposeConversation from 'dashboard/components-next/NewConversation/ComposeConversation.vue';
@@ -502,6 +503,7 @@ const menuItems = computed(() => {
       icon: 'i-lucide-circle-dashed',
       to: accountScopedRoute('outsider_whatsapp_status'),
     },
+    ...novidadesSidebarItems(t, accountScopedRoute), // OUTSIDER: Novidades (anúncios e passo a passo)
     // OUTSIDER: CRM de vendas
     ...crmSidebarItems(t, accountScopedRoute),
     // OUTSIDER: Telefonia (painel, ligações e configurações)
