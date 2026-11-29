@@ -130,7 +130,7 @@ class Outsider::Announcements
     value = JSON.parse(value) if value.is_a?(String)
     Array(value).first(Outsider::Announcement::MAX_STEPS).map do |step|
       step = step.to_h.stringify_keys
-      anchor = step['anchor'].is_a?(Hash) ? step['anchor'].stringify_keys.slice('selector', 'text', 'label') : nil
+      anchor = step['anchor'].is_a?(Hash) ? step['anchor'].stringify_keys.slice('selector', 'text', 'label', 'fallback') : nil
       { 'title' => step['title'].to_s.strip.first(120), 'text' => step['text'].to_s.strip.first(1000),
         'route' => step['route'].to_s.strip.first(300).presence, 'anchor' => anchor.presence }.compact
     end

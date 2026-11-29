@@ -123,6 +123,22 @@ export const buildAnchor = el => {
       selector: `[data-nav-module="${esc(navModule)}"] > :first-child`,
       label,
     };
+  // opção de um módulo do menu (aberto ou no quadro do menu recolhido): acha a opção nos dois jeitos e, quando ela
+  // não está na tela (menu recolhido, módulo fechado), acende o ícone do módulo
+  const navHost = target.closest('[data-nav-module], [data-nav-flyout]');
+  const hostName =
+    navHost?.getAttribute('data-nav-module') ||
+    navHost?.getAttribute('data-nav-flyout');
+  if (hostName && clickable) {
+    const tag = target.tagName.toLowerCase();
+    const name = esc(hostName);
+    return {
+      selector: `[data-nav-module="${name}"] ${tag}, [data-nav-flyout="${name}"] ${tag}`,
+      text: ownText(target),
+      label,
+      fallback: `[data-nav-module="${name}"] > :first-child`,
+    };
+  }
   const own = attrSelector(target);
   if (own) return { selector: own, label };
 
@@ -138,7 +154,7 @@ export const buildAnchor = el => {
   return { selector: pathSelector(target), text: text || undefined, label };
 };
 
-export const findAnchor = anchor => {
+const findOne = anchor => {
   if (!anchor?.selector) return null;
   let list;
   try {
@@ -156,6 +172,10 @@ export const findAnchor = anchor => {
   }
   return list[0] || null;
 };
+
+export const findAnchor = anchor =>
+  findOne(anchor) ||
+  (anchor?.fallback ? findOne({ selector: anchor.fallback }) : null);
 
 // ---------- tela de cada passo ----------
 const ACCOUNT_PATH = /^\/app\/accounts\/\d+\/?/;
