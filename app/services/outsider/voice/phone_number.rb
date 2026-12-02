@@ -2,8 +2,10 @@
 # diferentes ("062 99999-8888", "5562999998888", "+55 62 ..."); aqui vira o número nacional (DDD + número)
 # para discar e comparar, e o formato do Chatwoot (+55...) para gravar e achar o contato.
 module Outsider::Voice::PhoneNumber
-  # 0800, 0300 (11 dígitos) e 4003/4004/4020 (8 dígitos) são liberados; 0900 (pago) e internacional não
-  SPECIAL = /\A(0800|0300)\d{7}\z|\A40(03|04|20)\d{4}\z/
+  # 0800, 0300 (11 dígitos) e número único nacional de 8 dígitos (3003, 3004, 4000, 4001, 4002, 4003, 4004, 4007,
+  # 4020, 4062, 4090) são liberados; 0900 (pago) e internacional não. Só esses prefixos: 40xx-xxxx de outro jeito
+  # é número fixo comum de cidade (ex.: 62 4052-xxxx) e continua pedindo o DDD
+  SPECIAL = /\A(0800|0300)\d{7}\z|\A(300[34]|400[0-47]|4020|4062|4090)\d{4}\z/
   NATIONAL = /\A[1-9][1-9]\d{8,9}\z/
 
   module_function
@@ -41,11 +43,20 @@ module Outsider::Voice::PhoneNumber
     "+#{number}"
   end
 
-  # Mesmo número com ou sem o 9 da frente: compara DDD e os 8 últimos dígitos
+  # Mesmo número com ou sem o 9 da frente: compara DDD e os 8 últimos dígitos. Número único nacional (4004 1234)
+  # também vale quando a operadora o manda com um DDD na frente (11 4004 1234)
   def same?(first, second)
     a = national(first)
     b = national(second)
-    a.present? && b.present? && a[0, 2] == b[0, 2] && a[-8..] == b[-8..]
+    return false if a.blank? || b.blank?
+    return special_same?(a, b) if a.match?(SPECIAL) || b.match?(SPECIAL)
+
+    a[0, 2] == b[0, 2] && a[-8..] == b[-8..]
+  end
+
+  def special_same?(first, second)
+    short, long = [first, second].sort_by(&:length)
+    short == long || (short.length == 8 && long.length == 10 && long.end_with?(short))
   end
 
   # Contato da conta com esse número; o que falou por último primeiro

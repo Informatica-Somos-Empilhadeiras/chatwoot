@@ -162,11 +162,14 @@ class Outsider::Voice::Settings
     end
   end
 
+  # Quem saiu da conta (ou foi apagado) sai dos ramais ao salvar e libera o ramal. Antes virava o erro "agents.ID",
+  # sem linha na tela para corrigir: toda parte da Telefonia dava "Confira os campos marcados em vermelho" sem nada
+  # em vermelho (2026-12).
   def clean_agents(agents)
     user_ids = @account.account_users.pluck(:user_id)
     extensions = []
     agents.each_with_object({}) do |(user_id, agent), result|
-      next @errors << "agents.#{user_id}" unless user_ids.include?(user_id.to_i)
+      next unless user_ids.include?(user_id.to_i)
 
       result[user_id.to_i.to_s] = clean_agent(user_id, agent.to_h, extensions)
     end

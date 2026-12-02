@@ -38,6 +38,15 @@ RSpec.describe Outsider::Voice::Settings do
     end
   end
 
+  it 'drops the extension of someone who left the account instead of refusing the whole save' do
+    gone = create(:user)
+    settings.update(params.deep_merge('agents' => { gone.id.to_s => { 'extension' => '202', 'enabled' => true } }))
+
+    agents = described_class.new(account).data['agents']
+    expect(agents.keys).to eq([seller.id.to_s])
+    expect(agents[seller.id.to_s]['extension']).to eq('201')
+  end
+
   it 'gives each extension its own password, stable while the extension stays the same' do
     settings.update(params)
 

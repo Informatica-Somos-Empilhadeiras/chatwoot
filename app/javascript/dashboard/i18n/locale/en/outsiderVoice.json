@@ -236,6 +236,10 @@
       },
       "SAVED": "Telephony saved. The PBX updates within 30 seconds.",
       "INVALID": "Check the fields marked in red.",
+      "ERRORS": {
+        "HIDDEN": "Not saved. Check: {places}.",
+        "GONE": "person no longer in the account"
+      },
       "ZONES": {
         "SAO_PAULO": "Brasília (São Paulo, Rio, Goiás, South)",
         "BAHIA": "Bahia",

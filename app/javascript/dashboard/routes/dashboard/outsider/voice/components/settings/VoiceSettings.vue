@@ -6,7 +6,9 @@
 // Entrega 26e: diz de onde a central recebe o plano de discagem e se o servidor do Chatwoot já roda esta versão.
 // Entrega 25: a mesma tela mostra também as partes Gravações, Custos e Filiais (prop part), cada uma no seu
 // item do menu, e salva tudo junto como antes.
-import { ref, computed, onMounted } from 'vue';
+// Aviso ao salvar (2026-12): erro de campo de outra parte ou sem destaque vira aviso dizendo onde está, e a tela
+// rola até o campo em vermelho; ramal de quem saiu da conta não vai mais para o servidor.
+import { ref, computed, onMounted, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
 import VoiceAPI from 'dashboard/api/outsider/voice';
@@ -129,6 +131,73 @@ const centralUrl = computed(
 const peopleById = computed(() =>
   Object.fromEntries(people.value.map(person => [String(person.id), person]))
 );
+
+// Tudo é salvo junto: um campo errado de outra parte (ou sem destaque na tela) dava só "Confira os campos marcados
+// em vermelho" sem nada em vermelho. Aqui sai a parte de cada campo e os que esta tela pinta de vermelho.
+const PART_OF = [
+  [/^recording_days$/, 'recording'],
+  [/^costs\./, 'costs'],
+  [/^branches/, 'branches'],
+];
+const MARKED = [
+  /^trunk\.(host|port|ips)$/,
+  /^numbers\.\d+\.(number|state)$/,
+  /^agents\.\d+\.(extension|state)$/,
+  /^(ring_seconds|ws_url|public_ip)$/,
+  /^recording_days$/,
+  /^costs\.rates\./,
+  /^branches\.\d+\.name$/,
+];
+const CENTRAL_GROUPS = {
+  trunk: 'PASTE',
+  dial_format: 'PASTE',
+  numbers: 'NUMBERS',
+  agents: 'AGENTS',
+};
+const partOf = key =>
+  PART_OF.find(([pattern]) => pattern.test(key))?.[1] || 'central';
+const sectionName = part =>
+  t(`OUTSIDER_VOICE.SECTION.SETTINGS.${part.toUpperCase()}`);
+const isMarked = key => {
+  const [group, id] = key.split('.');
+  if (group === 'agents' && !peopleById.value[id]) return false;
+  return partOf(key) === props.part && MARKED.some(rule => rule.test(key));
+};
+const placeOf = key => {
+  const part = partOf(key);
+  if (part !== 'central') return sectionName(part);
+  const [group, id] = key.split('.');
+  let place = t(
+    `OUTSIDER_VOICE.SETTINGS.${CENTRAL_GROUPS[group] || 'RINGING'}.TITLE`
+  );
+  if (group === 'agents') {
+    const name =
+      peopleById.value[id]?.name || t('OUTSIDER_VOICE.SETTINGS.ERRORS.GONE');
+    place = `${place} (${name})`;
+  }
+  return props.part === 'central'
+    ? place
+    : `${sectionName('central')} › ${place}`;
+};
+const scrollToError = async () => {
+  await nextTick();
+  document
+    .querySelector(
+      'input.error, select.outline-n-red-9, textarea.outline-n-ruby-9'
+    )
+    ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+};
+const warnInvalid = () => {
+  const hidden = errors.value.filter(key => !isMarked(key));
+  useAlert(
+    hidden.length
+      ? t('OUTSIDER_VOICE.SETTINGS.ERRORS.HIDDEN', {
+          places: [...new Set(hidden.map(placeOf))].join('; '),
+        })
+      : t('OUTSIDER_VOICE.SETTINGS.INVALID')
+  );
+  if (errors.value.some(isMarked)) scrollToError();
+};
 
 const connectedNames = computed(() =>
   (status.value.extensions || [])
@@ -269,9 +338,12 @@ const payload = () => {
       password: password.value,
       ips: ipsText.value.split(/[\s,;]+/).filter(Boolean),
     },
+    // só quem ainda está na conta (ramal de quem saiu não tem linha na tela para corrigir)
     agents: Object.fromEntries(
       Object.entries(form.value.agents).filter(
-        ([, agent]) => agent.extension || agent.enabled || agent.branch
+        ([id, agent]) =>
+          peopleById.value[id] &&
+          (agent.extension || agent.enabled || agent.branch)
       )
     ),
     // filial nova que ficou sem nome não vai
@@ -288,11 +360,8 @@ const save = async () => {
     useAlert(t('OUTSIDER_VOICE.SETTINGS.SAVED'));
   } catch (error) {
     errors.value = error?.response?.data?.fields || [];
-    useAlert(
-      errors.value.length
-        ? t('OUTSIDER_VOICE.SETTINGS.INVALID')
-        : errorMessage(t, error)
-    );
+    if (errors.value.length) warnInvalid();
+    else useAlert(errorMessage(t, error));
   } finally {
     isSaving.value = false;
   }
@@ -714,6 +783,7 @@ onMounted(load);
               v-model="form.agents[person.id].state"
               :options="stateOptions"
               :placeholder="t('OUTSIDER_VOICE.SETTINGS.AGENTS.STATE')"
+              :error="hasError(`agents.${person.id}.state`) ? ' ' : ''"
             />
             <Switch
               :model-value="form.agents[person.id].enabled"

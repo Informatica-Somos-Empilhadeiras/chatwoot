@@ -7,6 +7,20 @@ RSpec.describe Outsider::Voice::PhoneNumber do
     expect(described_class.national('5562999998888')).to eq('62999998888')
     expect(described_class.national('0800 123 4567')).to eq('08001234567')
     expect(described_class.national('4004-1234')).to eq('40041234')
+    expect(described_class.national('4062-1234')).to eq('40621234')
+    expect(described_class.national('3003 1234')).to eq('30031234')
+  end
+
+  it 'keeps a city number that only looks like a national single number asking for the DDD' do
+    expect(described_class.national('4052-0633')).to be_nil
+    expect(described_class.national('62 4052-0633')).to eq('6240520633')
+  end
+
+  it 'matches a national single number sent with or without a DDD in front' do
+    expect(described_class.same?('4004-1234', '11 4004-1234')).to be(true)
+    expect(described_class.same?('4004-1234', '+55 11 4004-1234')).to be(true)
+    expect(described_class.same?('4004-1234', '4004-9999')).to be(false)
+    expect(described_class.same?('4004-1234', '11 3234-1234')).to be(false)
   end
 
   it 'refuses international, premium and short numbers' do

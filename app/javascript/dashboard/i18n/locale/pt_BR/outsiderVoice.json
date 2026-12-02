@@ -236,6 +236,10 @@
       },
       "SAVED": "Telefonia salva. A central se atualiza em até 30 segundos.",
       "INVALID": "Confira os campos marcados em vermelho.",
+      "ERRORS": {
+        "HIDDEN": "Não salvou. Confira: {places}.",
+        "GONE": "pessoa que saiu da conta"
+      },
       "ZONES": {
         "SAO_PAULO": "Brasília (São Paulo, Rio, Goiás, Sul)",
         "BAHIA": "Bahia",
