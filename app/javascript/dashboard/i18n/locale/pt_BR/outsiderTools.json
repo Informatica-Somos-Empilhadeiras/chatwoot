@@ -1057,7 +1057,7 @@
       "IPHONE_HOME": "No iPhone os avisos só chegam com o Chatwoot na Tela de Início: no Safari, toque em Compartilhar > Adicionar à Tela de Início e abra pelo ícone."
     },
     "HELP": {
-      "ANDROID": "Abra o Chatwoot no Chrome do celular, entre com a sua conta e toque em Ativar agora no aviso amarelo (ou aqui, em Ativar neste aparelho). Chega como qualquer app.",
+      "ANDROID": "Abra o Chatwoot no Chrome do celular (ou pelo app instalado), entre com a sua conta e toque em Ativar agora no aviso amarelo (ou aqui, em Ativar neste aparelho) e em Permitir. Para a ligação aparecer por cima da tela, ligue o Pop-up nas notificações do Chatwoot (Configurações > Apps > Chatwoot > Notificações). Para tocar com o app fechado, deixe o Chrome com a bateria Sem restrição (Configurações > Apps > Chrome > Bateria).",
       "IPHONE": "Abra o Chatwoot no Safari, toque em Compartilhar > Adicionar à Tela de Início. Abra pelo ícone novo, entre e toque em Ativar agora. Regra da Apple: sem a Tela de Início o iPhone não recebe."
     },
     "TEAM": {
@@ -1073,19 +1073,112 @@
       "REMIND": "Lembrar",
       "REMIND_SENT": "Lembrado",
       "REMINDED": "{name} vai ver o aviso para ativar na próxima vez que abrir o Chatwoot.",
-      "HOW_FIX": "Como resolver"
+      "HOW_FIX": "Como resolver",
+      "FAILED": "Não conseguiu ativar",
+      "BLOCKED_HINT": "A pessoa bloqueou as notificações no aparelho. Peça para abrir Minhas notificações nele e tocar em Ver como resolver.",
+      "STEPS": {
+        "INSTALL": "iPhone sem o app na Tela de Início",
+        "UNSUPPORTED": "navegador sem avisos",
+        "BLOCKED": "bloqueou",
+        "DISMISSED": "fechou o pedido de licença",
+        "WORKER": "serviço de avisos não carregou",
+        "KEY": "servidor sem chave",
+        "SUBSCRIBE": "o aparelho recusou o cadastro",
+        "SAVE": "não salvou no Chatwoot",
+        "UNKNOWN": "erro inesperado"
+      }
     },
     "BANNER": {
       "TITLE": "Ative as notificações neste aparelho",
       "TEXT": "Assim você recebe as mensagens dos clientes e do Teams mesmo com o Chatwoot minimizado.",
       "REMINDED": "O administrador pediu para você ativar: assim nenhuma mensagem de cliente passa sem você ver.",
       "BLOCKED_TITLE": "As notificações estão bloqueadas neste navegador",
-      "BLOCKED_TEXT": "Clique no cadeado ao lado do endereço do site > Notificações > Permitir e recarregue a página.",
+      "BLOCKED_TEXT": "Sem liberar, as mensagens e as ligações não avisam com o Chatwoot fechado.",
       "ACTIVATE": "Ativar agora",
       "CLOSE": "Agora não",
       "DONE": "Pronto! Este aparelho vai receber os avisos.",
-      "NOT_ALLOWED": "O navegador não deu licença. Dá para liberar depois no cadeado ao lado do endereço.",
-      "FAILED": "Não deu para ativar neste navegador."
+      "FAILED_TITLE": "As notificações não ativaram neste aparelho",
+      "FAILED_TEXT": "A licença foi dada, mas o aparelho não aceitou o cadastro dos avisos.",
+      "HOW_FIX": "Ver como resolver"
+    },
+    "FIX": {
+      "TITLE": "Notificações neste aparelho",
+      "WHY": {
+        "HOW": "Siga os passos deste aparelho e toque em Tentar de novo.",
+        "INSTALL": "No iPhone, os avisos só chegam com o Chatwoot instalado na Tela de Início (regra da Apple).",
+        "UNSUPPORTED": "Este navegador não recebe avisos. No Android use o Chrome; no iPhone, o Chatwoot da Tela de Início (iOS 16.4 ou mais novo); no computador, Chrome ou Edge.",
+        "BLOCKED": "As notificações do Chatwoot estão bloqueadas neste aparelho.",
+        "DISMISSED": "O pedido de licença foi fechado sem escolher, ou o navegador nem mostrou o pedido (depois de algumas recusas ele para de perguntar).",
+        "WORKER": "O navegador não conseguiu preparar o serviço de avisos do Chatwoot. Confira a internet e se não está numa aba anônima.",
+        "KEY": "O servidor ainda não tem a chave dos avisos. Avise o administrador do Chatwoot.",
+        "SUBSCRIBE": "O serviço de avisos do aparelho recusou o cadastro (no Android quem entrega os avisos é o Google Play Services, pelo Chrome).",
+        "SAVE": "O aparelho ativou, mas não deu para salvar no Chatwoot. Confira a internet e tente de novo.",
+        "UNKNOWN": "Não deu para ativar por um motivo inesperado.",
+        "DELIVERY": "O Chatwoot mandou o aviso, mas ele não chegou neste aparelho com o app fechado. Quase sempre é a economia de bateria segurando o Chrome.",
+        "POPUP": "O aviso chega, mas o Android mostra os avisos do Chatwoot só na lista de notificações até você ligar o pop-up dele (uma vez em cada celular). Com o pop-up, a ligação aparece por cima da tela, com Atender e Recusar."
+      },
+      "STEPS_TITLE": "Como resolver neste aparelho",
+      "STEPS": {
+        "ANDROID_APP": "Abra as Configurações do Android > Apps > Chatwoot > Notificações e ligue Permitir notificações.\nNa mesma tela, ligue o Pop-up para a ligação aparecer por cima da tela (o nome muda com o celular: Pop-up, Mostrar como pop-up ou Estilo de notificação pop-up). Se aparecerem categorias, abra cada uma e escolha Alerta.\nAinda em Apps, abra o Chrome: Notificações ligadas e, em Bateria, escolha Sem restrição. É o Chrome que recebe os avisos do app, mesmo com ele fechado.\nNa Play Store, atualize o Chrome e o Google Play Services.\nVolte aqui e toque em Tentar de novo.",
+        "ANDROID_CHROME": "No Chrome, toque nos três pontos > Configurações > Configurações do site > Notificações e libere este site.\nNas Configurações do Android > Apps > Chrome > Notificações, ligue as notificações e, em Sites (ou no nome deste site), escolha Alerta e ligue o Pop-up para a ligação aparecer por cima da tela.\nAinda no Chrome, em Bateria, escolha Sem restrição.\nNa Play Store, atualize o Chrome e o Google Play Services.\nVolte aqui e toque em Tentar de novo.",
+        "IPHONE": "Abra Ajustes > Notificações > Chatwoot e ligue Permitir Notificações, com Sons e Faixas.\nEm Estilo da Faixa, escolha Persistente: a ligação fica na tela até você tocar.\nSe usar Foco ou Não Perturbe, libere o Chatwoot nele.\nVolte aqui e toque em Tentar de novo.",
+        "IPHONE_INSTALL": "Abra o Chatwoot no Safari.\nToque em Compartilhar (o quadrado com a seta) > Adicionar à Tela de Início.\nAbra o Chatwoot pelo ícone novo, entre e toque em Ativar > Permitir.\nPrecisa do iOS 16.4 ou mais novo (Ajustes > Geral > Sobre).",
+        "DESKTOP": "Clique no cadeado (ou no ícone de ajustes) ao lado do endereço do site > Notificações > Permitir.\nNo Windows: Configurações > Sistema > Notificações, ligue o navegador e desligue o Não Perturbe.\nRecarregue a página e clique em Tentar de novo."
+      },
+      "SAMSUNG": "Samsung: em Configurações > Notificações > Notificações do app, toque em Chatwoot e ligue o Pop-up (nos mais novos: Estilo de notificação pop-up > Pop-up breve); faça o mesmo no Chrome. Depois, em Configurações > Cuidados com o dispositivo (ou Manutenção do aparelho) > Bateria > Limites de uso em segundo plano, desligue Colocar apps não usados em suspensão e tire o Chrome e o Chatwoot de Apps em suspensão e de Apps em suspensão profunda (ou coloque os dois em Apps nunca suspensos).",
+      "XIAOMI": "Xiaomi, Redmi e Poco: em Configurações > Notificações, ligue Notificações flutuantes para o Chatwoot e o Chrome. Depois, em Configurações > Apps > Gerenciar apps > Chrome, ligue Início automático e, em Economia de bateria, escolha Sem restrições.",
+      "DETAIL": "Detalhe técnico: {detail}",
+      "RETRY": "Tentar de novo",
+      "CLOSE": "Fechar"
+    },
+    "CALL_TEST": {
+      "TITLE": "Testar ligação com o app fechado",
+      "HELP": "Chega um aviso de ligação de teste daqui a alguns segundos. Feche o app (ou bloqueie a tela) para ver se toca.",
+      "START": "Começar o teste",
+      "NO_DEVICES": "Ative as notificações neste aparelho primeiro.",
+      "CLOSE_NOW": "Feche o app agora (ou bloqueie a tela). O aviso chega em {n} s.",
+      "SENT": "Saiu para {label} às {time}",
+      "SEND_FAILED": "Não saiu para {label}: {error}",
+      "ARRIVED": "Chegou no aparelho às {time}",
+      "TAPPED": "Você tocou em {action} às {time}",
+      "ACTIONS": {
+        "ACCEPT": "Atender",
+        "DECLINE": "Recusar"
+      },
+      "WAITING_DEVICE": "Esperando o aparelho receber…",
+      "WAITING_TAP": "Toque em Atender ou Recusar no aviso (se ele não apareceu na tela, puxe a lista de notificações)…",
+      "OK": "Funcionou: com o app fechado, as ligações tocam neste aparelho.",
+      "POPUP_HINT": "O aviso ficou só na lista de notificações, sem aparecer por cima da tela?",
+      "POPUP_FIX": "Fazer aparecer na tela",
+      "REFUSED": "O serviço de push não aceitou o aviso para este aparelho. Ative as notificações de novo.",
+      "LOST": "O aviso saiu, mas este aparelho não confirmou que recebeu. Quase sempre é a economia de bateria.",
+      "HOW_FIX": "Ver como resolver",
+      "AGAIN": "Testar de novo",
+      "DISMISS": "Fechar o teste"
+    },
+    "WAKE_LOG": {
+      "TITLE": "Últimos avisos de ligação",
+      "HELP": "Quem foi acordado pelo aviso no celular e onde o aviso parou: saiu do servidor, chegou no aparelho, o que a pessoa tocou e como a ligação acabou.",
+      "REFRESH": "Atualizar",
+      "EMPTY": "Nenhum aviso de ligação ainda.",
+      "FROM_TEST": "teste",
+      "FROM_CUSTOMER": "cliente {number}",
+      "FROM_EXTENSION": "ramal {number}",
+      "NOT_SENT": "Não saiu",
+      "SENT": "Saiu para {ok} de {total} aparelho(s)",
+      "SEND_FAILED": "O push recusou: {error}",
+      "ARRIVED": "Chegou às {time}",
+      "NOT_ARRIVED": "O celular não confirmou a chegada",
+      "ACTIONS": {
+        "ACCEPT": "Tocou em Atender",
+        "DECLINE": "Tocou em Recusar"
+      },
+      "OUTCOMES": {
+        "ANSWERED": "Atendeu",
+        "ANSWERED_ELSEWHERE": "Outra pessoa atendeu",
+        "MISSED": "Ninguém atendeu",
+        "DECLINED": "Recusou"
+      }
     }
   },
   "OUTSIDER_LEITURA": {

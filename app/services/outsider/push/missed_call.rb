@@ -30,34 +30,27 @@ class Outsider::Push::MissedCall
   private
 
   def caller
-    @call.contact&.name.presence || pretty(@call.from_number).presence || 'Número desconhecido'
+    @call.contact&.name.presence || Outsider::Voice::PhoneNumber.pretty(@call.from_number).presence || 'Número desconhecido'
   end
 
   def body
-    number = pretty(@call.from_number)
+    number = Outsider::Voice::PhoneNumber.pretty(@call.from_number)
     parts = [@call.contact&.name.present? ? number : nil, "às #{@call.started_at.in_time_zone(time_zone).strftime('%H:%M')}"]
     parts << "para #{@call.to_number}" if @call.to_number.present? && @settings.data['numbers'].to_a.size > 1
     parts.compact.join(' · ')
-  end
-
-  # (62) 99999-8888; internacional e especiais como vieram
-  def pretty(value)
-    national = Outsider::Voice::PhoneNumber.national(value)
-    return value.to_s unless national&.match?(Outsider::Voice::PhoneNumber::NATIONAL)
-
-    "(#{national[0, 2]}) #{national[2..-5]}-#{national[-4..]}"
   end
 
   def time_zone
     @settings.data['time_zone'].presence || 'America/Sao_Paulo'
   end
 
+  # OUTSIDER (push no celular): call stop + linkedid tiram o toque do celular que foi acordado para esta ligação
   def payload
     Outsider::Push.payload(
       kind: 'phone', title: "Ligação perdida · #{caller}", body: body,
       url: "#{Outsider::Push.site}/app/accounts/#{@account.id}/telefonia/calls", tag: "call-#{@call.id}",
       person: @call.contact&.name.presence || caller, photo: @call.contact&.avatar_url.presence,
       open_label: 'Abrir Telefonia', call_label: 'Ligar de volta', number: @call.from_number
-    )
+    ).merge(call: 'stop', linkedid: @call.linkedid)
   end
 end

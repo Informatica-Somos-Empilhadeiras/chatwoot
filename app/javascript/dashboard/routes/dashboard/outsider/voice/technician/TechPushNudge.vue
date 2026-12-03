@@ -1,6 +1,7 @@
 <script setup>
 // OUTSIDER (técnicos): lembrete no Teclado enquanto este aparelho não recebe o aviso de ligação. Sem o aviso a ligação
 // só toca com o app aberto; com um toque ativa (ou leva ao Perfil quando o iPhone precisa instalar o app antes).
+// OUTSIDER (push no celular): bloqueado ou não ativou (FAILED): "Ver como" abre os passos deste aparelho.
 import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
@@ -9,10 +10,10 @@ import { useTechPush } from './useTechPush';
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
-const { pushStatus, working, enablePush } = useTechPush();
+const { pushStatus, working, enablePush, showHelp } = useTechPush();
 
 const shown = computed(() =>
-  ['OFF', 'BLOCKED', 'INSTALL_FIRST'].includes(pushStatus.value)
+  ['OFF', 'BLOCKED', 'INSTALL_FIRST', 'FAILED'].includes(pushStatus.value)
 );
 
 const openProfile = () =>
@@ -42,10 +43,18 @@ const openProfile = () =>
       {{ t('OUTSIDER_VOICE.TECH.NUDGE.ENABLE') }}
     </button>
     <button
-      v-else
+      v-else-if="pushStatus === 'INSTALL_FIRST'"
       type="button"
       class="px-3 py-1.5 text-xs font-bold rounded-full shrink-0 bg-n-amber-12 text-n-amber-1"
       @click="openProfile"
+    >
+      {{ t('OUTSIDER_VOICE.TECH.NUDGE.HOW') }}
+    </button>
+    <button
+      v-else
+      type="button"
+      class="px-3 py-1.5 text-xs font-bold rounded-full shrink-0 bg-n-amber-12 text-n-amber-1"
+      @click="showHelp"
     >
       {{ t('OUTSIDER_VOICE.TECH.NUDGE.HOW') }}
     </button>

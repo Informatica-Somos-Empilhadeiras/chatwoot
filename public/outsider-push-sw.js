@@ -11,6 +11,10 @@
 //   OUTSIDER (técnicos): ligação para quem está com o Chatwoot fechado no celular (push "wake", Outsider::Voice::Wake):
 //   aviso como o da ligação do WhatsApp (foto, nome, Atender e Recusar) que toca e vibra de novo a cada poucos segundos
 //   até atender, recusar, tirar o aviso ou a ligação acabar (push "stop"). Atender abre o Chatwoot já atendendo.
+//   OUTSIDER (push no celular): o aviso de ligação aparece na hora (a foto, que pode demorar no 4G, entra nas
+//   repetições) e o tempo de tocar conta da chegada (o relógio do celular pode não bater com o do servidor). O aparelho
+//   confirma a chegada ao Chatwoot (received): a resposta diz se a ligação já acabou, e aí o toque para. O aviso do
+//   "Testar ligação com o app fechado" (test) abre a tela do teste no lugar de atender.
 // versão nova do aviso assume na hora (sem esperar a pessoa fechar todas as abas do Chatwoot)
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => event.waitUntil(clients.claim()));
@@ -51,6 +55,10 @@ self.outsiderPush = (() => {
         return false;
       }
     });
+
+  // a janela própria do telefone (não troca de tela)
+  const isPhoneWindow = client =>
+    new URL(client.url).pathname.includes('/telefone');
 
   // --- foto redonda com o símbolo do canal no canto (desenhada aqui, vira o ícone do aviso) ---
 
@@ -158,8 +166,6 @@ self.outsiderPush = (() => {
   // --- OUTSIDER (técnicos): ligação que acorda o celular ---
 
   const WAKE_REPEAT = 4000;
-  // aviso que chegou atrasado (celular sem rede): a ligação já acabou
-  const WAKE_STALE = 40000;
   const WAKE_VIBRATE = [600, 300, 600, 300, 600];
   const wakeStops = new Map();
 
@@ -190,7 +196,7 @@ self.outsiderPush = (() => {
       renotify: true,
       requireInteraction: true,
       vibrate: WAKE_VIBRATE,
-      timestamp: data.sent_at || Date.now(),
+      timestamp: Date.now(),
       actions: [
         { action: 'answer', title: data.answer_label || 'Atender' },
         { action: 'decline', title: data.decline_label || 'Recusar' },
@@ -201,6 +207,7 @@ self.outsiderPush = (() => {
         linkedid: data.linkedid,
         token: data.token,
         url: data.url,
+        test: data.test,
       },
     });
 
@@ -213,47 +220,6 @@ self.outsiderPush = (() => {
       timestamp: Date.now(),
       ...options,
     });
-
-  const wake = async data => {
-    const linkedid = String(data.linkedid || '');
-    if (!linkedid || wakeStops.has(linkedid)) return null;
-    const sentAt = data.sent_at || Date.now();
-    // chegou atrasado (celular sem rede): a ligação já acabou
-    if (Date.now() - sentAt > WAKE_STALE) {
-      const tag = `call-wake-${linkedid}`;
-      if ((await self.registration.getNotifications({ tag })).length)
-        return null;
-      return quietNotice(data.title, {
-        body: data.body || '',
-        icon: data.icon,
-        badge: data.badge,
-        tag,
-        data: { outsider: 1, url: data.url },
-      });
-    }
-    const until = sentAt + (data.ring_seconds || 25) * 1000;
-    const icon =
-      (await avatar({
-        person: data.person,
-        title: data.title,
-        photo: data.photo,
-        icon: data.icon,
-      })) || data.icon;
-    const call = { ...data, linkedid };
-    await showWake(call, icon);
-    // toca e vibra de novo (o celular só faz barulho quando o aviso chega)
-    while (Date.now() + WAKE_REPEAT < until) {
-      // eslint-disable-next-line no-await-in-loop
-      await pause(WAKE_REPEAT);
-      if (wakeStops.has(linkedid)) return null;
-      // a pessoa tirou o aviso (arrastou para o lado): para de tocar
-      // eslint-disable-next-line no-await-in-loop
-      if (!(await wakeShown(linkedid)).length) return null;
-      // eslint-disable-next-line no-await-in-loop
-      await showWake(call, icon);
-    }
-    return null;
-  };
 
   const stopWake = async linkedid => {
     const id = String(linkedid || '');
@@ -270,7 +236,14 @@ self.outsiderPush = (() => {
       icon: data.icon,
       badge: data.badge,
       tag: CALL_TAG,
-      data: { outsider: 1, url: data.url, path: data.path, ended: 1 },
+      // com o id da ligação: o "Ligação perdida" que vier depois toma o lugar deste
+      data: {
+        outsider: 1,
+        url: data.url,
+        path: data.path,
+        ended: 1,
+        linkedid: String(data.linkedid || ''),
+      },
     });
     const visible = (await appWindows()).some(
       client => client.visibilityState === 'visible'
@@ -282,6 +255,57 @@ self.outsiderPush = (() => {
         if (item.data && item.data.ended) item.close();
       }
     );
+    return null;
+  };
+
+  // o aviso chegou neste aparelho: conta ao Chatwoot (aparece no teste e para o administrador). 410 = a ligação já
+  // acabou (atendida, recusada ou desligada) e 401 = o aviso venceu: não há mais o que tocar
+  const confirmArrival = data =>
+    fetch('/outsider/push/call', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: data.token, call_action: 'received' }),
+      credentials: 'omit',
+    })
+      .then(response => response.status === 410 || response.status === 401)
+      .catch(() => false);
+
+  const wake = async data => {
+    const linkedid = String(data.linkedid || '');
+    if (!linkedid || wakeStops.has(linkedid)) return null;
+    // o push só vale RING_TTL segundos (o aviso velho nem chega): o tempo de tocar conta de agora
+    const until = Date.now() + (data.ring_seconds || 25) * 1000;
+    const call = { ...data, linkedid };
+    // aparece na hora com o ícone do telefone; a foto entra nas repetições quando ficar pronta
+    let icon = data.icon;
+    await showWake(call, icon);
+    avatar({
+      person: data.person,
+      title: data.title,
+      photo: data.photo,
+      icon: data.icon,
+    }).then(drawn => {
+      if (drawn) icon = drawn;
+    });
+    confirmArrival(call).then(gone => {
+      if (!gone || wakeStops.has(linkedid)) return;
+      endWake({
+        ...call,
+        ended_title: call.title,
+        ended_body: 'Ligação encerrada',
+      });
+    });
+    // toca e vibra de novo (o celular só faz barulho quando o aviso chega)
+    while (Date.now() + WAKE_REPEAT < until) {
+      // eslint-disable-next-line no-await-in-loop
+      await pause(WAKE_REPEAT);
+      if (wakeStops.has(linkedid)) return null;
+      // a pessoa tirou o aviso (arrastou para o lado): para de tocar
+      // eslint-disable-next-line no-await-in-loop
+      if (!(await wakeShown(linkedid)).length) return null;
+      // eslint-disable-next-line no-await-in-loop
+      await showWake(call, icon);
+    }
     return null;
   };
 
@@ -321,9 +345,26 @@ self.outsiderPush = (() => {
   const hasActions = () =>
     typeof Notification !== 'undefined' && Notification.maxActions > 0;
 
+  // teste da ligação com o app fechado: abre a tela de onde a pessoa testou, com o resultado
+  const openTest = async data => {
+    const url = new URL(data.url);
+    url.searchParams.set('outsider_push_test', data.linkedid);
+    const app = (await appWindows()).find(client => !isPhoneWindow(client));
+    if (app) {
+      app.postMessage({
+        type: 'outsider:push-open',
+        path: `${url.pathname}${url.search}`,
+      });
+      return app.focus().catch(() => null);
+    }
+    return clients.openWindow ? clients.openWindow(url.toString()) : null;
+  };
+
   const wakeClick = (data, action) => {
     stopWakeLoop(data.linkedid);
     if (action === 'decline') return answerCall(data, 'decline');
+    if (data.test)
+      return Promise.all([openTest(data), answerCall(data, 'accept')]);
     const autoAnswer = action === 'answer' || (!action && !hasActions());
     // abrir primeiro: o navegador só deixa abrir a janela logo depois do toque
     return Promise.all([
@@ -422,9 +463,6 @@ self.outsiderPush = (() => {
     post('/outsider/push/read', { token }).catch(() => null);
 
   // abre na aba do Chatwoot que já está aberta (a tela troca sem recarregar); sem aba, abre uma nova
-  const isPhoneWindow = client =>
-    new URL(client.url).pathname.includes('/telefone');
-
   const openConversation = async (data, extra = {}) => {
     // a janela própria do telefone não troca de tela: usa uma aba do Chatwoot
     const app = (await appWindows()).find(client => !isPhoneWindow(client));

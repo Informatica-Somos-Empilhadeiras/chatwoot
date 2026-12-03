@@ -2,6 +2,8 @@
 // OUTSIDER (técnicos): aba Perfil do Meu telefone: a situação (Disponível, Ocupado, Offline), a linha do telefone
 // (reconectar, trazer para este aparelho, testar o som), o aviso de ligação neste celular (ativar e testar) e
 // instalar o Chatwoot como app. Tudo o que o técnico precisa para receber ligações com o celular no bolso.
+// OUTSIDER (push no celular): bloqueado ou não ativou: "Ver como resolver" (passos do aparelho); ativo: "Testar ligação
+// com o app fechado".
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useStore } from 'vuex';
@@ -12,6 +14,7 @@ import { phone, dial, restartPhone, useThisTab } from '../phone';
 import TechHeader from './TechHeader.vue';
 import { installApp, installState } from './installPrompt';
 import { useTechPush } from './useTechPush';
+import PushCallTest from '../../push/PushCallTest.vue';
 
 const STATUSES = [
   { key: 'online', dot: '#22c55e' },
@@ -24,7 +27,8 @@ const store = useStore();
 const availability = useMapGetter('getCurrentUserAvailability');
 const accountId = useMapGetter('getCurrentAccountId');
 
-const { pushStatus, working, enablePush, testPush, apple } = useTechPush();
+const { pushStatus, working, enablePush, testPush, showHelp, apple } =
+  useTechPush();
 const android = /Android/.test(navigator.userAgent);
 
 const lineState = computed(() => {
@@ -141,7 +145,7 @@ const logout = () => Auth.logout();
       </p>
       <div class="flex flex-wrap gap-2 mt-3">
         <button
-          v-if="pushStatus === 'OFF'"
+          v-if="pushStatus === 'OFF' || pushStatus === 'FAILED'"
           type="button"
           class="outsider-tech-button is-primary"
           :disabled="working"
@@ -152,6 +156,16 @@ const logout = () => Auth.logout();
           {{ t('OUTSIDER_VOICE.TECH.PUSH.ENABLE') }}
         </button>
         <button
+          v-if="pushStatus === 'BLOCKED' || pushStatus === 'FAILED'"
+          type="button"
+          class="outsider-tech-button"
+          data-testid="outsider-tech-push-help"
+          @click="showHelp"
+        >
+          <span class="i-lucide-circle-help size-4" />
+          {{ t('OUTSIDER_VOICE.TECH.PUSH.HOW_FIX') }}
+        </button>
+        <button
           v-if="pushStatus === 'ACTIVE'"
           type="button"
           class="outsider-tech-button"
@@ -160,9 +174,7 @@ const logout = () => Auth.logout();
           {{ t('OUTSIDER_VOICE.TECH.PUSH.TEST') }}
         </button>
       </div>
-      <p v-if="pushStatus === 'BLOCKED'" class="mt-2 text-xs text-n-slate-11">
-        {{ t('OUTSIDER_VOICE.TECH.PUSH.BLOCKED_HINT') }}
-      </p>
+      <PushCallTest v-if="pushStatus === 'ACTIVE'" />
     </section>
 
     <section class="outsider-tech-card">

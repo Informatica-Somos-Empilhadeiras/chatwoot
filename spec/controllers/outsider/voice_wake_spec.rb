@@ -147,9 +147,9 @@ RSpec.describe 'Outsider voice central: wake the technician phone', type: :reque
       wake
       sent = []
       allow(Outsider::Push::Sender).to receive(:new).and_return(instance_double(Outsider::Push::Sender).tap do |sender|
-        allow(sender).to receive(:deliver) { |payload, **| sent << payload }
+        allow(sender).to receive(:report) { |payload, **| (sent << payload) && [{ endpoint: 'https://push.example/1', ok: true }] }
       end)
-      Outsider::Push::CallWake.new(account, 'L1', '230').deliver('ring')
+      expect(Outsider::Push::CallWake.new(account, 'L1', '230').deliver('ring')).to eq(1)
       expect(sent.first).to include(call: 'wake', linkedid: 'L1', title: agent.name, answer_label: 'Atender', decline_label: 'Recusar')
       expect(sent.first[:url]).to end_with("/app/accounts/#{account.id}/meu-telefone")
       expect(Outsider::Voice::Wake.token_data(sent.first[:token])).to include('l' => 'L1', 'u' => technician.id)

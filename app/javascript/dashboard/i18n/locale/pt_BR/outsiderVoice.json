@@ -892,8 +892,7 @@
       },
       "PUSH": {
         "ENABLED": "Pronto. As ligações vão chegar neste aparelho mesmo com o app fechado.",
-        "REFUSED": "O navegador não deu licença para os avisos.",
-        "FAILED": "Não deu para ativar o aviso agora. Tente de novo.",
+        "FAILED": "Não ativou neste aparelho. Toque em Ver como resolver para ver o motivo e os passos.",
         "TEST_SENT": "Aviso de teste enviado.",
         "INSTALL_FIRST": "No iPhone o aviso só funciona com o Chatwoot instalado na Tela de Início (veja abaixo).",
         "UNSUPPORTED": "Este navegador não recebe avisos.",
@@ -902,8 +901,8 @@
         "OFF": "Desligado. Sem ele, as ligações só chegam com o app aberto.",
         "ENABLE": "Ativar aviso de ligação",
         "TEST": "Enviar aviso de teste",
-        "BLOCKED_HINT": "Libere nas configurações do site (cadeado ao lado do endereço) e abra o app de novo.",
-        "CHECKING": "Conferindo este aparelho…"
+        "CHECKING": "Conferindo este aparelho…",
+        "HOW_FIX": "Ver como resolver"
       },
       "INSTALL": {
         "DONE": "Instalado. Abra sempre pelo ícone do Chatwoot.",
@@ -937,7 +936,8 @@
         "BLOCKED": "Os avisos estão bloqueados neste aparelho. Com o app fechado, as ligações não tocam.",
         "INSTALL_FIRST": "No iPhone, instale o app na Tela de Início para as ligações tocarem com ele fechado.",
         "ENABLE": "Ativar",
-        "HOW": "Ver como"
+        "HOW": "Ver como",
+        "FAILED": "O aviso de ligação não ativou neste aparelho: com o app fechado, as ligações não tocam."
       }
     }
   }

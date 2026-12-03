@@ -59,6 +59,14 @@ module Outsider::Voice::PhoneNumber
     short == long || (short.length == 8 && long.length == 10 && long.end_with?(short))
   end
 
+  # (62) 99999-8888 para mostrar nos avisos; internacional e especiais como vieram
+  def pretty(value)
+    number = national(value)
+    return value.to_s unless number&.match?(NATIONAL)
+
+    "(#{number[0, 2]}) #{number[2..-5]}-#{number[-4..]}"
+  end
+
   # Contato da conta com esse número; o que falou por último primeiro
   def find_contact(account, value)
     number = national(value)

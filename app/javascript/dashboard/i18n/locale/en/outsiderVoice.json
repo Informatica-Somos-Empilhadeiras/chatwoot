@@ -892,8 +892,7 @@
       },
       "PUSH": {
         "ENABLED": "Done. Calls will reach this device even with the app closed.",
-        "REFUSED": "The browser did not allow notices.",
-        "FAILED": "Could not turn on the notice now. Try again.",
+        "FAILED": "Did not turn on on this device. Tap See how to fix for the reason and the steps.",
         "TEST_SENT": "Test notice sent.",
         "INSTALL_FIRST": "On iPhone the notice only works with Chatwoot added to the Home Screen (see below).",
         "UNSUPPORTED": "This browser does not receive notices.",
@@ -902,8 +901,8 @@
         "OFF": "Off. Without it, calls only arrive with the app open.",
         "ENABLE": "Turn on call notice",
         "TEST": "Send test notice",
-        "BLOCKED_HINT": "Allow it in the site settings (lock next to the address) and open the app again.",
-        "CHECKING": "Checking this device…"
+        "CHECKING": "Checking this device…",
+        "HOW_FIX": "See how to fix"
       },
       "INSTALL": {
         "DONE": "Installed. Always open it from the Chatwoot icon.",
@@ -937,7 +936,8 @@
         "BLOCKED": "Notices are blocked on this device. With the app closed, calls do not ring.",
         "INSTALL_FIRST": "On iPhone, add the app to the Home Screen so calls ring with it closed.",
         "ENABLE": "Turn on",
-        "HOW": "Show me"
+        "HOW": "Show me",
+        "FAILED": "The call alert did not turn on on this device: with the app closed, calls do not ring."
       }
     }
   }

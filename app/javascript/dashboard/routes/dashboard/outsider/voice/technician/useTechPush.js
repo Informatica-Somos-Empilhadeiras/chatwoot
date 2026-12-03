@@ -1,6 +1,8 @@
 // OUTSIDER (técnicos): o aviso de ligação deste aparelho (push). Usado no Perfil e no lembrete do Teclado: diz se está
 // ativo, desligado, bloqueado ou se o iPhone precisa instalar o app antes, e ativa/testa com um toque.
-import { computed, onMounted, ref } from 'vue';
+// OUTSIDER (push no celular): FAILED = deu a licença e o push não ativou neste aparelho; a ativação que falhar abre os
+// passos do aparelho com o erro (PushHelp) no lugar do "Não deu para ativar".
+import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
 import OutsiderPushAPI from 'dashboard/api/outsider/push';
@@ -9,8 +11,8 @@ import {
   isAppleMobile,
   isSupported,
   loadPush,
+  openPushHelp,
   pushState,
-  syncDevice,
 } from '../../push/pushDevice';
 import { installState } from './installPrompt';
 
@@ -36,8 +38,11 @@ export const useTechPush = () => {
     if (pushState.permission === 'denied') return 'BLOCKED';
     if (subscribed.value === null) return 'CHECKING';
     if (pushState.permission === 'granted' && subscribed.value) return 'ACTIVE';
-    return 'OFF';
+    return pushState.problem ? 'FAILED' : 'OFF';
   });
+
+  // o aparelho ativou por outro caminho (voltou das configurações do celular, ou o aviso amarelo): confere de novo
+  watch(() => pushState.endpoint, checkSubscription);
 
   onMounted(async () => {
     if (!isSupported()) return;
@@ -51,32 +56,27 @@ export const useTechPush = () => {
 
   const enablePush = async () => {
     working.value = true;
-    try {
-      const ok = await activatePush();
-      if (ok) await syncDevice().catch(() => {});
-      await checkSubscription();
-      useAlert(
-        t(
-          ok
-            ? 'OUTSIDER_VOICE.TECH.PUSH.ENABLED'
-            : 'OUTSIDER_VOICE.TECH.PUSH.REFUSED'
-        )
-      );
-    } catch {
-      useAlert(t('OUTSIDER_VOICE.TECH.PUSH.FAILED'));
-    } finally {
-      working.value = false;
-    }
+    const problem = await activatePush();
+    await checkSubscription();
+    working.value = false;
+    if (problem) openPushHelp(problem);
+    else useAlert(t('OUTSIDER_VOICE.TECH.PUSH.ENABLED'));
   };
+
+  // bloqueado ou falhou: os passos deste aparelho
+  const showHelp = () =>
+    openPushHelp(
+      pushStatus.value === 'BLOCKED' ? { step: 'blocked', detail: '' } : null
+    );
 
   const testPush = async () => {
     try {
       await OutsiderPushAPI.test();
       useAlert(t('OUTSIDER_VOICE.TECH.PUSH.TEST_SENT'));
     } catch {
-      useAlert(t('OUTSIDER_VOICE.TECH.PUSH.FAILED'));
+      useAlert(t('OUTSIDER_PUSH.ERROR'));
     }
   };
 
-  return { pushStatus, working, enablePush, testPush, apple };
+  return { pushStatus, working, enablePush, testPush, showHelp, apple };
 };

@@ -7,6 +7,8 @@ import TransferNotices from './transfer/TransferNotices.vue';
 import FileViewer from 'dashboard/components-next/outsider/fileViewer/FileViewer.vue';
 // aviso novo (push): pede para ativar neste aparelho e abre a conversa ao clicar no aviso
 import PushBanner from './push/PushBanner.vue';
+// OUTSIDER (push no celular): os passos para liberar as notificações neste aparelho (abre quando a ativação falha)
+import PushHelp from './push/PushHelp.vue';
 // botão do telefone no canto inferior esquerdo (computador e tablet; no celular fica na barra de baixo)
 import PhoneFab from './voice/PhoneFab.vue';
 // Novidades: janela ao entrar, passo a passo com foco e o "Escolher na tela" do editor
@@ -44,6 +46,7 @@ watch(currentAccountId, id => id && loadErpStatus(id), { immediate: true });
   <TransferNotices />
   <FileViewer />
   <PushBanner />
+  <PushHelp />
   <PhoneFab />
   <NovidadesGlobal />
 </template>

@@ -27,6 +27,11 @@ Rails.application.routes.prepend do
             post 'push/permission', to: 'push#permission'
             post 'push/test', to: 'push#test'
             post 'push/remind/:user_id', to: 'push#remind'
+            # OUTSIDER (push no celular): ativação que falhou, teste da ligação com o app fechado e o caminho dos avisos
+            post 'push/problem', to: 'push#problem'
+            post 'push/call_test', to: 'push#call_test'
+            get 'push/call_test/:id', to: 'push#call_test_status'
+            get 'push/wake_log', to: 'push#wake_log'
           end
         end
       end

@@ -1,8 +1,10 @@
 # OUTSIDER: Configurações > Notificações (aviso novo no navegador e no celular).
 #   Todos: o que me avisa (tudo ligado de início), meus aparelhos, ativar este aparelho e push de teste.
 #   Administradores: a equipe, só se o push está ativo (nunca ativou ou bloqueou) e "Lembrar" a pessoa de ativar.
+#   OUTSIDER (push no celular): a ativação que falhou (problem, aparece na equipe com o motivo), "Testar ligação com o
+#   app fechado" (call_test) e, para administradores, os últimos avisos de ligação (wake_log: onde cada um parou).
 class Api::V1::Accounts::Outsider::PushController < Api::V1::Accounts::BaseController
-  before_action :check_administrator, only: [:remind]
+  before_action :check_administrator, only: [:remind, :wake_log]
 
   def show
     render json: payload
@@ -22,10 +24,7 @@ class Api::V1::Accounts::Outsider::PushController < Api::V1::Accounts::BaseContr
 
     NotificationSubscriptionBuilder.new(user: Current.user, params: { subscription_type: 'browser_push',
                                                                       subscription_attributes: attributes }).perform
-    key = ::Outsider::PushSetting.device_key(attributes['endpoint'])
-    devices = (setting.devices || {}).merge(key => { 'label' => params[:label].to_s.first(60).presence || 'Navegador',
-                                                     'at' => Time.current.iso8601 })
-    setting.update!(devices: devices, permission: 'granted')
+    remember_device(attributes['endpoint'])
     render json: payload
   end
 
@@ -60,7 +59,58 @@ class Api::V1::Accounts::Outsider::PushController < Api::V1::Accounts::BaseContr
     head :no_content
   end
 
+  # a ativação falhou neste aparelho: em que passo e o erro do navegador
+  def problem
+    problems.record(Current.user, step: params[:step].to_s.first(20), detail: params[:detail].to_s.first(200),
+                                  label: params[:label].to_s.first(60))
+    head :no_content
+  end
+
+  # daqui a alguns segundos chega um aviso de ligação de mentira em todos os aparelhos da pessoa
+  def call_test
+    return render json: { error: 'no_devices' }, status: :unprocessable_entity unless Current.user.notification_subscriptions.browser_push.exists?
+
+    render json: wake.start_test(user: Current.user, path: test_path)
+  end
+
+  def call_test_status
+    data = wake.log.find(params[:id], "teste-#{Current.user.id}")
+    return head :not_found unless data
+
+    render json: data.slice('at', 'sent_at', 'devices', 'received_at', 'action', 'action_at')
+  end
+
+  def wake_log
+    entries = wake.log.recent(30)
+    names = Current.account.users.where(id: entries.pluck('user_id')).pluck(:id, :name).to_h
+    render json: entries.map { |entry| entry.merge('name' => names[entry['user_id']]) }
+  end
+
   private
+
+  def problems
+    @problems ||= ::Outsider::Push::Problem.new(Current.account)
+  end
+
+  # o nome do aparelho ("Chrome · Android"); a ativação que tinha falhado sai da lista do administrador
+  def remember_device(endpoint)
+    key = ::Outsider::PushSetting.device_key(endpoint)
+    devices = (setting.devices || {}).merge(key => { 'label' => params[:label].to_s.first(60).presence || 'Navegador',
+                                                     'at' => Time.current.iso8601 })
+    setting.update!(devices: devices, permission: 'granted')
+    problems.clear(Current.user)
+  end
+
+  def wake
+    ::Outsider::Voice::Wake.new(::Outsider::Voice::Settings.new(Current.account))
+  end
+
+  # a tela de onde a pessoa testou (abre ao tocar no aviso); outra coisa vira Minhas notificações
+  def test_path
+    path = params[:path].to_s
+    prefix = "/app/accounts/#{Current.account.id}/"
+    path.start_with?(prefix) && path.match?(%r{\A[\w/\-]+\z}) ? path : "#{prefix}settings/outsider/notifications"
+  end
 
   def setting
     @setting ||= ::Outsider::PushSetting.for(Current.user, Current.account)
@@ -78,7 +128,7 @@ class Api::V1::Accounts::Outsider::PushController < Api::V1::Accounts::BaseContr
     {
       enabled: ::Outsider::Push.enabled?, vapid: VapidService.public_key.present?, prefs: setting.merged_prefs,
       permission: setting.permission, reminded_at: setting.reminded_at&.iso8601, devices: devices, admin: administrator?,
-      team: administrator? ? team : [], voice: voice?
+      team: administrator? ? team : [], voice: voice?, problem: problems.all[Current.user.id]
     }
   end
 
@@ -102,17 +152,20 @@ class Api::V1::Accounts::Outsider::PushController < Api::V1::Accounts::BaseContr
     users = Current.account.users.order(:name).to_a
     counts = NotificationSubscription.browser_push.where(user_id: users.map(&:id)).group(:user_id).count
     settings = ::Outsider::PushSetting.where(account_id: Current.account.id, user_id: users.map(&:id)).index_by(&:user_id)
-    users.map do |user|
-      count = counts[user.id].to_i
-      permission = settings[user.id]&.permission
-      status = if count.positive?
-                 'active'
-               elsif permission == 'denied'
-                 'blocked'
-               else
-                 'never'
-               end
-      { id: user.id, name: user.name, devices: count, status: status, reminded_at: settings[user.id]&.reminded_at&.iso8601 }
-    end
+    failures = problems.all
+    users.map { |user| team_row(user, counts[user.id].to_i, settings[user.id], failures[user.id]) }
+  end
+
+  def team_row(user, count, setting, failure)
+    { id: user.id, name: user.name, devices: count, status: team_status(count, setting&.permission, failure),
+      reminded_at: setting&.reminded_at&.iso8601, problem: count.zero? ? failure : nil }
+  end
+
+  # failed: tentou ativar e o aparelho não deixou (o motivo vem junto)
+  def team_status(count, permission, failure)
+    return 'active' if count.positive?
+    return 'blocked' if permission == 'denied'
+
+    failure ? 'failed' : 'never'
   end
 end

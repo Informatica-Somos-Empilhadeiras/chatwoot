@@ -4,13 +4,22 @@
 // Também abre a conversa quando a pessoa clica num aviso e o Chatwoot já está aberto (mensagem do service worker).
 // Fora das Configurações é um cartão no canto de baixo (não tampa cabeçalhos nem a caixa de resposta); na página
 // Minhas notificações aparece no topo da página (inline) e o cartão flutuante some.
+// OUTSIDER (push no celular): deu a licença e o push não ativou neste aparelho (failed) ou bloqueou: "Ver como resolver"
+// abre os passos do aparelho (PushHelp). A ativação que falhar também abre os passos, com o erro do navegador.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
 import { useMapGetter } from 'dashboard/composables/store';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
-import { activatePush, loadPush, pushState, syncDevice } from './pushDevice';
+import {
+  activatePush,
+  loadPush,
+  openPushHelp,
+  pushState,
+  syncDevice,
+  watchPermission,
+} from './pushDevice';
 
 const props = defineProps({
   inline: { type: Boolean, default: false },
@@ -53,12 +62,27 @@ const mode = computed(() => {
   // OUTSIDER (técnicos): o Meu telefone tem o próprio aviso (no Teclado e no Perfil)
   if (!props.inline && route.name === 'outsider_my_phone') return null;
   if (pushState.permission === 'default') return 'ask';
-  // na página de notificações o cartão "Meus aparelhos" já explica o bloqueio
-  if (pushState.permission === 'denied') return props.inline ? null : 'blocked';
-  return null;
+  // na página de notificações o cartão "Meus aparelhos" já explica o bloqueio e a falha
+  if (props.inline) return null;
+  if (pushState.permission === 'denied') return 'blocked';
+  return pushState.problem ? 'failed' : null;
 });
 
 const reminded = computed(() => !!pushState.info?.reminded_at);
+
+const texts = computed(
+  () =>
+    ({
+      ask: ['TITLE', reminded.value ? 'REMINDED' : 'TEXT'],
+      blocked: ['BLOCKED_TITLE', 'BLOCKED_TEXT'],
+      failed: ['FAILED_TITLE', 'FAILED_TEXT'],
+    })[mode.value]
+);
+
+const showHelp = () =>
+  openPushHelp(
+    mode.value === 'blocked' ? { step: 'blocked', detail: '' } : null
+  );
 
 const close = () => {
   const now = new Date().toISOString();
@@ -72,18 +96,10 @@ const close = () => {
 
 const activate = async () => {
   isActivating.value = true;
-  try {
-    const ok = await activatePush();
-    useAlert(
-      ok
-        ? t('OUTSIDER_PUSH.BANNER.DONE')
-        : t('OUTSIDER_PUSH.BANNER.NOT_ALLOWED')
-    );
-  } catch (error) {
-    useAlert(t('OUTSIDER_PUSH.BANNER.FAILED'));
-  } finally {
-    isActivating.value = false;
-  }
+  const problem = await activatePush();
+  isActivating.value = false;
+  if (problem) openPushHelp(problem);
+  else useAlert(t('OUTSIDER_PUSH.BANNER.DONE'));
 };
 
 const start = async id => {
@@ -91,6 +107,7 @@ const start = async id => {
   readClosed();
   try {
     await loadPush();
+    watchPermission();
     await syncDevice();
   } catch {
     // sem push o resto do Chatwoot segue normal
@@ -162,21 +179,10 @@ onBeforeUnmount(() => {
     </span>
     <span class="flex-1 min-w-0 text-sm" :class="{ 'pr-5': !inline }">
       <b class="block text-n-slate-12">
-        {{
-          mode === 'ask'
-            ? t('OUTSIDER_PUSH.BANNER.TITLE')
-            : t('OUTSIDER_PUSH.BANNER.BLOCKED_TITLE')
-        }}
+        {{ t(`OUTSIDER_PUSH.BANNER.${texts[0]}`) }}
       </b>
       <span class="block text-n-slate-11">
-        <template v-if="mode === 'ask'">
-          {{
-            reminded
-              ? t('OUTSIDER_PUSH.BANNER.REMINDED')
-              : t('OUTSIDER_PUSH.BANNER.TEXT')
-          }}
-        </template>
-        <template v-else>{{ t('OUTSIDER_PUSH.BANNER.BLOCKED_TEXT') }}</template>
+        {{ t(`OUTSIDER_PUSH.BANNER.${texts[1]}`) }}
       </span>
       <!-- cartão flutuante: botões embaixo do texto -->
       <span v-if="!inline" class="flex items-center gap-2 mt-2.5">
@@ -189,6 +195,15 @@ onBeforeUnmount(() => {
           @click="activate"
         >
           {{ t('OUTSIDER_PUSH.BANNER.ACTIVATE') }}
+        </button>
+        <button
+          v-else
+          type="button"
+          class="px-3.5 py-1.5 text-sm font-semibold text-white rounded-xl bg-n-amber-9 hover:bg-n-amber-10"
+          data-outsider-push-help
+          @click="showHelp"
+        >
+          {{ t('OUTSIDER_PUSH.BANNER.HOW_FIX') }}
         </button>
         <button
           type="button"

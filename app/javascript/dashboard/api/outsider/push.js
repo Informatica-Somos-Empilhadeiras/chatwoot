@@ -35,6 +35,25 @@ class OutsiderPushAPI extends ApiClient {
   remind(userId) {
     return axios.post(`${this.url}/push/remind/${userId}`);
   }
+
+  // OUTSIDER (push no celular): a ativação que falhou neste aparelho (passo e erro do navegador)
+  problem(data) {
+    return axios.post(`${this.url}/push/problem`, data);
+  }
+
+  // "Testar ligação com o app fechado": o aviso chega daqui a alguns segundos; path é a tela que abre ao tocar
+  callTest(path) {
+    return axios.post(`${this.url}/push/call_test`, { path });
+  }
+
+  callTestStatus(id) {
+    return axios.get(`${this.url}/push/call_test/${id}`);
+  }
+
+  // administradores: os últimos avisos de ligação e onde cada um parou
+  wakeLog() {
+    return axios.get(`${this.url}/push/wake_log`);
+  }
 }
 
 export default new OutsiderPushAPI();

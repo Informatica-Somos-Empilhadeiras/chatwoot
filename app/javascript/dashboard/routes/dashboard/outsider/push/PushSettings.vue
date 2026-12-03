@@ -2,6 +2,9 @@
 // OUTSIDER: Configurações > Notificações. O aviso novo (push) vem tudo ligado; cada pessoa desliga o que não quiser,
 // vê os aparelhos em que ativou e manda um push de teste. Administradores veem a equipe: quem está com o push ativo,
 // quem nunca ativou (botão Lembrar) e quem bloqueou no navegador.
+// OUTSIDER (push no celular): a ativação que falhou mostra o motivo e os passos do aparelho (PushHelp); "Testar ligação
+// com o app fechado" para quem tem ramal; na equipe, quem tentou e não conseguiu (com o motivo) e, para
+// administradores, os últimos avisos de ligação e onde cada um parou.
 import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
@@ -13,12 +16,15 @@ import Button from 'dashboard/components-next/button/Button.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 import TeamsLogo from '../teams/TeamsLogo.vue';
 import PushBanner from './PushBanner.vue';
+import PushCallTest from './PushCallTest.vue';
 import PushToggle from './PushToggle.vue';
+import PushWakeLog from './PushWakeLog.vue';
 import {
   activatePush,
   isAppleMobile,
   isThisDevice,
   loadPush,
+  openPushHelp,
   pushState,
   syncDevice,
 } from './pushDevice';
@@ -95,15 +101,16 @@ const activeHere = computed(
     (info.value?.devices || []).some(device => isThisDevice(device))
 );
 
+// OUTSIDER (push no celular): a tela aparece logo; este aparelho entra na lista quando o navegador terminar
 const load = async () => {
   try {
     await loadPush();
-    await syncDevice();
   } catch {
     // a tela mostra o que conseguiu carregar
   } finally {
     isLoading.value = false;
   }
+  syncDevice();
 };
 
 const toggle = async key => {
@@ -120,18 +127,10 @@ const toggle = async key => {
 
 const activate = async () => {
   isActivating.value = true;
-  try {
-    const ok = await activatePush();
-    useAlert(
-      ok
-        ? t('OUTSIDER_PUSH.BANNER.DONE')
-        : t('OUTSIDER_PUSH.BANNER.NOT_ALLOWED')
-    );
-  } catch {
-    useAlert(t('OUTSIDER_PUSH.BANNER.FAILED'));
-  } finally {
-    isActivating.value = false;
-  }
+  const problem = await activatePush();
+  isActivating.value = false;
+  if (problem) openPushHelp(problem);
+  else useAlert(t('OUTSIDER_PUSH.BANNER.DONE'));
 };
 
 const test = async () => {
@@ -175,8 +174,23 @@ const statusTone = status =>
   ({
     active: 'bg-n-teal-3 text-n-teal-11',
     blocked: 'bg-n-ruby-3 text-n-ruby-11',
+    failed: 'bg-n-ruby-3 text-n-ruby-11',
     never: 'bg-n-amber-3 text-n-amber-11',
   })[status];
+
+// o motivo da ativação que falhou, para o administrador: aparelho, passo e o erro do navegador
+const problemText = problem =>
+  problem
+    ? [
+        problem.label,
+        t(
+          `OUTSIDER_PUSH.TEAM.STEPS.${(problem.step || 'unknown').toUpperCase()}`
+        ),
+        problem.detail,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : '';
 
 onMounted(load);
 </script>
@@ -328,13 +342,33 @@ onMounted(load);
                   <Icon icon="i-lucide-trash-2" class="size-4" />
                 </button>
               </div>
-              <p
-                v-if="pushState.permission === 'denied'"
-                class="flex items-start gap-2 p-2.5 mt-2 mb-0 text-sm rounded-xl bg-n-ruby-3 text-n-ruby-11"
+              <div
+                v-if="pushState.permission === 'denied' || pushState.problem"
+                class="flex items-start gap-2 p-2.5 mt-2 text-sm rounded-xl bg-n-ruby-3 text-n-ruby-11"
               >
                 <Icon icon="i-lucide-bell-off" class="size-4 mt-0.5 shrink-0" />
-                {{ t('OUTSIDER_PUSH.BANNER.BLOCKED_TEXT') }}
-              </p>
+                <span class="flex-1 min-w-0">
+                  {{
+                    pushState.permission === 'denied'
+                      ? t('OUTSIDER_PUSH.BANNER.BLOCKED_TEXT')
+                      : t('OUTSIDER_PUSH.BANNER.FAILED_TEXT')
+                  }}
+                  <button
+                    type="button"
+                    class="block mt-1 font-semibold underline"
+                    data-testid="push-how-fix"
+                    @click="
+                      openPushHelp(
+                        pushState.permission === 'denied'
+                          ? { step: 'blocked', detail: '' }
+                          : null
+                      )
+                    "
+                  >
+                    {{ t('OUTSIDER_PUSH.BANNER.HOW_FIX') }}
+                  </button>
+                </span>
+              </div>
               <p
                 v-else-if="!pushState.supported"
                 class="flex items-start gap-2 p-2.5 mt-2 mb-0 text-sm rounded-xl bg-n-amber-3 text-n-amber-11"
@@ -386,6 +420,7 @@ onMounted(load);
                 <b class="block mb-1 text-n-slate-12">iPhone</b>
                 <p class="mb-0">{{ t('OUTSIDER_PUSH.HELP.IPHONE') }}</p>
               </div>
+              <PushCallTest v-if="info.voice && info.devices.length" />
             </section>
 
             <!-- equipe (administradores) -->
@@ -449,10 +484,16 @@ onMounted(load);
                           t(`OUTSIDER_PUSH.TEAM.${person.status.toUpperCase()}`)
                         }}
                       </span>
+                      <span
+                        v-if="person.problem"
+                        class="block mt-1 text-xs break-words text-n-slate-11"
+                      >
+                        {{ problemText(person.problem) }}
+                      </span>
                     </td>
                     <td class="px-1 py-2 text-right">
                       <button
-                        v-if="person.status === 'never'"
+                        v-if="['never', 'failed'].includes(person.status)"
                         type="button"
                         class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-n-alpha-2 text-n-slate-12 hover:bg-n-alpha-3 disabled:opacity-50"
                         :disabled="reminded.has(person.id)"
@@ -466,7 +507,7 @@ onMounted(load);
                       </button>
                       <span
                         v-else-if="person.status === 'blocked'"
-                        v-tooltip.left="t('OUTSIDER_PUSH.BANNER.BLOCKED_TEXT')"
+                        v-tooltip.left="t('OUTSIDER_PUSH.TEAM.BLOCKED_HINT')"
                         class="px-2.5 py-1 text-xs font-semibold rounded-lg whitespace-nowrap cursor-help bg-n-alpha-2 text-n-slate-12"
                       >
                         {{ t('OUTSIDER_PUSH.TEAM.HOW_FIX') }}
@@ -476,6 +517,8 @@ onMounted(load);
                 </tbody>
               </table>
             </section>
+
+            <PushWakeLog v-if="info.admin" />
           </div>
         </div>
       </div>

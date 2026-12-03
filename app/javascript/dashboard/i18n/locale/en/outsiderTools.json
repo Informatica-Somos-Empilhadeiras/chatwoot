@@ -1057,7 +1057,7 @@
       "IPHONE_HOME": "On iPhone alerts only arrive with Chatwoot on the Home Screen: in Safari, tap Share > Add to Home Screen and open it from the icon."
     },
     "HELP": {
-      "ANDROID": "Open Chatwoot in Chrome on the phone, sign in and tap Activate now on the yellow notice (or Activate on this device here). It arrives like any app.",
+      "ANDROID": "Open Chatwoot in Chrome on the phone (or from the installed app), sign in, tap Activate now on the yellow notice (or Activate on this device here) and Allow. For calls to show on top of the screen, turn on Pop-up in Chatwoot notifications (Settings > Apps > Chatwoot > Notifications). To ring with the app closed, set Chrome battery to Unrestricted (Settings > Apps > Chrome > Battery).",
       "IPHONE": "Open Chatwoot in Safari, tap Share > Add to Home Screen. Open it from the new icon, sign in and tap Activate now. Apple's rule: without the Home Screen the iPhone gets nothing."
     },
     "TEAM": {
@@ -1073,19 +1073,112 @@
       "REMIND": "Remind",
       "REMIND_SENT": "Reminded",
       "REMINDED": "{name} will see the activation notice next time Chatwoot opens.",
-      "HOW_FIX": "How to fix"
+      "HOW_FIX": "How to fix",
+      "FAILED": "Could not turn on",
+      "BLOCKED_HINT": "This person blocked notifications on the device. Ask them to open My notifications there and tap See how to fix.",
+      "STEPS": {
+        "INSTALL": "iPhone without the app on the Home Screen",
+        "UNSUPPORTED": "browser without alerts",
+        "BLOCKED": "blocked",
+        "DISMISSED": "closed the permission request",
+        "WORKER": "alert service did not load",
+        "KEY": "server without key",
+        "SUBSCRIBE": "the device refused to register",
+        "SAVE": "not saved in Chatwoot",
+        "UNKNOWN": "unexpected error"
+      }
     },
     "BANNER": {
       "TITLE": "Turn on notifications on this device",
       "TEXT": "So you get customer and Teams messages even with Chatwoot minimized.",
       "REMINDED": "Your administrator asked you to turn them on, so no customer message goes unseen.",
       "BLOCKED_TITLE": "Notifications are blocked in this browser",
-      "BLOCKED_TEXT": "Click the lock next to the site address > Notifications > Allow, then reload the page.",
+      "BLOCKED_TEXT": "Until you allow them, messages and calls do not alert you with Chatwoot closed.",
       "ACTIVATE": "Activate now",
       "CLOSE": "Not now",
       "DONE": "Done! This device will receive alerts.",
-      "NOT_ALLOWED": "The browser did not allow it. You can allow it later from the lock next to the address.",
-      "FAILED": "Could not activate in this browser."
+      "FAILED_TITLE": "Notifications did not turn on on this device",
+      "FAILED_TEXT": "Permission was given, but the device refused to register for alerts.",
+      "HOW_FIX": "See how to fix"
+    },
+    "FIX": {
+      "TITLE": "Notifications on this device",
+      "WHY": {
+        "HOW": "Follow the steps for this device and tap Try again.",
+        "INSTALL": "On iPhone, alerts only arrive with Chatwoot added to the Home Screen (Apple rule).",
+        "UNSUPPORTED": "This browser does not receive alerts. On Android use Chrome; on iPhone, Chatwoot from the Home Screen (iOS 16.4 or newer); on a computer, Chrome or Edge.",
+        "BLOCKED": "Chatwoot notifications are blocked on this device.",
+        "DISMISSED": "The permission request was closed without a choice, or the browser did not even show it (after a few refusals it stops asking).",
+        "WORKER": "The browser could not prepare the Chatwoot alert service. Check the internet and that this is not a private tab.",
+        "KEY": "The server has no alert key yet. Tell your Chatwoot administrator.",
+        "SUBSCRIBE": "The device alert service refused to register (on Android alerts are delivered by Google Play Services, through Chrome).",
+        "SAVE": "The device turned on, but it could not be saved in Chatwoot. Check the internet and try again.",
+        "UNKNOWN": "Could not turn on for an unexpected reason.",
+        "DELIVERY": "Chatwoot sent the alert, but it did not reach this device with the app closed. It is almost always battery saving holding Chrome back.",
+        "POPUP": "The alert arrives, but Android shows Chatwoot alerts only in the notification list until you turn on its pop-up (once per phone). With pop-up on, calls show on top of the screen, with Answer and Decline."
+      },
+      "STEPS_TITLE": "How to fix it on this device",
+      "STEPS": {
+        "ANDROID_APP": "Open Android Settings > Apps > Chatwoot > Notifications and turn on Allow notifications.\nOn the same screen, turn on Pop-up so calls show on top of the screen (the name changes by phone: Pop-up, Show as pop-up or Notification pop-up style). If categories show up, open each one and choose Alert.\nStill in Apps, open Chrome: Notifications on and, under Battery, choose Unrestricted. Chrome receives the app alerts, even with it closed.\nIn the Play Store, update Chrome and Google Play Services.\nCome back here and tap Try again.",
+        "ANDROID_CHROME": "In Chrome, tap the three dots > Settings > Site settings > Notifications and allow this site.\nIn Android Settings > Apps > Chrome > Notifications, turn notifications on and, under Sites (or this site name), choose Alert and turn on Pop-up so calls show on top of the screen.\nStill in Chrome, under Battery, choose Unrestricted.\nIn the Play Store, update Chrome and Google Play Services.\nCome back here and tap Try again.",
+        "IPHONE": "Open Settings > Notifications > Chatwoot and turn on Allow Notifications, with Sounds and Banners.\nUnder Banner Style, choose Persistent: the call stays on screen until you tap it.\nIf you use Focus or Do Not Disturb, allow Chatwoot there.\nCome back here and tap Try again.",
+        "IPHONE_INSTALL": "Open Chatwoot in Safari.\nTap Share (the square with the arrow) > Add to Home Screen.\nOpen Chatwoot from the new icon, sign in and tap Activate > Allow.\nIt needs iOS 16.4 or newer (Settings > General > About).",
+        "DESKTOP": "Click the lock (or the settings icon) next to the site address > Notifications > Allow.\nOn Windows: Settings > System > Notifications, turn on the browser and turn off Do Not Disturb.\nReload the page and click Try again."
+      },
+      "SAMSUNG": "Samsung: in Settings > Notifications > App notifications, tap Chatwoot and turn on Pop-up (on newer phones: Notification pop-up style > Brief pop-up); do the same for Chrome. Then, in Settings > Device care > Battery > Background usage limits, turn off Put unused apps to sleep and take Chrome and Chatwoot out of Sleeping apps and Deep sleeping apps (or add both to Never sleeping apps).",
+      "XIAOMI": "Xiaomi, Redmi and Poco: in Settings > Notifications, turn on Floating notifications for Chatwoot and Chrome. Then, in Settings > Apps > Manage apps > Chrome, turn on Autostart and, under Battery saver, choose No restrictions.",
+      "DETAIL": "Technical detail: {detail}",
+      "RETRY": "Try again",
+      "CLOSE": "Close"
+    },
+    "CALL_TEST": {
+      "TITLE": "Test a call with the app closed",
+      "HELP": "A test call alert arrives in a few seconds. Close the app (or lock the screen) to see if it rings.",
+      "START": "Start the test",
+      "NO_DEVICES": "Turn on notifications on this device first.",
+      "CLOSE_NOW": "Close the app now (or lock the screen). The alert arrives in {n} s.",
+      "SENT": "Sent to {label} at {time}",
+      "SEND_FAILED": "Not sent to {label}: {error}",
+      "ARRIVED": "Reached the device at {time}",
+      "TAPPED": "You tapped {action} at {time}",
+      "ACTIONS": {
+        "ACCEPT": "Answer",
+        "DECLINE": "Decline"
+      },
+      "WAITING_DEVICE": "Waiting for the device to receive it…",
+      "WAITING_TAP": "Tap Answer or Decline on the alert (if it did not show on screen, pull down the notification list)…",
+      "OK": "It works: with the app closed, calls ring on this device.",
+      "POPUP_HINT": "Did the alert stay only in the notification list, without showing on top of the screen?",
+      "POPUP_FIX": "Make it show on screen",
+      "REFUSED": "The push service did not accept the alert for this device. Turn notifications on again.",
+      "LOST": "The alert was sent, but this device did not confirm it arrived. It is almost always battery saving.",
+      "HOW_FIX": "See how to fix",
+      "AGAIN": "Test again",
+      "DISMISS": "Close the test"
+    },
+    "WAKE_LOG": {
+      "TITLE": "Latest call alerts",
+      "HELP": "Who was woken up by the phone alert and where the alert stopped: sent by the server, reached the device, what the person tapped and how the call ended.",
+      "REFRESH": "Refresh",
+      "EMPTY": "No call alerts yet.",
+      "FROM_TEST": "test",
+      "FROM_CUSTOMER": "customer {number}",
+      "FROM_EXTENSION": "extension {number}",
+      "NOT_SENT": "Not sent",
+      "SENT": "Sent to {ok} of {total} device(s)",
+      "SEND_FAILED": "Push refused: {error}",
+      "ARRIVED": "Arrived at {time}",
+      "NOT_ARRIVED": "The phone did not confirm it arrived",
+      "ACTIONS": {
+        "ACCEPT": "Tapped Answer",
+        "DECLINE": "Tapped Decline"
+      },
+      "OUTCOMES": {
+        "ANSWERED": "Answered",
+        "ANSWERED_ELSEWHERE": "Someone else answered",
+        "MISSED": "Nobody answered",
+        "DECLINED": "Declined"
+      }
     }
   },
   "OUTSIDER_LEITURA": {
