@@ -1057,7 +1057,7 @@
       "IPHONE_HOME": "On iPhone alerts only arrive with Chatwoot on the Home Screen: in Safari, tap Share > Add to Home Screen and open it from the icon."
     },
     "HELP": {
-      "ANDROID": "Open Chatwoot in Chrome on the phone (or from the installed app), sign in, tap Activate now on the yellow notice (or Activate on this device here) and Allow. For calls to show on top of the screen, turn on Pop-up in Chatwoot notifications (Settings > Apps > Chatwoot > Notifications). To ring with the app closed, set Chrome battery to Unrestricted (Settings > Apps > Chrome > Battery).",
+      "ANDROID": "Open Chatwoot in Chrome on the phone (or from the installed app), sign in, tap Activate now on the yellow notice (or Activate on this device here) and Allow. For calls to show on top of the screen, turn on Pop-up in Chatwoot notifications (Settings > Apps > Chatwoot > Notifications). To ring with the app closed, set Chrome battery to Unrestricted (Settings > Apps > Chrome > Battery). With Do Not Disturb (or Sleep mode) on, allow Chatwoot in its allowed apps.",
       "IPHONE": "Open Chatwoot in Safari, tap Share > Add to Home Screen. Open it from the new icon, sign in and tap Activate now. Apple's rule: without the Home Screen the iPhone gets nothing."
     },
     "TEAM": {
@@ -1115,18 +1115,19 @@
         "SAVE": "The device turned on, but it could not be saved in Chatwoot. Check the internet and try again.",
         "UNKNOWN": "Could not turn on for an unexpected reason.",
         "DELIVERY": "Chatwoot sent the alert, but it did not reach this device with the app closed. It is almost always battery saving holding Chrome back.",
-        "POPUP": "The alert arrives, but Android shows Chatwoot alerts only in the notification list until you turn on its pop-up (once per phone). With pop-up on, calls show on top of the screen, with Answer and Decline."
+        "POPUP": "The alert arrives, but Android shows Chatwoot alerts only in the notification list until you turn on its pop-up (once per phone). With pop-up on, calls show on top of the screen, with Answer and Decline.",
+        "SLOW": "The alert reached this device late: the phone held it back. It is almost always battery saving holding Chrome back, or Do Not Disturb turned on (also by Sleep mode)."
       },
       "STEPS_TITLE": "How to fix it on this device",
       "STEPS": {
-        "ANDROID_APP": "Open Android Settings > Apps > Chatwoot > Notifications and turn on Allow notifications.\nOn the same screen, turn on Pop-up so calls show on top of the screen (the name changes by phone: Pop-up, Show as pop-up or Notification pop-up style). If categories show up, open each one and choose Alert.\nStill in Apps, open Chrome: Notifications on and, under Battery, choose Unrestricted. Chrome receives the app alerts, even with it closed.\nIn the Play Store, update Chrome and Google Play Services.\nCome back here and tap Try again.",
-        "ANDROID_CHROME": "In Chrome, tap the three dots > Settings > Site settings > Notifications and allow this site.\nIn Android Settings > Apps > Chrome > Notifications, turn notifications on and, under Sites (or this site name), choose Alert and turn on Pop-up so calls show on top of the screen.\nStill in Chrome, under Battery, choose Unrestricted.\nIn the Play Store, update Chrome and Google Play Services.\nCome back here and tap Try again.",
+        "ANDROID_APP": "Open Android Settings > Apps > Chatwoot > Notifications and turn on Allow notifications.\nOn the same screen, turn on Pop-up so calls show on top of the screen (the name changes by phone: Pop-up, Show as pop-up or Notification pop-up style). If categories show up, open each one and choose Alert.\nStill in Apps, open Chrome: Notifications on and, under Battery, choose Unrestricted. Chrome receives the app alerts, even with it closed.\nIf Do Not Disturb is on (also by Sleep mode, in Modes and Routines), calls arrive with no sound and do not show on screen: allow Chatwoot in the Do Not Disturb allowed apps.\nIn the Play Store, update Chrome and Google Play Services.\nCome back here and tap Try again.",
+        "ANDROID_CHROME": "In Chrome, tap the three dots > Settings > Site settings > Notifications and allow this site.\nIn Android Settings > Apps > Chrome > Notifications, turn notifications on and, under Sites (or this site name), choose Alert and turn on Pop-up so calls show on top of the screen.\nStill in Chrome, under Battery, choose Unrestricted.\nIf Do Not Disturb is on (also by Sleep mode, in Modes and Routines), calls arrive with no sound and do not show on screen: allow Chrome in the Do Not Disturb allowed apps.\nIn the Play Store, update Chrome and Google Play Services.\nCome back here and tap Try again.",
         "IPHONE": "Open Settings > Notifications > Chatwoot and turn on Allow Notifications, with Sounds and Banners.\nUnder Banner Style, choose Persistent: the call stays on screen until you tap it.\nIf you use Focus or Do Not Disturb, allow Chatwoot there.\nCome back here and tap Try again.",
         "IPHONE_INSTALL": "Open Chatwoot in Safari.\nTap Share (the square with the arrow) > Add to Home Screen.\nOpen Chatwoot from the new icon, sign in and tap Activate > Allow.\nIt needs iOS 16.4 or newer (Settings > General > About).",
         "DESKTOP": "Click the lock (or the settings icon) next to the site address > Notifications > Allow.\nOn Windows: Settings > System > Notifications, turn on the browser and turn off Do Not Disturb.\nReload the page and click Try again."
       },
-      "SAMSUNG": "Samsung: in Settings > Notifications > App notifications, tap Chatwoot and turn on Pop-up (on newer phones: Notification pop-up style > Brief pop-up); do the same for Chrome. Then, in Settings > Device care > Battery > Background usage limits, turn off Put unused apps to sleep and take Chrome and Chatwoot out of Sleeping apps and Deep sleeping apps (or add both to Never sleeping apps).",
-      "XIAOMI": "Xiaomi, Redmi and Poco: in Settings > Notifications, turn on Floating notifications for Chatwoot and Chrome. Then, in Settings > Apps > Manage apps > Chrome, turn on Autostart and, under Battery saver, choose No restrictions.",
+      "SAMSUNG": "Samsung: in Settings > Notifications > App notifications, tap Chatwoot and turn on Pop-up (on newer phones: Notification pop-up style > Brief pop-up); do the same for Chrome. Then, in Settings > Device care > Battery > Background usage limits, turn off Put unused apps to sleep and take Chrome and Chatwoot out of Sleeping apps and Deep sleeping apps (or add both to Never sleeping apps). With Do not disturb on (also by Sleep mode, in Modes and Routines), calls arrive with no sound and do not show: in Do not disturb and in Sleep mode, add Chatwoot and Chrome to the allowed apps.",
+      "XIAOMI": "Xiaomi, Redmi and Poco: in Settings > Notifications, turn on Floating notifications for Chatwoot and Chrome. Then, in Settings > Apps > Manage apps > Chrome, turn on Autostart and, under Battery saver, choose No restrictions. If Do Not Disturb is on, allow Chatwoot and Chrome in its exceptions.",
       "DETAIL": "Technical detail: {detail}",
       "RETRY": "Try again",
       "CLOSE": "Close"
@@ -1139,7 +1140,7 @@
       "CLOSE_NOW": "Close the app now (or lock the screen). The alert arrives in {n} s.",
       "SENT": "Sent to {label} at {time}",
       "SEND_FAILED": "Not sent to {label}: {error}",
-      "ARRIVED": "Reached the device at {time}",
+      "ARRIVED": "Reached the device at {time} ({n} s later)",
       "TAPPED": "You tapped {action} at {time}",
       "ACTIONS": {
         "ACCEPT": "Answer",
@@ -1154,7 +1155,8 @@
       "LOST": "The alert was sent, but this device did not confirm it arrived. It is almost always battery saving.",
       "HOW_FIX": "See how to fix",
       "AGAIN": "Test again",
-      "DISMISS": "Close the test"
+      "DISMISS": "Close the test",
+      "SLOW": "The alert took {n} s to arrive: the phone held it back."
     },
     "WAKE_LOG": {
       "TITLE": "Latest call alerts",
@@ -1165,9 +1167,9 @@
       "FROM_CUSTOMER": "customer {number}",
       "FROM_EXTENSION": "extension {number}",
       "NOT_SENT": "Not sent",
-      "SENT": "Sent to {ok} of {total} device(s)",
+      "SENT": "Left at {time} to {ok} of {total} device(s)",
       "SEND_FAILED": "Push refused: {error}",
-      "ARRIVED": "Arrived at {time}",
+      "ARRIVED": "Arrived at {time} ({n} s later)",
       "NOT_ARRIVED": "The phone did not confirm it arrived",
       "ACTIONS": {
         "ACCEPT": "Tapped Answer",

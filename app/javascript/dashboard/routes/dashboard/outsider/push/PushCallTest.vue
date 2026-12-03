@@ -5,6 +5,7 @@
 // respondeu para cada aparelho), chegou no aparelho e o que ela tocou. O teste em andamento fica guardado no aparelho
 // (o app pode ter sido fechado) e tocar no aviso abre esta tela com ?outsider_push_test=id. No celular, "Fazer aparecer
 // na tela" abre os passos do pop-up (o Android mostra os avisos de app instalado pelo Chrome só na lista sem ele).
+// Aviso que chegou atrasado mostra quantos segundos levou e como resolver.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
@@ -21,6 +22,8 @@ const KEEP = 10 * 60 * 1000;
 const POLL_EVERY = 2;
 // saiu do servidor e o aparelho não disse que chegou neste tempo: não chegou
 const ARRIVE_WAIT = 45000;
+// chegou mais de tantos segundos depois de sair: o celular segurou o aviso (economia de bateria, Não perturbe)
+const SLOW_SECONDS = 10;
 // no celular o aviso pode chegar só na lista de notificações (sem o pop-up ligado): mostra como fazer aparecer na tela
 const isPhone = /Android/.test(navigator.userAgent) || isAppleMobile();
 
@@ -57,6 +60,13 @@ const sentAt = computed(() =>
   status.value?.sent_at ? status.value.sent_at * 1000 : null
 );
 const delivered = computed(() => devices.value.some(device => device.ok));
+// quanto o aviso levou do servidor até o aparelho (as duas horas são do servidor)
+const arrivalSeconds = computed(() =>
+  status.value?.received_at && status.value?.sent_at
+    ? Math.max(0, status.value.received_at - status.value.sent_at)
+    : null
+);
+const slow = computed(() => arrivalSeconds.value > SLOW_SECONDS);
 const lost = computed(
   () =>
     delivered.value &&
@@ -260,12 +270,17 @@ onBeforeUnmount(stop);
         </li>
         <li
           v-if="status?.received_at"
-          class="flex items-start gap-2 text-n-slate-12"
+          class="flex items-start gap-2"
+          :class="slow ? 'text-n-amber-11' : 'text-n-slate-12'"
         >
-          <Icon icon="i-lucide-check" class="size-4 mt-0.5 shrink-0" />
+          <Icon
+            :icon="slow ? 'i-lucide-triangle-alert' : 'i-lucide-check'"
+            class="size-4 mt-0.5 shrink-0"
+          />
           {{
             t('OUTSIDER_PUSH.CALL_TEST.ARRIVED', {
               time: timeOf(status.received_at),
+              n: arrivalSeconds,
             })
           }}
         </li>
@@ -310,6 +325,20 @@ onBeforeUnmount(stop);
             ? t('OUTSIDER_PUSH.CALL_TEST.REFUSED')
             : t('OUTSIDER_PUSH.CALL_TEST.LOST')
         }}
+      </p>
+      <p
+        v-if="slow"
+        class="p-2.5 mt-2 mb-0 rounded-lg bg-n-amber-3 text-n-amber-11"
+        data-testid="push-call-test-slow"
+      >
+        {{ t('OUTSIDER_PUSH.CALL_TEST.SLOW', { n: arrivalSeconds }) }}
+        <button
+          type="button"
+          class="font-semibold underline"
+          @click="openPushHelp({ step: 'slow', detail: '' })"
+        >
+          {{ t('OUTSIDER_PUSH.CALL_TEST.HOW_FIX') }}
+        </button>
       </p>
       <p
         v-if="isPhone && (phase === 'ok' || phase === 'arrived')"

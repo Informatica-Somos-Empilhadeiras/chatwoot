@@ -6,6 +6,7 @@
 // mostra os passos para resolver naquele aparelho (PushHelp) e o administrador vê o motivo na Equipe.
 import { reactive } from 'vue';
 import OutsiderPushAPI from 'dashboard/api/outsider/push';
+import { SERVICE_WORKER_OPTIONS, SERVICE_WORKER_URL } from './serviceWorker';
 
 export const pushState = reactive({
   loaded: false,
@@ -103,13 +104,14 @@ const inTime = promise => {
 };
 
 // updateViaCache 'none': o navegador sempre confere o sw.js e o outsider-push-sw.js no servidor (sem cache),
-// então a versão nova do aviso chega no próximo carregamento do Chatwoot.
+// então a versão nova do aviso chega no próximo carregamento do Chatwoot (endereço em ./serviceWorker.js).
 // OUTSIDER (push no celular): sem internet na hora o registro falha, mas o service worker que já está ativo serve
 const registration = async () => {
   try {
-    const registered = await navigator.serviceWorker.register('/sw.js', {
-      updateViaCache: 'none',
-    });
+    const registered = await navigator.serviceWorker.register(
+      SERVICE_WORKER_URL,
+      SERVICE_WORKER_OPTIONS
+    );
     registered.update().catch(() => {});
   } catch (error) {
     if (!(await navigator.serviceWorker.getRegistration()))

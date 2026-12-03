@@ -2,6 +2,7 @@
 // OUTSIDER (push no celular): para administradores, em Minhas notificações: os últimos avisos de ligação
 // (Outsider::Voice::WakeLog) e onde cada um parou: saiu do servidor para quantos aparelhos (com o erro do serviço de
 // push), chegou no celular, o que a pessoa tocou e como a ligação acabou. Responde "por que o celular dela não tocou?".
+// As horas têm segundos e o selo fica âmbar onde o aviso demorou: no servidor (saiu tarde) ou no celular (chegou tarde).
 import { onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import OutsiderPushAPI from 'dashboard/api/outsider/push';
@@ -31,6 +32,7 @@ const dateOf = seconds =>
     month: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
+    second: '2-digit',
   });
 
 const clockOf = seconds =>
@@ -46,6 +48,11 @@ const origin = entry => {
     ? t('OUTSIDER_PUSH.WAKE_LOG.FROM_CUSTOMER', { number: entry.caller })
     : t('OUTSIDER_PUSH.WAKE_LOG.FROM_EXTENSION', { number: entry.caller });
 };
+
+// demorou: o aviso saiu do servidor mais de SLOW_SEND s depois do pedido da central, ou chegou no celular mais de
+// SLOW_ARRIVE s depois de sair
+const SLOW_SEND = 5;
+const SLOW_ARRIVE = 10;
 
 // cada etapa vira um selo: { text, tone }; ok = verde, wait = âmbar, bad = vermelho
 const TONES = {
@@ -63,8 +70,13 @@ const stepsOf = entry => {
     steps.push({ text: t('OUTSIDER_PUSH.WAKE_LOG.NOT_SENT'), tone: 'wait' });
   } else if (ok) {
     steps.push({
-      text: t('OUTSIDER_PUSH.WAKE_LOG.SENT', { ok, total: devices.length }),
-      tone: 'ok',
+      text: t('OUTSIDER_PUSH.WAKE_LOG.SENT', {
+        time: clockOf(entry.sent_at),
+        ok,
+        total: devices.length,
+      }),
+      // o teste sai de propósito alguns segundos depois do pedido
+      tone: !entry.test && entry.sent_at - entry.at > SLOW_SEND ? 'wait' : 'ok',
     });
   } else {
     steps.push({
@@ -75,11 +87,13 @@ const stepsOf = entry => {
     });
   }
   if (entry.received_at) {
+    const after = Math.max(0, entry.received_at - (entry.sent_at || entry.at));
     steps.push({
       text: t('OUTSIDER_PUSH.WAKE_LOG.ARRIVED', {
         time: clockOf(entry.received_at),
+        n: after,
       }),
-      tone: 'ok',
+      tone: after > SLOW_ARRIVE ? 'wait' : 'ok',
     });
   } else if (ok) {
     steps.push({ text: t('OUTSIDER_PUSH.WAKE_LOG.NOT_ARRIVED'), tone: 'wait' });

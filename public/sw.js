@@ -1,7 +1,9 @@
 /* eslint-disable no-restricted-globals, no-console */
 /* globals clients */
 // OUTSIDER: aviso novo (foto, "Nome · origem", texto, agrupado por conversa). Ver public/outsider-push-sw.js
-importScripts('/outsider-push-sw.js');
+// OUTSIDER (push no celular): com o mesmo "?v=" do registro (outsider/push/serviceWorker.js), o celular não usa uma cópia
+// velha guardada em cache
+importScripts(`/outsider-push-sw.js${self.location.search}`);
 
 self.addEventListener('push', event => {
   let notification = event.data && event.data.json();

@@ -2,6 +2,11 @@
 import NotificationSubscriptions from '../api/notificationSubscription';
 import auth from '../api/auth';
 import { useAlert } from 'dashboard/composables';
+// OUTSIDER (push no celular): o mesmo endereço e opções do service worker que o aviso novo usa
+import {
+  SERVICE_WORKER_OPTIONS,
+  SERVICE_WORKER_URL,
+} from 'dashboard/routes/dashboard/outsider/push/serviceWorker';
 
 export const verifyServiceWorkerExistence = (callback = () => {}) => {
   if (!('serviceWorker' in navigator)) {
@@ -15,7 +20,7 @@ export const verifyServiceWorkerExistence = (callback = () => {}) => {
   }
 
   navigator.serviceWorker
-    .register('/sw.js')
+    .register(SERVICE_WORKER_URL, SERVICE_WORKER_OPTIONS)
     .then(registration => callback(registration))
     .catch(registrationError => {
       // eslint-disable-next-line

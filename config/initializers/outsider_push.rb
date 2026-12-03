@@ -1,5 +1,27 @@
 # OUTSIDER: aviso novo no navegador e no celular (ver app/services/outsider/push.rb). Ouvinte das mensagens e avisos do
 # Chatwoot, troca do push do navegador do Chatwoot pelo novo e as rotas da tela Configurações > Notificações.
+
+# OUTSIDER (push no celular): o service worker (/sw.js e o /outsider-push-sw.js que ele importa) sai sem cache. Com o
+# "guarde por 1 ano" que o Rails põe nos arquivos de public/, o Cloudflare e o navegador do celular seguiam entregando
+# o aviso antigo depois do build, e o celular só troca o aviso quando estes dois arquivos vêm do servidor.
+class OutsiderServiceWorkerNoCache
+  PATHS = %w[/sw.js /outsider-push-sw.js].freeze
+
+  def initialize(app)
+    @app = app
+  end
+
+  def call(env)
+    status, headers, body = @app.call(env)
+    if PATHS.include?(env['PATH_INFO'])
+      headers.delete('Cache-Control')
+      headers['cache-control'] = 'no-cache'
+    end
+    [status, headers, body]
+  end
+end
+Rails.application.config.middleware.insert_before 0, OutsiderServiceWorkerNoCache
+
 Rails.application.config.to_prepare do
   unless Notification::PushNotificationService < Outsider::Push::ReplaceBrowserPush
     Notification::PushNotificationService.prepend(Outsider::Push::ReplaceBrowserPush)

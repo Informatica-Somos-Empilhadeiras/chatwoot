@@ -1057,7 +1057,7 @@
       "IPHONE_HOME": "No iPhone os avisos só chegam com o Chatwoot na Tela de Início: no Safari, toque em Compartilhar > Adicionar à Tela de Início e abra pelo ícone."
     },
     "HELP": {
-      "ANDROID": "Abra o Chatwoot no Chrome do celular (ou pelo app instalado), entre com a sua conta e toque em Ativar agora no aviso amarelo (ou aqui, em Ativar neste aparelho) e em Permitir. Para a ligação aparecer por cima da tela, ligue o Pop-up nas notificações do Chatwoot (Configurações > Apps > Chatwoot > Notificações). Para tocar com o app fechado, deixe o Chrome com a bateria Sem restrição (Configurações > Apps > Chrome > Bateria).",
+      "ANDROID": "Abra o Chatwoot no Chrome do celular (ou pelo app instalado), entre com a sua conta e toque em Ativar agora no aviso amarelo (ou aqui, em Ativar neste aparelho) e em Permitir. Para a ligação aparecer por cima da tela, ligue o Pop-up nas notificações do Chatwoot (Configurações > Apps > Chatwoot > Notificações). Para tocar com o app fechado, deixe o Chrome com a bateria Sem restrição (Configurações > Apps > Chrome > Bateria). Com o Não perturbe (ou o modo Sono) ligado, libere o Chatwoot nos apps permitidos dele.",
       "IPHONE": "Abra o Chatwoot no Safari, toque em Compartilhar > Adicionar à Tela de Início. Abra pelo ícone novo, entre e toque em Ativar agora. Regra da Apple: sem a Tela de Início o iPhone não recebe."
     },
     "TEAM": {
@@ -1115,18 +1115,19 @@
         "SAVE": "O aparelho ativou, mas não deu para salvar no Chatwoot. Confira a internet e tente de novo.",
         "UNKNOWN": "Não deu para ativar por um motivo inesperado.",
         "DELIVERY": "O Chatwoot mandou o aviso, mas ele não chegou neste aparelho com o app fechado. Quase sempre é a economia de bateria segurando o Chrome.",
-        "POPUP": "O aviso chega, mas o Android mostra os avisos do Chatwoot só na lista de notificações até você ligar o pop-up dele (uma vez em cada celular). Com o pop-up, a ligação aparece por cima da tela, com Atender e Recusar."
+        "POPUP": "O aviso chega, mas o Android mostra os avisos do Chatwoot só na lista de notificações até você ligar o pop-up dele (uma vez em cada celular). Com o pop-up, a ligação aparece por cima da tela, com Atender e Recusar.",
+        "SLOW": "O aviso chegou atrasado neste aparelho: o celular segurou o aviso. Quase sempre é a economia de bateria segurando o Chrome, ou o Não perturbe ligado (também pelo modo Sono)."
       },
       "STEPS_TITLE": "Como resolver neste aparelho",
       "STEPS": {
-        "ANDROID_APP": "Abra as Configurações do Android > Apps > Chatwoot > Notificações e ligue Permitir notificações.\nNa mesma tela, ligue o Pop-up para a ligação aparecer por cima da tela (o nome muda com o celular: Pop-up, Mostrar como pop-up ou Estilo de notificação pop-up). Se aparecerem categorias, abra cada uma e escolha Alerta.\nAinda em Apps, abra o Chrome: Notificações ligadas e, em Bateria, escolha Sem restrição. É o Chrome que recebe os avisos do app, mesmo com ele fechado.\nNa Play Store, atualize o Chrome e o Google Play Services.\nVolte aqui e toque em Tentar de novo.",
-        "ANDROID_CHROME": "No Chrome, toque nos três pontos > Configurações > Configurações do site > Notificações e libere este site.\nNas Configurações do Android > Apps > Chrome > Notificações, ligue as notificações e, em Sites (ou no nome deste site), escolha Alerta e ligue o Pop-up para a ligação aparecer por cima da tela.\nAinda no Chrome, em Bateria, escolha Sem restrição.\nNa Play Store, atualize o Chrome e o Google Play Services.\nVolte aqui e toque em Tentar de novo.",
+        "ANDROID_APP": "Abra as Configurações do Android > Apps > Chatwoot > Notificações e ligue Permitir notificações.\nNa mesma tela, ligue o Pop-up para a ligação aparecer por cima da tela (o nome muda com o celular: Pop-up, Mostrar como pop-up ou Estilo de notificação pop-up). Se aparecerem categorias, abra cada uma e escolha Alerta.\nAinda em Apps, abra o Chrome: Notificações ligadas e, em Bateria, escolha Sem restrição. É o Chrome que recebe os avisos do app, mesmo com ele fechado.\nSe o Não perturbe estiver ligado (também pelo modo Sono, em Modos e Rotinas), a ligação chega sem som e sem aparecer na tela: libere o Chatwoot nos apps permitidos do Não perturbe.\nNa Play Store, atualize o Chrome e o Google Play Services.\nVolte aqui e toque em Tentar de novo.",
+        "ANDROID_CHROME": "No Chrome, toque nos três pontos > Configurações > Configurações do site > Notificações e libere este site.\nNas Configurações do Android > Apps > Chrome > Notificações, ligue as notificações e, em Sites (ou no nome deste site), escolha Alerta e ligue o Pop-up para a ligação aparecer por cima da tela.\nAinda no Chrome, em Bateria, escolha Sem restrição.\nSe o Não perturbe estiver ligado (também pelo modo Sono, em Modos e Rotinas), a ligação chega sem som e sem aparecer na tela: libere o Chrome nos apps permitidos do Não perturbe.\nNa Play Store, atualize o Chrome e o Google Play Services.\nVolte aqui e toque em Tentar de novo.",
         "IPHONE": "Abra Ajustes > Notificações > Chatwoot e ligue Permitir Notificações, com Sons e Faixas.\nEm Estilo da Faixa, escolha Persistente: a ligação fica na tela até você tocar.\nSe usar Foco ou Não Perturbe, libere o Chatwoot nele.\nVolte aqui e toque em Tentar de novo.",
         "IPHONE_INSTALL": "Abra o Chatwoot no Safari.\nToque em Compartilhar (o quadrado com a seta) > Adicionar à Tela de Início.\nAbra o Chatwoot pelo ícone novo, entre e toque em Ativar > Permitir.\nPrecisa do iOS 16.4 ou mais novo (Ajustes > Geral > Sobre).",
         "DESKTOP": "Clique no cadeado (ou no ícone de ajustes) ao lado do endereço do site > Notificações > Permitir.\nNo Windows: Configurações > Sistema > Notificações, ligue o navegador e desligue o Não Perturbe.\nRecarregue a página e clique em Tentar de novo."
       },
-      "SAMSUNG": "Samsung: em Configurações > Notificações > Notificações do app, toque em Chatwoot e ligue o Pop-up (nos mais novos: Estilo de notificação pop-up > Pop-up breve); faça o mesmo no Chrome. Depois, em Configurações > Cuidados com o dispositivo (ou Manutenção do aparelho) > Bateria > Limites de uso em segundo plano, desligue Colocar apps não usados em suspensão e tire o Chrome e o Chatwoot de Apps em suspensão e de Apps em suspensão profunda (ou coloque os dois em Apps nunca suspensos).",
-      "XIAOMI": "Xiaomi, Redmi e Poco: em Configurações > Notificações, ligue Notificações flutuantes para o Chatwoot e o Chrome. Depois, em Configurações > Apps > Gerenciar apps > Chrome, ligue Início automático e, em Economia de bateria, escolha Sem restrições.",
+      "SAMSUNG": "Samsung: em Configurações > Notificações > Notificações do app, toque em Chatwoot e ligue o Pop-up (nos mais novos: Estilo de notificação pop-up > Pop-up breve); faça o mesmo no Chrome. Depois, em Configurações > Cuidados com o dispositivo (ou Manutenção do aparelho) > Bateria > Limites de uso em segundo plano, desligue Colocar apps não usados em suspensão e tire o Chrome e o Chatwoot de Apps em suspensão e de Apps em suspensão profunda (ou coloque os dois em Apps nunca suspensos). Com o Não perturbar ligado (também pelo modo Sono, em Modos e Rotinas), a ligação chega sem som e sem aparecer: no Não perturbar e no modo Sono, adicione o Chatwoot e o Chrome aos apps permitidos.",
+      "XIAOMI": "Xiaomi, Redmi e Poco: em Configurações > Notificações, ligue Notificações flutuantes para o Chatwoot e o Chrome. Depois, em Configurações > Apps > Gerenciar apps > Chrome, ligue Início automático e, em Economia de bateria, escolha Sem restrições. Se o Não perturbe estiver ligado, libere o Chatwoot e o Chrome nas exceções dele.",
       "DETAIL": "Detalhe técnico: {detail}",
       "RETRY": "Tentar de novo",
       "CLOSE": "Fechar"
@@ -1139,7 +1140,7 @@
       "CLOSE_NOW": "Feche o app agora (ou bloqueie a tela). O aviso chega em {n} s.",
       "SENT": "Saiu para {label} às {time}",
       "SEND_FAILED": "Não saiu para {label}: {error}",
-      "ARRIVED": "Chegou no aparelho às {time}",
+      "ARRIVED": "Chegou no aparelho às {time} ({n} s depois)",
       "TAPPED": "Você tocou em {action} às {time}",
       "ACTIONS": {
         "ACCEPT": "Atender",
@@ -1154,7 +1155,8 @@
       "LOST": "O aviso saiu, mas este aparelho não confirmou que recebeu. Quase sempre é a economia de bateria.",
       "HOW_FIX": "Ver como resolver",
       "AGAIN": "Testar de novo",
-      "DISMISS": "Fechar o teste"
+      "DISMISS": "Fechar o teste",
+      "SLOW": "O aviso levou {n} s para chegar: o celular segurou o aviso."
     },
     "WAKE_LOG": {
       "TITLE": "Últimos avisos de ligação",
@@ -1165,9 +1167,9 @@
       "FROM_CUSTOMER": "cliente {number}",
       "FROM_EXTENSION": "ramal {number}",
       "NOT_SENT": "Não saiu",
-      "SENT": "Saiu para {ok} de {total} aparelho(s)",
+      "SENT": "Saiu às {time} para {ok} de {total} aparelho(s)",
       "SEND_FAILED": "O push recusou: {error}",
-      "ARRIVED": "Chegou às {time}",
+      "ARRIVED": "Chegou às {time} ({n} s depois)",
       "NOT_ARRIVED": "O celular não confirmou a chegada",
       "ACTIONS": {
         "ACCEPT": "Tocou em Atender",
