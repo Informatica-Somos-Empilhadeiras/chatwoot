@@ -151,6 +151,13 @@ docker compose up -d --build central
 - **Voz da URA**: com a integração OpenAI ligada na conta (ou a chave do Captain nas configurações da instalação), os
   textos são lidos com voz natural; sem ela, a central lê com voz sintética. Também dá para enviar ou gravar um áudio
   em cada bloco. Os áudios ficam em `/var/lib/outsider-voice/sounds` (gerados de novo se o contêiner for recriado).
+- **Vozes da URA** (2026-12): sem a OpenAI, a central recriada lê os textos da URA com uma voz neural gratuita, no
+  lugar do espeak: **Beatriz** (feminina, Canora Portuguese / Kokoro, Apache 2.0, roda com onnxruntime em `canora.py`)
+  ou **Faber** (masculino, Piper, MIT). A narradora e as barras (velocidade, entonação, tom, pausa, graves, agudos,
+  volume) ficam no bloco Início da URA. O áudio só é gerado quando um texto ou ajuste muda, ou no "Ouvir como fica";
+  fora disso não gasta CPU nem memória. Ocupa cerca de 350 MB a mais na imagem da central.
+  No bloco Início da URA ficam as barras de velocidade, expressividade, tom, pausa, graves, agudos e volume, e o
+  botão "Ouvir como fica" (a central gera a prévia em poucos segundos).
 - **Recado**: gravado na central e enviado ao Chatwoot em poucos segundos; fica na ligação (Telefonia > Ligações e
   aba Ligações do negócio).
 - **Ouvir em silêncio** (`*80` + ramal) e **sussurrar** (`*81` + ramal): pelos botões de Telefonia > Painel, em "Em

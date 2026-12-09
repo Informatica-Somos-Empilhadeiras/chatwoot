@@ -33,6 +33,20 @@ class Api::V1::Accounts::Outsider::Crm::IvrFlowsController < Api::V1::Accounts::
     head :no_content
   end
 
+  # OUTSIDER (voz da URA): "Ouvir como fica" com a voz da central (Outsider::Voice::VoicePreview). POST pede,
+  # GET com o id devolve o áudio quando a central mandar (202 enquanto não chega)
+  def voice_preview
+    return render(json: { error: 'central_outdated' }, status: :unprocessable_entity) unless ::Outsider::Voice::CentralVoice.ready?(Current.account)
+
+    text = params[:text].to_s.squish.presence || I18n.t('outsider_voice.ivr.starter.welcome')
+    render json: { id: voice_previews.request(text, params.permit(*::Outsider::Voice::CentralVoice.clean({}).keys).to_h) }
+  end
+
+  def voice_preview_audio
+    audio = voice_previews.audio(params[:id])
+    audio ? send_data(audio, type: 'audio/wav', disposition: 'inline') : head(:accepted)
+  end
+
   # áudio de um bloco (enviado do computador ou gravado no navegador): fica no fluxo, o bloco guarda só o id
   def audios
     file = params[:file]
@@ -46,6 +60,10 @@ class Api::V1::Accounts::Outsider::Crm::IvrFlowsController < Api::V1::Accounts::
   end
 
   private
+
+  def voice_previews
+    ::Outsider::Voice::VoicePreview.new(Current.account)
+  end
 
   def flows_scope
     ::Outsider::Voice::IvrFlow.where(account_id: Current.account.id)
@@ -98,7 +116,9 @@ class Api::V1::Accounts::Outsider::Crm::IvrFlowsController < Api::V1::Accounts::
       people: User.where(id: agents.keys).order(:name).map { |user| { id: user.id, name: user.name, extension: agents[user.id]['extension'] } },
       branches: settings.branches, natural_voice: ::Outsider::Voice::Speech.new(Current.account).available?,
       central_ready: ::Outsider::Voice::CentralStatus.new(Current.account).ivr_ready?,
-      voices: ::Outsider::Voice::IvrGraph::VOICES
+      voices: ::Outsider::Voice::IvrGraph::VOICES,
+      # OUTSIDER (voz da URA): narradoras da central e se ela já as tem
+      narrators: ::Outsider::Voice::CentralVoice::NARRATORS, local_voice_ready: ::Outsider::Voice::CentralVoice.ready?(Current.account)
     }
   end
 

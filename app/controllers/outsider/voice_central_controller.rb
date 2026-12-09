@@ -107,6 +107,19 @@ class Outsider::VoiceCentralController < ActionController::API
     head :ok
   end
 
+  # OUTSIDER (voz da URA): a central busca o pedido de prévia da voz e manda o áudio pronto (Outsider::Voice::VoicePreview)
+  def preview_job
+    render plain: ::Outsider::Voice::VoicePreview.new(@settings.account).take
+  end
+
+  def preview_audio
+    file = params[:file]
+    return head :unprocessable_entity unless file.respond_to?(:read)
+
+    stored = ::Outsider::Voice::VoicePreview.new(@settings.account).store(params[:id], file.read)
+    head(stored ? :ok : :unprocessable_entity)
+  end
+
   def monitor
     render plain: monitor_access.authorize(linkedid: params.require(:linkedid), extension: params[:extension], target: params[:target],
                                            mode: params[:mode].to_s)

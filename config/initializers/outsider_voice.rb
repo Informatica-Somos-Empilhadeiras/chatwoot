@@ -34,6 +34,9 @@ Rails.application.routes.prepend do
               # Entrega 26: URA (Telefonia > URA)
               resources :ivr_flows, only: [:index, :show, :create, :update, :destroy] do
                 post :audios, on: :member
+                # OUTSIDER (voz da URA): prévia da voz Piper
+                post :voice_preview, on: :collection
+                get :voice_preview, on: :collection, action: :voice_preview_audio
               end
               # Entrega 26: aba Ligações do negócio
               resources :opportunities, only: [] do
@@ -71,6 +74,9 @@ Rails.application.routes.prepend do
     # técnicos: acordar o celular (push de ligação) e o que a pessoa fez no aviso
     post :wake
     post :wake_status
+    # OUTSIDER (voz da URA): prévia da voz Piper
+    get :preview_job
+    post :preview_audio
   end
 
   # técnicos: Atender e Recusar no aviso de ligação, com o Chatwoot fechado (token assinado, sem a sessão da pessoa)

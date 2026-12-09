@@ -743,6 +743,60 @@
         "VOICE": "IVR voice",
         "VOICE_NATURAL": "Natural voice (OpenAI configured in Chatwoot). Changing the voice regenerates the audios.",
         "VOICE_CENTRAL": "Without OpenAI in Chatwoot, the phone server reads the texts with a synthetic voice. For a natural voice, set up the OpenAI integration or upload recorded audios.",
+        "LOCAL": {
+          "TITLE": "Phone server voice",
+          "OUTDATED": "The phone server is on the old version (espeak voice). Recreate its container to use Beatriz and Faber and the preview.",
+          "NARRATOR": "Narrator",
+          "NARRATORS": {
+            "beatriz": "Beatriz (female)",
+            "faber": "Faber (male)"
+          },
+          "NO_EXPRESSIVENESS": "Beatriz has no such setting: use punctuation in the text.",
+          "SLIDERS": {
+            "speed": "Speed",
+            "expressiveness": "Expressiveness (intonation)",
+            "pitch": "Pitch",
+            "pause": "Pause between sentences",
+            "bass": "Bass",
+            "treble": "Treble",
+            "volume": "Volume"
+          },
+          "LEVELS": {
+            "speed": {
+              "-2": "Very slow",
+              "-1": "Slow",
+              "0": "Normal",
+              "1": "Fast",
+              "2": "Very fast"
+            },
+            "expressiveness": {
+              "-2": "Very flat",
+              "-1": "Flat",
+              "0": "Normal",
+              "1": "Expressive",
+              "2": "Very expressive"
+            },
+            "pitch": {
+              "-2": "Very low",
+              "-1": "Low",
+              "0": "Normal",
+              "1": "High",
+              "2": "Very high"
+            },
+            "pause": {
+              "0": "Short",
+              "1": "Medium",
+              "2": "Long",
+              "3": "Very long"
+            }
+          },
+          "RESET": "Back to default",
+          "SAMPLE": "Sentence to test (empty: \"Hello! Thanks for calling.\")",
+          "LISTEN": "Listen",
+          "WAITING": "Generating on the phone server…",
+          "FAILED": "The phone server did not send the preview. Check that it is online and try again.",
+          "HELP": "The preview sounds like the phone. On save, the phone server regenerates the audios with these settings (within 30 s). Commas, \"!\" and \"?\" also change the intonation."
+        },
         "LABEL": "Name",
         "LABEL_PLACEHOLDER": "E.g.: Main menu, ID",
         "LABEL_HELP": "Shown to the agent, along with what the customer chose.",

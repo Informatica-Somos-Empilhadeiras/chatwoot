@@ -6,6 +6,7 @@ import { useI18n } from 'vue-i18n';
 import Button from 'dashboard/components-next/button/Button.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 import PromptField from './PromptField.vue';
+import VoiceTone from './VoiceTone.vue';
 import {
   DIGITS,
   MAX_OPTIONS,
@@ -159,6 +160,13 @@ const number = (field, min, max) => ({
             }}
           </span>
         </label>
+        <!-- OUTSIDER (voz da URA): voz da central (Beatriz ou Faber), quando não há OpenAI -->
+        <VoiceTone
+          v-if="!options.natural_voice"
+          :data="data"
+          :narrators="options.narrators || []"
+          :ready="!!options.local_voice_ready"
+        />
       </template>
 
       <!-- Falar, Menu, Pedir dígitos, Transferir, Recado e Encerrar: o que a URA fala -->

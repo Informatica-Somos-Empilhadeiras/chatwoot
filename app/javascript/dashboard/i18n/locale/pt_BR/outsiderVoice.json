@@ -743,6 +743,60 @@
         "VOICE": "Voz da URA",
         "VOICE_NATURAL": "Voz natural (OpenAI configurada no Chatwoot). Mudou a voz, os áudios são gerados de novo.",
         "VOICE_CENTRAL": "Sem a OpenAI no Chatwoot, a central lê os textos com voz sintética. Para uma voz natural, configure a integração OpenAI ou envie áudios gravados.",
+        "LOCAL": {
+          "TITLE": "Voz da central",
+          "OUTDATED": "A central ainda está na versão antiga (voz espeak). Recrie o contêiner da central para usar a Beatriz e o Faber e ouvir a prévia.",
+          "NARRATOR": "Narrador(a)",
+          "NARRATORS": {
+            "beatriz": "Beatriz (feminina)",
+            "faber": "Faber (masculino)"
+          },
+          "NO_EXPRESSIVENESS": "A Beatriz não tem esse ajuste: use a pontuação do texto.",
+          "SLIDERS": {
+            "speed": "Velocidade",
+            "expressiveness": "Expressividade (entonação)",
+            "pitch": "Tom",
+            "pause": "Pausa entre frases",
+            "bass": "Graves",
+            "treble": "Agudos",
+            "volume": "Volume"
+          },
+          "LEVELS": {
+            "speed": {
+              "-2": "Bem devagar",
+              "-1": "Devagar",
+              "0": "Normal",
+              "1": "Rápida",
+              "2": "Bem rápida"
+            },
+            "expressiveness": {
+              "-2": "Bem neutra",
+              "-1": "Neutra",
+              "0": "Normal",
+              "1": "Expressiva",
+              "2": "Bem expressiva"
+            },
+            "pitch": {
+              "-2": "Bem grave",
+              "-1": "Grave",
+              "0": "Normal",
+              "1": "Agudo",
+              "2": "Bem agudo"
+            },
+            "pause": {
+              "0": "Curta",
+              "1": "Média",
+              "2": "Longa",
+              "3": "Bem longa"
+            }
+          },
+          "RESET": "Voltar ao padrão",
+          "SAMPLE": "Frase para testar (vazio: \"Olá! Obrigado por ligar.\")",
+          "LISTEN": "Ouvir como fica",
+          "WAITING": "Gerando na central…",
+          "FAILED": "A central não mandou a prévia. Confira se ela está no ar e tente de novo.",
+          "HELP": "A prévia sai como no telefone. Ao salvar, a central gera de novo os áudios com esses ajustes (em até 30 s). Vírgulas, \"!\" e \"?\" no texto também mudam a entonação."
+        },
         "LABEL": "Nome",
         "LABEL_PLACEHOLDER": "Ex.: Menu principal, CPF",
         "LABEL_HELP": "Aparece para quem atende, junto com o que o cliente escolheu.",

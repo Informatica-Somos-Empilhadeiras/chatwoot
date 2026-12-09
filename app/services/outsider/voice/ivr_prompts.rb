@@ -5,6 +5,7 @@
 #
 # Linhas da lista: "nome|audio" (a central baixa em /prompt: o áudio enviado ou o texto lido pela OpenAI) ou
 # "nome|tts|<texto em base64>" (sem a OpenAI: a própria central lê o texto).
+# OUTSIDER (voz da URA): com a central nova (Outsider::Voice::CentralVoice), "nome|local|<texto em base64>|<narradora e ajustes>".
 class Outsider::Voice::IvrPrompts
   NAME = /\A[a-f0-9]{20}\z/
   DEFAULT_VOICE = Outsider::Voice::IvrGraph::VOICES.first
@@ -29,7 +30,10 @@ class Outsider::Voice::IvrPrompts
 
   def manifest
     entries.map do |name, source|
-      source[:text] && !@speech.available? ? "#{name}|tts|#{Base64.strict_encode64(source[:text])}" : "#{name}|audio"
+      next "#{name}|audio" unless source[:text] && !@speech.available?
+      next Outsider::Voice::CentralVoice.line(name, source[:text], source[:local]) if local_voice?
+
+      "#{name}|tts|#{Base64.strict_encode64(source[:text])}"
     end.join("\n")
   end
 
@@ -49,7 +53,10 @@ class Outsider::Voice::IvrPrompts
     blob = flow.audio_blob(prompt['audio_id'])
     return digest("audio:#{blob.id}:#{blob.checksum}") if blob
 
-    digest("tts:#{@speech.engine}:#{voice(flow)}:#{prompt['text']}") if prompt['text'].present?
+    return if prompt['text'].blank?
+    return digest("tts:local:#{Outsider::Voice::CentralVoice.params(local_settings(flow))}:#{prompt['text']}") if local_voice?
+
+    digest("tts:#{@speech.engine}:#{voice(flow)}:#{prompt['text']}")
   end
 
   def entries
@@ -59,13 +66,25 @@ class Outsider::Voice::IvrPrompts
         next unless name
 
         blob = flow.audio_blob(prompt['audio_id'])
-        result[name] = blob ? { blob: blob } : { text: prompt['text'], voice: voice(flow) }
+        result[name] = blob ? { blob: blob } : { text: prompt['text'], voice: voice(flow), local: local_settings(flow) }
       end
     end
   end
 
   def voice(flow)
     flow.graph_object.start&.dig('data', 'voice') || DEFAULT_VOICE
+  end
+
+  # OUTSIDER (voz da URA): sem a OpenAI e com a central nova, a voz da central (Beatriz ou Faber) com os ajustes do
+  # bloco Início
+  def local_voice?
+    return @local_voice if defined?(@local_voice)
+
+    @local_voice = !@speech.available? && Outsider::Voice::CentralVoice.ready?(@account)
+  end
+
+  def local_settings(flow)
+    flow.graph_object.start&.dig('data') || {}
   end
 
   def digest(value)

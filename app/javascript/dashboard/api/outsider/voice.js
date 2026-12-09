@@ -93,6 +93,18 @@ class VoiceAPI extends ApiClient {
     return axios.post(`${this.url}/crm/ivr_flows/${id}/audios`, form);
   }
 
+  // OUTSIDER (voz da URA): prévia da voz da central (a central gera; 202 enquanto não chega)
+  previewIvrVoice(params) {
+    return axios.post(`${this.url}/crm/ivr_flows/voice_preview`, params);
+  }
+
+  getIvrVoicePreview(id) {
+    return axios.get(`${this.url}/crm/ivr_flows/voice_preview`, {
+      params: { id },
+      responseType: 'blob',
+    });
+  }
+
   getSettings() {
     return axios.get(`${this.url}/crm/voice_settings`);
   }

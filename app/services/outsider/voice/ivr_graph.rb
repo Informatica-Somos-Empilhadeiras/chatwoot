@@ -102,7 +102,8 @@ class Outsider::Voice::IvrGraph
     end
 
     def clean_start(data)
-      { 'voice' => VOICES.include?(data['voice']) ? data['voice'] : VOICES.first }
+      # OUTSIDER (voz da URA): narradora da central e ajustes de ritmo, entonação, tom, pausa e equalizador (Outsider::Voice::CentralVoice)
+      { 'voice' => VOICES.include?(data['voice']) ? data['voice'] : VOICES.first }.merge(Outsider::Voice::CentralVoice.clean(data))
     end
 
     def clean_say(data)
