@@ -21,6 +21,12 @@ module Outsider::Access::Catalog
     # OUTSIDER (Aplicativos): Gmail, Agenda e Drive com a conta Google de cada pessoa
     { key: 'google', group: 'atendimento', levels: %w[none use], agent: 'use', technician: 'use' },
     { key: 'crm', group: 'vendas', levels: %w[none view use], agent: 'use', technician: 'none' },
+    # OUTSIDER (CRM por perfil): partes do CRM que um perfil pode esconder (o pós-venda não usa propostas nem catálogo).
+    # Seguem a linha do CRM e nunca passam dela; o padrão do agente é o de antes (tudo aberto)
+    { key: 'crm_proposals', group: 'vendas', levels: %w[none view use], agent: 'use', technician: 'none', parent: 'crm' },
+    { key: 'crm_catalog', group: 'vendas', levels: %w[none view], agent: 'view', technician: 'none', parent: 'crm' },
+    { key: 'crm_goals', group: 'vendas', levels: %w[none view], agent: 'view', technician: 'none', parent: 'crm' },
+    { key: 'crm_reports', group: 'vendas', levels: %w[none view], agent: 'view', technician: 'none', parent: 'crm' },
     # OUTSIDER (ERP): a seção ERP Mais Prático (menu e API) e uma linha por aba. Orçamentos: Usa cria, edita e envia;
     # OS: Usa muda substatus e campos e envia o relatório; Pedidos: Usa informa o técnico e a OS (só no chat);
     # Produtos: só consulta (com as fotos); Clientes: Usa cadastra cliente no ERP
@@ -50,7 +56,11 @@ module Outsider::Access::Catalog
     # OUTSIDER (Relatórios do ERP, abas da seção ERP): a linha geral e uma por relatório (os próximos entram aqui). Começa fechada para
     # agente e técnico: o administrador libera no perfil de quem precisa (comissão é informação sensível).
     { key: 'reports', group: 'relatorios', levels: %w[none view], agent: 'none', technician: 'none', parent: 'erp' },
-    { key: 'reports_technicians', group: 'relatorios', levels: %w[none view], agent: 'none', technician: 'none', parent: 'reports' }
+    { key: 'reports_technicians', group: 'relatorios', levels: %w[none view], agent: 'none', technician: 'none', parent: 'reports' },
+    # sem esta linha, quem vê o Desempenho dos técnicos vê só os pedidos e OS em que é o vendedor; com ela (gestor), os de todos
+    # (inherit: false: perfil que ainda não escolheu esta linha começa fechado, não copia a linha mãe)
+    { key: 'reports_technicians_all', group: 'relatorios', levels: %w[none view], agent: 'none', technician: 'none',
+      parent: 'reports_technicians', inherit: false }
   ].freeze
   BY_KEY = SCREENS.index_by { |screen| screen[:key] }.freeze
   KEYS = BY_KEY.keys.freeze
@@ -63,6 +73,9 @@ module Outsider::Access::Catalog
     [%r{\Aapi/v1/accounts/outsider/crm/(calls|call_goals)\z}, 'voice_panel'],
     [%r{\Aapi/v1/accounts/outsider/crm/call_recordings\z}, 'voice_recordings'],
     [%r{\Aapi/v1/accounts/outsider/crm/(voice_settings|ivr_flows)\z}, 'voice_admin'],
+    [%r{\Aapi/v1/accounts/outsider/crm/proposal(s|_sends|_signatures|_templates|_payment_options|_settings|_reports)\z}, 'crm_proposals'],
+    [%r{\Aapi/v1/accounts/outsider/crm/(goals|commissions|performances)\z}, 'crm_goals'],
+    [%r{\Aapi/v1/accounts/outsider/crm/reports\z}, 'crm_reports'],
     [%r{\Aapi/v1/accounts/outsider/crm/}, 'crm'],
     [%r{\Aapi/v1/accounts/(conversations|search)(/|\z)}, 'conversations'],
     [%r{\Aapi/v1/accounts/outsider/(conversation_searches|message_searches|conversation_histories|message_forwards|whatsapp_messages|
@@ -87,6 +100,11 @@ module Outsider::Access::Catalog
 
   def parent(screen)
     BY_KEY.dig(screen.to_s, :parent)
+  end
+
+  # tela filha que, sem escolha no perfil, segue o padrão do tipo em vez de copiar a mãe (continua sem passar dela)
+  def inherits?(screen)
+    BY_KEY.dig(screen.to_s, :inherit) != false
   end
 
   def admin_only?(screen)

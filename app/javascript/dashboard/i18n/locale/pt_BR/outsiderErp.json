@@ -253,7 +253,9 @@
       "MATCH_NAME": "nome parecido",
       "ALL_QUOTES": "Ver todos os orçamentos no ERP",
       "ORDERS_IN_ERP": "Ver as OS deste cliente no ERP",
-      "ORDERS_IN_ERP_COUNT": "Ver as OS deste cliente no ERP ({count} recentes)"
+      "ORDERS_IN_ERP_COUNT": "Ver as OS deste cliente no ERP ({count} recentes)",
+      "PICK_UNIT": "1. Unidade do ERP",
+      "PICK_CLIENT_IN": "2. Cliente em {company}"
     },
     "QUOTES": {
       "LOADING": "Buscando os orçamentos no ERP…",
@@ -1066,7 +1068,8 @@
         "EM_ANDAMENTO": "Outro cadastro de cliente está sendo gravado nesta unidade. Tente de novo em alguns segundos.",
         "DOCUMENTO": "O ERP recusou o CPF/CNPJ.",
         "SEM_CODIGO": "O ERP não devolveu o código do cliente. Confira no Mais Prático antes de tentar de novo."
-      }
+      },
+      "REGISTER_CONTACT_IN": "Não achou? Cadastrar este contato no ERP ({company})"
     },
     "PRINTS": {
       "KINDS": {

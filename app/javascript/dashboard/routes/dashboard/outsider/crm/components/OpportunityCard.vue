@@ -7,14 +7,22 @@
 // Entrega 20 (mais simples): sem a probabilidade em % e sem o código no rodapé (o código fica na dica do
 // card e na busca); o card mostra o que o vendedor usa: cliente, valor, prazo e o que está atrasado.
 // Entrega 26: ligar para o cliente pelo card, com a ligação vinculada ao negócio.
+// Consultores (2026-12): o botão é "Ligar", com a palavra, no rodapé; o card não seleciona texto (arrastar pega o card
+// inteiro) e, com o valor vindo de um orçamento ou OS do ERP, o selo diz de qual.
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
-import { formatDate, formatDateTime, formatMoney } from '../helpers';
+import {
+  erpSourceLabel,
+  formatDate,
+  formatDateTime,
+  formatMoney,
+} from '../helpers';
 import { isReceived } from '../crmStore';
 import ProposalBadge from './ProposalBadge.vue';
+import { crmPart } from '../parts';
 import CallButton from '../../voice/CallButton.vue';
 
 const props = defineProps({
@@ -28,12 +36,17 @@ const emit = defineEmits(['claim']);
 const { t } = useI18n();
 
 const isNew = computed(() => isReceived(props.opportunity.id));
+
+// valor que segue um orçamento ou uma OS do ERP (Outsider::Crm::ErpValue)
+const erpSource = computed(() =>
+  erpSourceLabel(t, props.opportunity.erp_source)
+);
 </script>
 
 <template>
   <div
     :title="opportunity.code"
-    class="flex flex-col gap-2 p-3 text-sm border rounded-lg shadow-sm bg-n-solid-1"
+    class="flex flex-col gap-2 p-3 text-sm border rounded-lg shadow-sm select-none bg-n-solid-1"
     :class="[
       opportunity.can_edit ? 'cursor-grab' : 'cursor-pointer',
       opportunity.tasks?.overdue
@@ -67,13 +80,6 @@ const isNew = computed(() => isReceived(props.opportunity.id));
         rounded-full
       />
       <span class="flex-1 truncate">{{ opportunity.contact.name }}</span>
-      <CallButton
-        v-if="opportunity.status === 'open'"
-        :number="opportunity.contact.phone_number"
-        :deal="{ id: opportunity.id, title: opportunity.title }"
-        @pointerdown.stop
-        @mousedown.stop
-      />
     </div>
 
     <span
@@ -90,13 +96,23 @@ const isNew = computed(() => isReceived(props.opportunity.id));
     </span>
 
     <ProposalBadge
-      v-if="opportunity.proposal"
+      v-if="opportunity.proposal && crmPart('proposals')"
       :proposal="opportunity.proposal"
     />
 
-    <span class="font-semibold text-n-slate-12">
-      {{ formatMoney(opportunity.value_cents) }}
-    </span>
+    <div class="flex flex-wrap items-center gap-1.5">
+      <span class="font-semibold text-n-slate-12">
+        {{ formatMoney(opportunity.value_cents) }}
+      </span>
+      <span
+        v-if="erpSource"
+        class="inline-flex items-center gap-1 px-1.5 py-0.5 text-xs rounded-md bg-n-blue-3 text-n-blue-11"
+        :title="t('OUTSIDER_CRM.ERP_VALUE.HINT')"
+      >
+        <Icon :icon="erpSource.icon" class="size-3" />
+        {{ erpSource.label }}
+      </span>
+    </div>
 
     <div class="flex flex-wrap items-center gap-1.5 text-xs">
       <span
@@ -156,6 +172,14 @@ const isNew = computed(() => isReceived(props.opportunity.id));
         {{ t('OUTSIDER_CRM.BOARD.SLA') }}
       </span>
       <div class="flex-1" />
+      <CallButton
+        v-if="opportunity.status === 'open'"
+        :number="opportunity.contact.phone_number"
+        :deal="{ id: opportunity.id, title: opportunity.title }"
+        :label="t('OUTSIDER_CRM.BOARD.CALL')"
+        @pointerdown.stop
+        @mousedown.stop
+      />
       <Avatar
         v-if="opportunity.owner"
         v-tooltip="opportunity.owner.name"

@@ -7,6 +7,9 @@
 // aberta no perfil, o bloco "Contratos e máquinas" (ErpContactRentals) vem depois dos orçamentos. Com a Nova OS ou a
 // conversão de orçamento ligada (Configurações + perfil), as OS feitas no chat (ErpContactOrderDrafts) vêm logo depois
 // dos orçamentos.
+// Consultores (2026-12): a unidade do ERP é escolhida antes (chips), e a lista mostra só os clientes dela; antes o
+// mesmo cliente aparecia uma vez por unidade e o consultor abria o orçamento na unidade errada. Já vem marcada a unidade
+// do ERP da unidade do CRM de quem está logado (companyMatch.js).
 import { ref, computed, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
@@ -20,6 +23,7 @@ import ErpClientDialog from '../clients/ErpClientDialog.vue';
 import ErpContactRentals from '../rentals/ErpContactRentals.vue';
 import ErpContactOrderDrafts from '../orders/ErpContactOrderDrafts.vue';
 import { erpTabs } from '../sidebar';
+import { myErpCompany } from '../companyMatch';
 import {
   ERP_ROUTE,
   erpState,
@@ -47,6 +51,17 @@ const stale = ref(false);
 const searching = ref(false);
 const linking = ref('');
 const clientDialog = ref(null);
+// unidade do ERP escolhida para vincular (a lista só mostra os clientes dela)
+const pickCompany = ref('');
+const linkCompanies = computed(() => erpState.companies || []);
+watch(
+  linkCompanies,
+  list => {
+    if (list.includes(pickCompany.value)) return;
+    pickCompany.value = myErpCompany(list) || list[0] || '';
+  },
+  { immediate: true }
+);
 
 const showQuotes = computed(() =>
   erpTabs().some(item => item.name === 'orcamentos')
@@ -93,19 +108,19 @@ watch(
   { immediate: true }
 );
 
-// sem filtro, o servidor põe primeiro os clientes parecidos com este contato
+// sem filtro, o servidor põe primeiro os clientes parecidos com este contato; só os da unidade escolhida
 const searchCustomers = async q => {
   const { data } = await withLoadingRetry(() =>
-    ErpAPI.customers(q, q ? null : props.contactId)
+    ErpAPI.customers(q, q ? null : props.contactId, pickCompany.value || null)
   );
   return data.customers || [];
 };
 
 const customerKey = row => `${row.empresa}:${row.codigo}`;
-// "Matriz #716 · GDS · GOIÂNIA/GO · 12.345.678/0001-90"
+// "#716 · GDS · GOIÂNIA/GO · 12.345.678/0001-90" (a unidade já está escolhida em cima)
 const customerDetails = row =>
   [
-    `${companyName(row.empresa)} #${row.codigo}`,
+    `#${row.codigo}`,
     row.fantasia,
     row.cidade && [row.cidade, row.uf].filter(Boolean).join('/'),
     row.documento,
@@ -134,6 +149,7 @@ const link = async row => {
 const registerClient = () =>
   clientDialog.value?.open({
     contactId: props.contactId,
+    company: pickCompany.value,
     onCreated: async () => {
       searching.value = false;
       await load();
@@ -188,10 +204,14 @@ const lastUpdate = computed(() =>
             })
           "
         >
-          <Icon icon="i-lucide-link" class="size-3 text-n-slate-10" />
+          <span
+            class="px-1.5 rounded-full whitespace-nowrap bg-n-amber-3 text-n-amber-11"
+          >
+            {{ companyName(row.empresa) }}
+          </span>
           <span class="truncate max-w-40">{{ row.nome || row.codigo }}</span>
           <span class="whitespace-nowrap text-n-slate-10">
-            {{ companyName(row.empresa) }} #{{ row.codigo }}
+            #{{ row.codigo }}
           </span>
           <button
             v-if="erpState.canEdit || erpState.administrator"
@@ -217,8 +237,39 @@ const lastUpdate = computed(() =>
         {{ t('OUTSIDER_ERP.CONTACT.PICK_CUSTOMER') }}
       </p>
 
+      <template v-if="(!links.length || searching) && linkCompanies.length > 1">
+        <span class="text-xs font-medium text-n-slate-12">
+          {{ t('OUTSIDER_ERP.CONTACT.PICK_UNIT') }}
+        </span>
+        <div class="flex flex-wrap gap-1.5" role="radiogroup">
+          <button
+            v-for="db in linkCompanies"
+            :key="db"
+            type="button"
+            role="radio"
+            :aria-checked="pickCompany === db"
+            class="h-7 px-2.5 text-xs rounded-full outline outline-1 -outline-offset-1"
+            :class="
+              pickCompany === db
+                ? 'bg-n-brand text-white font-medium outline-transparent'
+                : 'text-n-slate-11 outline-n-slate-6 hover:text-n-slate-12'
+            "
+            @click="pickCompany = db"
+          >
+            {{ companyName(db) }}
+          </button>
+        </div>
+        <span class="text-xs font-medium text-n-slate-12">
+          {{
+            t('OUTSIDER_ERP.CONTACT.PICK_CLIENT_IN', {
+              company: companyName(pickCompany),
+            })
+          }}
+        </span>
+      </template>
       <ErpPicker
         v-if="!links.length || searching"
+        :source="pickCompany"
         :search="searchCustomers"
         :row-key="customerKey"
         :busy="linking"
@@ -252,7 +303,13 @@ const lastUpdate = computed(() =>
         @click="registerClient"
       >
         <Icon icon="i-lucide-user-plus" class="size-3.5" />
-        {{ t('OUTSIDER_ERP.CLIENT.REGISTER_CONTACT') }}
+        {{
+          linkCompanies.length > 1
+            ? t('OUTSIDER_ERP.CLIENT.REGISTER_CONTACT_IN', {
+                company: companyName(pickCompany),
+              })
+            : t('OUTSIDER_ERP.CLIENT.REGISTER_CONTACT')
+        }}
       </button>
       <ErpClientDialog ref="clientDialog" />
 

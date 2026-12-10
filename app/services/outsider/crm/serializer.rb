@@ -27,14 +27,17 @@ module Outsider::Crm::Serializer
     ActiveRecord::Associations::Preloader.new(records: list, associations: LIST_PRELOAD).call
     stats = Outsider::Crm::TaskStats.for(list.map(&:id))
     proposals = Outsider::Crm::ProposalStats.for(list.map(&:id), access)
+    erp = Outsider::Crm::ErpValue.json_for(list)
     list.map do |opportunity|
-      opportunity(opportunity, access: access, task_stats: stats[opportunity.id], proposal: proposals[opportunity.id] || false)
+      opportunity(opportunity, access: access, task_stats: stats[opportunity.id], proposal: proposals[opportunity.id] || false,
+                               erp_source: erp[opportunity.id] || false)
     end
   end
 
   # conversation_display_id é o número da conversa que o Chatwoot mostra (e usa nas URLs)
   # proposal: selo da proposta mais recente (ProposalStats); false = já consultado e o negócio não tem
-  def opportunity(opportunity, access: nil, task_stats: nil, proposal: nil)
+  # erp_source: orçamento ou OS do ERP que dá o valor (Outsider::Crm::ErpValue); false = já consultado e não tem
+  def opportunity(opportunity, access: nil, task_stats: nil, proposal: nil, erp_source: nil)
     opportunity.slice(
       :id, :display_id, :title, :value_cents, :currency, :expected_close_on, :probability, :status,
       :business_unit_id, :pipeline_id, :stage_id, :journey_id, :conversation_id, :lost_reason_id,
@@ -47,9 +50,14 @@ module Outsider::Crm::Serializer
       sla_exceeded: sla_exceeded?(opportunity),
       tasks: task_stats || Outsider::Crm::TaskStats.for([opportunity.id])[opportunity.id],
       proposal: proposal_stats(opportunity, access, proposal),
+      erp_source: erp_source_json(opportunity, erp_source),
       contact: contact(opportunity.contact),
       owner: user(opportunity.owner)
     ).merge(permissions(opportunity, access)).merge(forward_links(opportunity))
+  end
+
+  def erp_source_json(opportunity, erp_source)
+    erp_source.nil? ? Outsider::Crm::ErpValue.json_for([opportunity])[opportunity.id] : erp_source.presence
   end
 
   def close_overdue?(opportunity)
@@ -61,21 +69,14 @@ module Outsider::Crm::Serializer
   end
 
   def permissions(opportunity, access)
-    {
-      can_edit: access&.edit_opportunity?(opportunity),
-      can_delete: access&.delete_opportunity?(opportunity),
-      can_forward: access&.forward_opportunity?(opportunity),
-      can_claim: access&.claim_opportunity?(opportunity)
-    }
+    { can_edit: access&.edit_opportunity?(opportunity), can_delete: access&.delete_opportunity?(opportunity),
+      can_forward: access&.forward_opportunity?(opportunity), can_claim: access&.claim_opportunity?(opportunity) }
   end
 
   # De onde veio e para onde foi um negócio encaminhado ou repassado (a unidade pode ser uma que o
   # usuário não vê)
   def forward_links(opportunity)
-    {
-      forwarded_from: forward_link(opportunity.forwarded_from),
-      forwarded_to: forward_link(opportunity.outgoing_forward&.to_opportunity)
-    }
+    { forwarded_from: forward_link(opportunity.forwarded_from), forwarded_to: forward_link(opportunity.outgoing_forward&.to_opportunity) }
   end
 
   def forward_link(opportunity)

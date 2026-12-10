@@ -1,5 +1,8 @@
 // OUTSIDER: seções do CRM (Negócios, Tarefas, Propostas, Catálogo, Metas, Relatórios, Configurações). Aparecem como
-// subitens do CRM no menu lateral do Chatwoot e decidem o que a tela do CRM mostra (rota crm/:tab).
+// subitens do CRM no menu lateral do Chatwoot e decidem o que a tela do CRM mostra (rota crm/:tab). Propostas, Catálogo,
+// Metas e Relatórios somem quando o perfil de acesso fecha a parte (parts.js).
+import { crmPart } from './parts';
+
 export const CRM_ROUTE = 'outsider_crm';
 
 const SECTIONS = [
@@ -18,7 +21,9 @@ export const canConfigure = access =>
 
 export const crmSections = access =>
   SECTIONS.filter(
-    section => section.key !== 'settings' || canConfigure(access)
+    section =>
+      (section.key !== 'settings' || canConfigure(access)) &&
+      crmPart(section.key)
   ).map(section => ({
     ...section,
     label: `OUTSIDER_CRM.TABS.${section.key.toUpperCase()}`,

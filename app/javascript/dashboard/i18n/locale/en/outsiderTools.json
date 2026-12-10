@@ -1273,7 +1273,7 @@
       },
       "CRM": {
         "LABEL": "Deals, tasks and proposals",
-        "HINT": "View: read only."
+        "HINT": "View: browse without changing anything. The parts below never go above this level."
       },
       "ERP": {
         "LABEL": "ERP section",
@@ -1341,7 +1341,27 @@
       },
       "REPORTS_TECHNICIANS": {
         "LABEL": "Technicians performance",
-        "HINT": "View: invoicing, commission and goals per technician."
+        "HINT": "View: billing per technician, only for sales and work orders where the person is the salesperson (no commission or goals)."
+      },
+      "CRM_PROPOSALS": {
+        "LABEL": "Proposals",
+        "HINT": "Proposals menu, the Proposals tab of the deal and conversation, and the proposals report. View: browse and PDF. Use: create and send proposals."
+      },
+      "CRM_CATALOG": {
+        "LABEL": "Catalog",
+        "HINT": "Catalog menu (machines and products of the proposals). Managers and administrators still maintain it."
+      },
+      "CRM_GOALS": {
+        "LABEL": "Goals",
+        "HINT": "Goals menu and the \"My month\" summary of the deals screen."
+      },
+      "CRM_REPORTS": {
+        "LABEL": "CRM reports",
+        "HINT": "Salespeople only see their own deals; managers see their units."
+      },
+      "REPORTS_TECHNICIANS_ALL": {
+        "LABEL": "Technicians performance: all salespeople",
+        "HINT": "View: managers see every salesperson, with commission and goals. Administrators always do."
       }
     },
     "PROFILES": {

@@ -54,7 +54,7 @@
       "UPDATED": "Negócio atualizado",
       "CONTACT": "Contato",
       "CONTACT_PLACEHOLDER": "Escolha um contato do Chatwoot",
-      "CONTACT_SEARCH": "Digite nome, telefone ou e-mail",
+      "CONTACT_SEARCH": "Buscar por nome, telefone ou e-mail",
       "CONTACT_EMPTY": "Nenhum contato encontrado",
       "TITLE": "Nome do negócio",
       "TITLE_PLACEHOLDER": "Ex.: Renovação do contrato de peças",
@@ -69,7 +69,26 @@
       "PROBABILITY": "Probabilidade (%)",
       "PROBABILITY_FROM_STAGE": "{value}% (da etapa)",
       "STATUS": "Situação",
-      "LOST_REASON": "Motivo da perda"
+      "LOST_REASON": "Motivo da perda",
+      "CONTACT_HINT": "Digite ao menos 2 letras ou números do contato.",
+      "CHANGE_CONTACT": "Trocar",
+      "LAST_ACTIVITY": "última atividade {date}",
+      "ERP_CLIENT": "ERP: {client}",
+      "NO_ERP_CLIENT": "sem cliente no ERP",
+      "OWNER_YOU": "Você · {name}",
+      "OWNER_LOCKED": "Quem abre o negócio fica como responsável.",
+      "START": {
+        "TITLE": "Começar com",
+        "DEAL": "Só o negócio",
+        "DEAL_HINT": "Valor digitado à mão",
+        "QUOTE": "Orçamento no ERP",
+        "QUOTE_HINT": "Abre o orçamento por etapas; o valor do negócio segue ele"
+      },
+      "ERP_UNIT": "Unidade do ERP",
+      "ERP_UNIT_CLIENT": "O cliente {client} #{code} já está nesta unidade.",
+      "ERP_UNIT_NO_CLIENT": "O contato ainda não tem cliente nesta unidade: o orçamento pede para escolher.",
+      "VALUE_FROM_QUOTE": "Vem do orçamento",
+      "SAVE_AND_QUOTE": "Criar negócio e abrir orçamento"
     },
     "SETTINGS": {
       "ACTIVE": "Ativo",
@@ -494,7 +513,8 @@
         "DAYS_AGO": "há {days} dias",
         "EXPIRES_TODAY": "vence hoje",
         "EXPIRES_IN": "vence em {days} d"
-      }
+      },
+      "CALL": "Ligar"
     },
     "CONVERSATION": {
       "TAB": "CRM",
@@ -683,7 +703,10 @@
         "SENT_WHATSAPP": "{name} enviou a proposta {number} por WhatsApp para {recipient}",
         "SENT_EMAIL": "{name} enviou a proposta {number} por e-mail para {recipient}"
       },
-      "RULE_PROPOSAL": "Proposta {number}"
+      "RULE_PROPOSAL": "Proposta {number}",
+      "AUTOMATION_ERP_QUOTE_WON": "Ganho sozinho: o orçamento {number} ficou {status} no ERP",
+      "AUTOMATION_ERP_QUOTE_LOST": "Perdido sozinho: o orçamento {number} ficou {status} no ERP",
+      "AUTOMATION_ERP_QUOTE_REOPENED": "Reaberto sozinho: o orçamento {number} voltou para {status} no ERP"
     },
     "AUDIT": {
       "HINT": "Toda alteração do negócio e das tarefas, com quem fez e quando.",
@@ -1788,6 +1811,41 @@
         "ADD": "Adicionar opção",
         "SAVED": "Opções de pagamento salvas."
       }
+    },
+    "ERP_VALUE": {
+      "QUOTE": "Orçamento {number}",
+      "ORDER": "OS {number}",
+      "QUOTE_DRAFT": "Orçamento em rascunho",
+      "ORDER_DRAFT": "OS em rascunho",
+      "HINT": "O valor do negócio segue este documento do ERP e muda junto quando ele muda."
+    },
+    "ERP_CLOSE": {
+      "TITLE_WON": "Negócio ganho: e o orçamento {number} no ERP?",
+      "TITLE_LOST": "Negócio perdido: e o orçamento {number} no ERP?",
+      "DESCRIPTION": "Orçamento {number} da {unit} no Mais Prático. Escolha o que fazer lá; se não escolher nada, o ERP fica como está.",
+      "CHECKING": "Conferindo o orçamento no ERP…",
+      "NOT_CHECKED": "Não deu para conferir o orçamento agora. O ERP confere de novo antes de gravar.",
+      "ALREADY": "O orçamento já está {status} no ERP. Não há nada a fazer lá.",
+      "LINKED": "O orçamento já virou OS ou pedido no ERP. Não há nada a fazer lá.",
+      "KEEP": "Não mexer no ERP",
+      "KEEP_WON_HINT": "Vai virar pedido? Faça a conversão no Mais Prático; lá o orçamento fecha sozinho.",
+      "KEEP_LOST_HINT": "O orçamento continua em NEGOCIAÇÃO no Mais Prático.",
+      "CLOSE": "Marcar como FECHADO",
+      "CLOSE_HINT": "Fecha o orçamento no Mais Prático sem virar OS nem pedido.",
+      "CONVERT": "Converter em OS",
+      "CONVERT_HINT": "Abre a conversão em OS; o orçamento fica FECHADO e ligado à OS.",
+      "LOST": "Marcar como PERDIDO",
+      "LOST_HINT": "O cliente não fechou.",
+      "CANCEL": "Marcar como CANCELADO",
+      "CANCEL_HINT": "O orçamento não vale mais (feito errado, repetido ou o pedido mudou).",
+      "LATER": "Agora não",
+      "FINISH": "Concluir",
+      "APPLY_CLOSE": "Marcar FECHADO",
+      "APPLY_CONVERT": "Abrir conversão",
+      "APPLY_LOST": "Marcar PERDIDO",
+      "APPLY_CANCEL": "Marcar CANCELADO",
+      "DONE": "Orçamento {number} marcado como {status} no ERP.",
+      "SYNC_NOTE": "Se o orçamento mudar no Mais Prático (fechado, perdido ou cancelado), o negócio acompanha sozinho em até 5 minutos."
     }
   }
 }

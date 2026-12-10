@@ -104,6 +104,10 @@
         "NOTE": "{value} in {count} order(s) with {types} work orders were left out of the technicians totals (Settings).",
         "BADGE": "not counted",
         "BADGE_HINT": "Service type left out of the technicians totals (Settings)"
+      },
+      "SELLER": {
+        "MINE": "Your numbers, {name}. Only invoiced sales where you are the salesperson of the work order count; a sale without a work order counts by its own salesperson. Colleagues' numbers are not shown.",
+        "NO_CODE": "Your chat user is not linked to your ERP salesperson code yet, so no sale is shown. Ask an administrator to fill in your code in ERP > Settings, field \"ERP user of each person\"."
       }
     }
   }

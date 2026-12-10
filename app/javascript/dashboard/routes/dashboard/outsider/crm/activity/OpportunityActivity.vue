@@ -10,6 +10,7 @@ import TaskList from './TaskList.vue';
 import ActivityTimeline from './ActivityTimeline.vue';
 import AuditList from './AuditList.vue';
 import ProposalMiniList from '../components/proposals/ProposalMiniList.vue';
+import { crmPart } from '../parts';
 import OpportunityCalls from './OpportunityCalls.vue';
 import { bumpActivity, crmState } from '../crmStore';
 
@@ -52,7 +53,7 @@ const tabs = computed(() => [
     icon: 'i-lucide-shield-check',
     label: t('OUTSIDER_CRM.ACTIVITY_TABS.AUDIT'),
   },
-  ...(props.showProposals
+  ...(props.showProposals && crmPart('proposals')
     ? [
         {
           key: 'proposals',

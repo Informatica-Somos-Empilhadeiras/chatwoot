@@ -14,11 +14,14 @@ class Outsider::Erp::BudgetDefaults
 
   # copy: { 'empresa', 'codigo', 'nome', 'terms', 'items' } de outro orçamento (Outsider::Erp::BudgetCopy); o vendedor e
   # o A/C continuam sendo de quem abre e deste contato
-  def build(contact:, conversation_id: nil, opportunity_id: nil, copy: nil)
-    link = copy ? copy.slice('empresa', 'codigo', 'nome') : customer_link(contact)
+  # start (Novo negócio do CRM): { company: a unidade do ERP já escolhida (o cliente vem do vínculo do contato nela, se
+  # houver), crm_value: o valor do negócio segue este orçamento (Outsider::Crm::ErpValue) }
+  def build(contact:, conversation_id: nil, opportunity_id: nil, copy: nil, start: {})
+    link = copy ? copy.slice('empresa', 'codigo', 'nome') : customer_link(contact, start[:company])
+    deal = opportunity(contact, opportunity_id)
     budget = Outsider::Erp::Budget.create!(
       account: @account, user: @user, contact: contact, conversation_id: Outsider::Erp::Budget.conversation_id_for(contact, conversation_id),
-      opportunity_id: opportunity(contact, opportunity_id), status: :draft,
+      opportunity_id: deal, status: :draft, crm_value: start[:crm_value] == true && deal.present?,
       company: link['empresa'], customer_code: link['codigo'], customer_name: link['nome'], terms: terms(contact), items: []
     )
     return budget unless copy
@@ -29,11 +32,15 @@ class Outsider::Erp::BudgetDefaults
 
   private
 
-  # o primeiro vínculo do contato; sem vínculo, a primeira unidade sem cliente (a tela pede o cliente antes de gravar)
-  def customer_link(contact)
-    link = contact && Outsider::Erp::ContactLink.new(contact).links.find { |row| @settings.companies.include?(row['empresa']) }
-    link || { 'empresa' => @settings.companies.first.presence || raise(Invalid, 'no_companies') }
+  # o primeiro vínculo do contato; sem vínculo, a primeira unidade sem cliente (a tela pede o cliente antes de gravar).
+  # Com a unidade escolhida (company), o vínculo do contato nela ou ela sem cliente
+  def customer_link(contact, company = nil)
+    company = nil unless @settings.companies.include?(company)
+    link = contact_links(contact).find { |row| company ? row['empresa'] == company : @settings.companies.include?(row['empresa']) }
+    link || { 'empresa' => company || @settings.companies.first.presence || raise(Invalid, 'no_companies') }
   end
+
+  def contact_links(contact) = contact ? Outsider::Erp::ContactLink.new(contact).links : []
 
   def terms(contact)
     data = @settings.data

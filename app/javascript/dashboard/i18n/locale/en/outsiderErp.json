@@ -253,7 +253,9 @@
       "MATCH_NAME": "similar name",
       "ALL_QUOTES": "See all quotes in the ERP",
       "ORDERS_IN_ERP": "See this customer's work orders in the ERP",
-      "ORDERS_IN_ERP_COUNT": "See this customer's work orders in the ERP ({count} recent)"
+      "ORDERS_IN_ERP_COUNT": "See this customer's work orders in the ERP ({count} recent)",
+      "PICK_UNIT": "1. ERP unit",
+      "PICK_CLIENT_IN": "2. Customer in {company}"
     },
     "QUOTES": {
       "LOADING": "Fetching quotes from the ERP…",
@@ -1066,7 +1068,8 @@
         "EM_ANDAMENTO": "Another customer is being saved in this unit. Try again in a few seconds.",
         "DOCUMENTO": "The ERP refused the CPF/CNPJ.",
         "SEM_CODIGO": "The ERP did not return the customer code. Check Mais Prático before trying again."
-      }
+      },
+      "REGISTER_CONTACT_IN": "Not found? Register this contact in the ERP ({company})"
     },
     "PRINTS": {
       "KINDS": {

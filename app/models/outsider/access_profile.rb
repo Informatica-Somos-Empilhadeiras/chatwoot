@@ -57,7 +57,7 @@ class Outsider::AccessProfile < ApplicationRecord
   # OUTSIDER (ERP): tela filha (as abas da seção ERP) que o perfil ainda não escolheu segue a tela mãe
   def inherited_level(screen)
     parent = Outsider::Access::Catalog.parent(screen)
-    level(parent) if parent
+    level(parent) if parent && Outsider::Access::Catalog.inherits?(screen)
   end
 
   def permissions_known

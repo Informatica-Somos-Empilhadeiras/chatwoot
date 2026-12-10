@@ -38,7 +38,8 @@ class Api::V1::Accounts::Outsider::Erp::BudgetsController < Api::V1::Accounts::O
   end
 
   def create
-    created = defaults.build(contact: optional_contact, conversation_id: params[:conversation_id], opportunity_id: params[:opportunity_id])
+    created = defaults.build(contact: optional_contact, conversation_id: params[:conversation_id], opportunity_id: params[:opportunity_id],
+                             start: { company: params[:company].presence&.to_s, crm_value: params[:crm_value].to_s == 'true' })
     render json: { budget: serializer.full(created) }, status: :created
   end
 

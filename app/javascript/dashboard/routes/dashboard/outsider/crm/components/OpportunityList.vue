@@ -29,6 +29,7 @@ import OpportunityDrawer from './OpportunityDrawer.vue';
 import KanbanBoard from './KanbanBoard.vue';
 import MetricsBar from './MetricsBar.vue';
 import MyMonthSummary from './goals/MyMonthSummary.vue';
+import { crmPart } from '../parts';
 import {
   STATUS_COLORS,
   errorMessage,
@@ -498,7 +499,10 @@ onMounted(async () => {
       {{ t('OUTSIDER_CRM.STATES.NO_PIPELINES') }}
     </p>
 
-    <MyMonthSummary v-if="pipelines.length" :refresh-key="refreshKey" />
+    <MyMonthSummary
+      v-if="pipelines.length && crmPart('goals')"
+      :refresh-key="refreshKey"
+    />
 
     <div
       v-if="unownedCount && filters.owner_id !== 'none'"
@@ -642,7 +646,7 @@ onMounted(async () => {
                     </span>
                   </span>
                   <ProposalBadge
-                    v-if="opportunity.proposal"
+                    v-if="opportunity.proposal && crmPart('proposals')"
                     :proposal="opportunity.proposal"
                     class="mt-1"
                   />

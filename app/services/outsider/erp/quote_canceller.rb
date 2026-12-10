@@ -1,5 +1,6 @@
 # OUTSIDER: "Cancelar orçamento" e "Marcar como perdido" pelo painel da seção ERP (as duas situações de encerramento do
-# Mais Prático além de FECHADO, que só a conversão em OS ou pedido põe). O Mais Prático não tem função nem rota para mudar a
+# Mais Prático além de FECHADO, que a conversão em OS ou pedido põe) e, desde 2026-12, o FECHADO que o negócio do CRM
+# ganho pede para confirmar (ErpDealCloseDialog). O Mais Prático não tem função nem rota para mudar a
 # situação de um orçamento da Somos, então a gravação é a mesma que o desktop deixa na tabela (como a conversão em OS faz
 # ao fechar): Status CANCELADO ou PERDIDO, o dia do status e o CodigoStatus que os orçamentos da unidade nessa situação usam. Só com a gravação de
 # orçamentos ligada, com o orçamento em NEGOCIAÇÃO, sem OS nem pedido e sem ninguém com ele aberto no Mais Prático; o
@@ -10,7 +11,9 @@ class Outsider::Erp::QuoteCanceller
   class Disabled < StandardError; end
 
   CANCELLED = 'CANCELADO'.freeze
-  STATUSES = [CANCELLED, 'PERDIDO'].freeze
+  # FECHADO: o negócio do CRM ganho pede para confirmar o fechamento no ERP (o orçamento não vai virar OS nem pedido)
+  CLOSED = 'FECHADO'.freeze
+  STATUSES = [CANCELLED, 'PERDIDO', CLOSED].freeze
   NEGOTIATION = Outsider::Erp::Orders::Sql::NEGOTIATION
   IN_USE_HOURS = Outsider::Erp::Orders::Sql::IN_USE_HOURS
 

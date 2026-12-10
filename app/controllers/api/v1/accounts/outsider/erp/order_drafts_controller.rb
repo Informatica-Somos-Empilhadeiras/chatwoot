@@ -135,11 +135,15 @@ class Api::V1::Accounts::Outsider::Erp::OrderDraftsController < Api::V1::Account
     raise ArgumentError, 'quote_number' unless number.positive?
 
     existing = drafts.where(company: company, quote_number: number, kind: :conversion).order(:id)
-    existing.find(&:created?) || existing.find { |item| !item.created? } ||
-      drafts.create!(user: Current.user, contact: optional_contact, conversation_id: conversation_id, kind: :conversion, status: :draft,
-                     company: company, quote_number: number, customer_code: params[:customer_code].presence,
-                     customer_name: params[:customer_name].to_s.squish.first(150).presence,
-                     fields: { 'agendar' => false, 'maquina_do_cliente' => true })
+    existing.find(&:created?) || existing.find { |item| !item.created? } || new_conversion_draft(company, number)
+  end
+
+  def new_conversion_draft(company, number)
+    drafts.create!(user: Current.user, contact: optional_contact, conversation_id: conversation_id, kind: :conversion, status: :draft,
+                   company: company, quote_number: number, customer_code: params[:customer_code].presence,
+                   opportunity_id: quote_opportunity_id(company, number), crm_value: quote_opportunity_id(company, number).present?,
+                   customer_name: params[:customer_name].to_s.squish.first(150).presence,
+                   fields: { 'agendar' => false, 'maquina_do_cliente' => true })
   end
 
   def optional_contact
@@ -150,6 +154,13 @@ class Api::V1::Accounts::Outsider::Erp::OrderDraftsController < Api::V1::Account
 
   def conversation_id
     ::Outsider::Erp::Budget.conversation_id_for(optional_contact, params[:conversation_id])
+  end
+
+  # OUTSIDER (consultores): a OS convertida de um orçamento que dava o valor ao negócio continua ligada a ele (o valor
+  # passa a seguir a OS)
+  def quote_opportunity_id(company, number)
+    @quote_opportunity_id ||= ::Outsider::Erp::Budget.where(account_id: Current.account.id, company: company, erp_number: number, crm_value: true)
+                                                     .where.not(opportunity_id: nil).order(updated_at: :desc).pick(:opportunity_id)
   end
 
   def draft_params

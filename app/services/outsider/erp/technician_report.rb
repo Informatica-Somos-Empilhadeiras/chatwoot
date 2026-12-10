@@ -6,6 +6,10 @@
 # pedidos com técnico que ainda não foram faturados. A parte de uma OS de tipo fora da soma (Configurações: garantia,
 # entrega técnica, frotas) aparece no pedido, marcada, mas não entra nos números do técnico. Só leitura no ERP; o
 # resultado fica guardado alguns minutos.
+#
+# Vendedor (seller: código do ERP dele): só os pedidos em que ele é o vendedor da OS de cada técnico; linha sem vendedor na
+# OS (ou pedido sem OS) vale pelo vendedor do pedido. Do pedido com OS de outros vendedores, conta só a parte das OS dele.
+# Para o vendedor não vão a comissão nem as metas (só gestor e administrador).
 class Outsider::Erp::TechnicianReport
   MAX_DAYS = 400
   CACHE_TTL = 5.minutes
@@ -18,33 +22,49 @@ class Outsider::Erp::TechnicianReport
     @lookup = Outsider::Erp::SaleLookup.new(account)
   end
 
-  # from/to: Date (a data da nota); companies: unidades (vazio = todas as das Configurações)
-  def build(from:, to:, companies: [])
+  # from/to: Date (a data da nota); companies: unidades (vazio = todas as das Configurações); seller: código do ERP do
+  # vendedor que vê só os dele (nil = todos)
+  def build(from:, to:, companies: [], seller: nil)
     raise ArgumentError, 'periodo' unless from <= to && (to - from).to_i <= MAX_DAYS
 
     units = companies.presence ? @settings.companies & companies : @settings.companies
-    Rails.cache.fetch(cache_key(from, to, units), expires_in: CACHE_TTL) { compute(from, to, units).merge('unidades' => units) }
+    raw = Rails.cache.fetch(cache_key(from, to, units), expires_in: CACHE_TTL) { collect(from, to, units) }
+    raw = Outsider::Erp::TechnicianReport::SellerFilter.new(seller).apply(raw) if seller
+    result = compute(from, to, raw).merge('unidades' => units)
+    seller ? hide_money_rules(result) : result
   end
 
   private
 
   def cache_key(from, to, units)
     stamp = Outsider::Erp::SaleAttribution.where(account_id: @account.id).maximum(:updated_at).to_i
-    ['outsider-technician-report', @account.id, from, to, units.sort, stamp, @settings.report_commission_pct, @settings.report_goals,
-     @settings.report_excluded_types]
+    ['outsider-technician-report-v2', @account.id, from, to, units.sort, stamp, @settings.report_excluded_types]
   end
 
-  def compute(from, to, units)
+  # os pedidos do ERP (a parte cara), guardados alguns minutos; os números saem deles para cada pessoa
+  def collect(from, to, units)
     units = units.map { |company| Outsider::Erp::TechnicianReport::Unit.new(@account, @lookup, company) }
     attributed, unattributed = units.flat_map { |unit| unit.sales(from, to) }.partition { |sale| sale['linhas'].any? }
     mark_excluded(attributed)
     pending = units.flat_map { |unit| unit.pending(PENDING_DAYS.days.ago) }
+    { 'attributed' => attributed, 'unattributed' => unattributed, 'pending' => pending }
+  end
+
+  def compute(from, to, raw)
+    attributed, unattributed, pending = raw.values_at('attributed', 'unattributed', 'pending')
     technicians = Outsider::Erp::TechnicianReport::Totals.new(@settings).technicians(attributed)
     {
       'periodo' => { 'de' => from.iso8601, 'ate' => to.iso8601 }, 'comissao_pct' => @settings.report_commission_pct,
       'resumo' => summary(attributed, unattributed, pending).merge(team(technicians)), 'tecnicos' => technicians,
       'pedidos' => attributed.first(2_000), 'sem_tecnico' => biggest(unattributed), 'aguardando' => biggest(pending)
     }
+  end
+
+  # o vendedor não vê a comissão nem as metas dos técnicos
+  def hide_money_rules(result)
+    result['tecnicos'] = result['tecnicos'].map { |row| row.merge('comissao' => nil, 'meta' => nil, 'meta_pct' => nil) }
+    result['resumo'] = result['resumo'].merge('comissao' => nil)
+    result.merge('comissao_pct' => nil)
   end
 
   # cada linha (técnico x OS) diz se fica fora da soma pelo tipo de atendimento da OS
@@ -78,5 +98,6 @@ class Outsider::Erp::TechnicianReport
     }
   end
 
-  def sum(sales) = sales.sum { |sale| sale['total'] }
+  # peso: a parte do pedido que é do vendedor (SellerFilter); sem filtro, o pedido inteiro
+  def sum(sales) = sales.sum { |sale| sale['total'] * sale.fetch('peso', 1) }
 end

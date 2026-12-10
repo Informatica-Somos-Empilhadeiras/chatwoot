@@ -23,6 +23,9 @@ class Outsider::Erp::OrderDraft < ApplicationRecord
   validates :quote_number, presence: true, if: :conversion?
   validate :same_account
 
+  # OUTSIDER (consultores): o valor do negócio do CRM ligado segue o total deste documento (Outsider::Crm::ErpValue)
+  after_commit :sync_crm_value, if: :crm_value_changed?
+
   def marker = "#{MARKER}#{id}"
   def in_erp? = erp_number.present?
   def steps = Array(erp_result.to_h['steps'])
@@ -33,6 +36,14 @@ class Outsider::Erp::OrderDraft < ApplicationRecord
   def total = items.sum { |item| self.class.line_total(item) }
 
   private
+
+  def crm_value_changed?
+    return false if opportunity_id.blank? || !crm_value?
+
+    destroyed? || %w[items status erp_number opportunity_id erp_result].any? { |field| saved_change_to_attribute?(field) }
+  end
+
+  def sync_crm_value = Outsider::Crm::ErpValue.sync(account_id, opportunity_id)
 
   def same_account
     errors.add(:contact, :invalid) if contact && contact.account_id != account_id

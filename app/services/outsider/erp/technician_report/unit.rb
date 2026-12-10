@@ -76,6 +76,7 @@ class Outsider::Erp::TechnicianReport::Unit
     {
       'unidade' => @company, 'pedido' => number, 'data_pedido' => sale['data'], 'data_nota' => notes.pluck('data').compact.min,
       'notas' => notes.map { |note| note_label(note) }, 'vendedor' => context[:people][sale['vendedor'].to_i],
+      'vendedor_codigo' => sale['vendedor'].to_i,
       'cliente_codigo' => sale['cliente'].to_i, 'cliente' => context[:clients][sale['cliente'].to_i], 'linhas' => lines(link, context),
       'origem' => origin(link)
     }.merge(values(notes, sale))
@@ -106,7 +107,7 @@ class Outsider::Erp::TechnicianReport::Unit
       order = context[:orders][line['os'].to_i] || {}
       { 'os' => line['os'].to_i, 'parte' => line['parte'].to_f, 'tecnico_codigo' => line['tecnico_codigo'].to_i,
         'tecnico' => context[:people][line['tecnico_codigo'].to_i].presence || line['tecnico'],
-        'data_os' => order['data'], 'atendimento' => order['atendimento'].to_s.strip.presence }
+        'data_os' => order['data'], 'atendimento' => order['atendimento'].to_s.strip.presence, 'vendedor_codigo' => order['vendedor'].to_i }
     end
   end
 end

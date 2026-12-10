@@ -14,6 +14,7 @@ import ForecastChart from './ForecastChart.vue';
 import FunnelTable from './FunnelTable.vue';
 import BarList from './BarList.vue';
 import ProposalReport from './ProposalReport.vue';
+import { crmPart } from '../../parts';
 import { errorMessage, formatDate, formatMoney } from '../../helpers';
 
 const props = defineProps({
@@ -442,7 +443,7 @@ useCrmChanges(changes => {
         </div>
       </section>
 
-      <ProposalReport :filters="filters" />
+      <ProposalReport v-if="crmPart('proposals')" :filters="filters" />
     </template>
   </div>
 </template>

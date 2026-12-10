@@ -54,7 +54,7 @@
       "UPDATED": "Deal updated",
       "CONTACT": "Contact",
       "CONTACT_PLACEHOLDER": "Pick a Chatwoot contact",
-      "CONTACT_SEARCH": "Type name, phone or email",
+      "CONTACT_SEARCH": "Search by name, phone or e-mail",
       "CONTACT_EMPTY": "No contacts found",
       "TITLE": "Deal name",
       "TITLE_PLACEHOLDER": "E.g. Parts contract renewal",
@@ -69,7 +69,26 @@
       "PROBABILITY": "Probability (%)",
       "PROBABILITY_FROM_STAGE": "{value}% (from stage)",
       "STATUS": "Status",
-      "LOST_REASON": "Lost reason"
+      "LOST_REASON": "Lost reason",
+      "CONTACT_HINT": "Type at least 2 letters or digits of the contact.",
+      "CHANGE_CONTACT": "Change",
+      "LAST_ACTIVITY": "last activity {date}",
+      "ERP_CLIENT": "ERP: {client}",
+      "NO_ERP_CLIENT": "no ERP customer",
+      "OWNER_YOU": "You · {name}",
+      "OWNER_LOCKED": "Whoever opens the deal is its owner.",
+      "START": {
+        "TITLE": "Start with",
+        "DEAL": "Just the deal",
+        "DEAL_HINT": "Value typed by hand",
+        "QUOTE": "ERP quote",
+        "QUOTE_HINT": "Opens the step-by-step quote; the deal value follows it"
+      },
+      "ERP_UNIT": "ERP unit",
+      "ERP_UNIT_CLIENT": "Customer {client} #{code} is already in this unit.",
+      "ERP_UNIT_NO_CLIENT": "The contact has no customer in this unit yet: the quote asks for one.",
+      "VALUE_FROM_QUOTE": "Comes from the quote",
+      "SAVE_AND_QUOTE": "Create deal and open quote"
     },
     "SETTINGS": {
       "ACTIVE": "Active",
@@ -494,7 +513,8 @@
         "DAYS_AGO": "{days} days ago",
         "EXPIRES_TODAY": "expires today",
         "EXPIRES_IN": "expires in {days} d"
-      }
+      },
+      "CALL": "Call"
     },
     "CONVERSATION": {
       "TAB": "CRM",
@@ -683,7 +703,10 @@
         "SENT_WHATSAPP": "{name} sent proposal {number} by WhatsApp to {recipient}",
         "SENT_EMAIL": "{name} sent proposal {number} by e-mail to {recipient}"
       },
-      "RULE_PROPOSAL": "Proposal {number}"
+      "RULE_PROPOSAL": "Proposal {number}",
+      "AUTOMATION_ERP_QUOTE_WON": "Won automatically: quote {number} became {status} in the ERP",
+      "AUTOMATION_ERP_QUOTE_LOST": "Lost automatically: quote {number} became {status} in the ERP",
+      "AUTOMATION_ERP_QUOTE_REOPENED": "Reopened automatically: quote {number} is back to {status} in the ERP"
     },
     "AUDIT": {
       "HINT": "Every change to the deal and its tasks, with who and when.",
@@ -1788,6 +1811,41 @@
         "ADD": "Add option",
         "SAVED": "Payment options saved."
       }
+    },
+    "ERP_VALUE": {
+      "QUOTE": "Quote {number}",
+      "ORDER": "Work order {number}",
+      "QUOTE_DRAFT": "Draft quote",
+      "ORDER_DRAFT": "Draft work order",
+      "HINT": "The deal value follows this ERP document and changes with it."
+    },
+    "ERP_CLOSE": {
+      "TITLE_WON": "Deal won: what about quote {number} in the ERP?",
+      "TITLE_LOST": "Deal lost: what about quote {number} in the ERP?",
+      "DESCRIPTION": "Quote {number} from {unit} in Mais Prático. Choose what to do there; if you choose nothing, the ERP stays as it is.",
+      "CHECKING": "Checking the quote in the ERP…",
+      "NOT_CHECKED": "Could not check the quote now. The ERP checks again before saving.",
+      "ALREADY": "The quote is already {status} in the ERP. Nothing to do there.",
+      "LINKED": "The quote already became a service order or a sales order in the ERP. Nothing to do there.",
+      "KEEP": "Leave the ERP as it is",
+      "KEEP_WON_HINT": "Will it become a sales order? Convert it in Mais Prático; the quote closes by itself there.",
+      "KEEP_LOST_HINT": "The quote stays in NEGOCIAÇÃO in Mais Prático.",
+      "CLOSE": "Mark as FECHADO",
+      "CLOSE_HINT": "Closes the quote in Mais Prático without a service order or sales order.",
+      "CONVERT": "Convert to service order",
+      "CONVERT_HINT": "Opens the conversion; the quote becomes FECHADO and linked to the service order.",
+      "LOST": "Mark as PERDIDO",
+      "LOST_HINT": "The customer did not buy.",
+      "CANCEL": "Mark as CANCELADO",
+      "CANCEL_HINT": "The quote is no longer valid (wrong, duplicated or the order changed).",
+      "LATER": "Not now",
+      "FINISH": "Done",
+      "APPLY_CLOSE": "Mark FECHADO",
+      "APPLY_CONVERT": "Open conversion",
+      "APPLY_LOST": "Mark PERDIDO",
+      "APPLY_CANCEL": "Mark CANCELADO",
+      "DONE": "Quote {number} marked as {status} in the ERP.",
+      "SYNC_NOTE": "If the quote changes in Mais Prático (closed, lost or cancelled), the deal follows by itself within 5 minutes."
     }
   }
 }

@@ -99,6 +99,9 @@ Rails.application.reloader.to_prepare do
   if Sidekiq.server?
     Sidekiq::Cron::Job.create(name: 'outsider_crm_stalled_opportunities_job', cron: '20 * * * *',
                               class: 'Outsider::Crm::StalledOpportunitiesJob', queue: 'scheduled_jobs')
+    # OUTSIDER (consultores): negócio aberto pelo "Orçamento no ERP" segue a situação do orçamento (Outsider::Crm::ErpQuoteSync)
+    Sidekiq::Cron::Job.create(name: 'outsider_crm_erp_quote_sync_job', cron: '*/5 * * * *',
+                              class: 'Outsider::Crm::ErpQuoteSyncJob', queue: 'scheduled_jobs')
   end
 end
 

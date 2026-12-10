@@ -214,3 +214,17 @@ export const errorMessage = (t, error) => {
 // sem acento e sem maiúscula, para "andre" achar "André"
 export const normalize = text =>
   (text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+// OUTSIDER (consultores): de onde vem o valor do negócio quando ele segue o ERP (Outsider::Crm::ErpValue):
+// { kind: 'quote' | 'order', number } (sem número: rascunho ainda não gravado no ERP)
+export const erpSourceLabel = (t, source) => {
+  if (!source?.kind) return null;
+  const order = source.kind === 'order';
+  const base = order ? 'ORDER' : 'QUOTE';
+  return {
+    icon: order ? 'i-lucide-wrench' : 'i-lucide-file-text',
+    label: source.number
+      ? t(`OUTSIDER_CRM.ERP_VALUE.${base}`, { number: source.number })
+      : t(`OUTSIDER_CRM.ERP_VALUE.${base}_DRAFT`),
+  };
+};

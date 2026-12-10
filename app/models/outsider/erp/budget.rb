@@ -24,6 +24,9 @@ class Outsider::Erp::Budget < ApplicationRecord
   validates :company, presence: true, format: { with: Outsider::Erp::Sql::IDENT }
   validate :same_account
 
+  # OUTSIDER (consultores): o valor do negócio do CRM ligado segue o total deste documento (Outsider::Crm::ErpValue)
+  after_commit :sync_crm_value, if: :crm_value_changed?
+
   scope :for_contact, ->(contact) { where(contact_id: contact.id) }
 
   def mobile_key = "#{MOBILE_PREFIX}#{id}"
@@ -49,6 +52,14 @@ class Outsider::Erp::Budget < ApplicationRecord
   end
 
   private
+
+  def crm_value_changed?
+    return false if opportunity_id.blank? || !crm_value?
+
+    destroyed? || %w[items status erp_number opportunity_id erp_result].any? { |field| saved_change_to_attribute?(field) }
+  end
+
+  def sync_crm_value = Outsider::Crm::ErpValue.sync(account_id, opportunity_id)
 
   def same_account
     errors.add(:contact, :invalid) if contact && contact.account_id != account_id

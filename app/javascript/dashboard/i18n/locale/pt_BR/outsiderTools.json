@@ -1273,7 +1273,7 @@
       },
       "CRM": {
         "LABEL": "Negócios, tarefas e propostas",
-        "HINT": "Vê: consulta sem mudar nada."
+        "HINT": "Vê: consulta sem mudar nada. As partes abaixo nunca passam deste nível."
       },
       "ERP": {
         "LABEL": "Seção ERP",
@@ -1341,7 +1341,27 @@
       },
       "REPORTS_TECHNICIANS": {
         "LABEL": "Desempenho dos técnicos",
-        "HINT": "Vê: faturamento, comissão e metas por técnico."
+        "HINT": "Vê: faturamento por técnico só dos pedidos e OS em que a pessoa é o vendedor (sem comissão e sem metas)."
+      },
+      "CRM_PROPOSALS": {
+        "LABEL": "Propostas",
+        "HINT": "Menu Propostas, a aba Propostas do negócio e da conversa e o relatório de propostas. Vê: consulta e PDF. Usa: cria e envia propostas."
+      },
+      "CRM_CATALOG": {
+        "LABEL": "Catálogo",
+        "HINT": "Menu Catálogo (máquinas e produtos das propostas). Quem cadastra continua sendo o gestor ou o administrador."
+      },
+      "CRM_GOALS": {
+        "LABEL": "Metas",
+        "HINT": "Menu Metas e o resumo \"Meu mês\" da tela de negócios."
+      },
+      "CRM_REPORTS": {
+        "LABEL": "Relatórios do CRM",
+        "HINT": "Vendedor vê só os números dos próprios negócios; gestor, os das unidades dele."
+      },
+      "REPORTS_TECHNICIANS_ALL": {
+        "LABEL": "Desempenho dos técnicos: todos os vendedores",
+        "HINT": "Vê: o gestor vê os números de todos os vendedores, com a comissão e as metas. Administrador sempre vê."
       }
     },
     "PROFILES": {

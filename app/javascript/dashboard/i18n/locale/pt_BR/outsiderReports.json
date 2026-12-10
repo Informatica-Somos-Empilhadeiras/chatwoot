@@ -15,6 +15,10 @@
       "ALL_UNITS": "Todas as unidades",
       "EXPORT": "Exportar CSV",
       "SETTINGS": "Comissão e metas",
+      "SELLER": {
+        "MINE": "Seus números, {name}. Entram só os pedidos faturados em que você é o vendedor da OS; pedido sem OS conta pelo vendedor do pedido. Os dos colegas não aparecem.",
+        "NO_CODE": "Seu usuário do chat ainda não está ligado ao seu código de vendedor no ERP, então nenhum pedido aparece. Peça ao administrador para preencher o seu código em ERP > Configurações, no campo \"Usuário do ERP de cada pessoa\"."
+      },
       "KPI": {
         "BILLED": "Faturado no período",
         "ORDERS": "Pedidos faturados: {count}",

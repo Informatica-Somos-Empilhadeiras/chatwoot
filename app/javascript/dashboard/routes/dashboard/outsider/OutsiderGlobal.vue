@@ -13,6 +13,8 @@ import PushHelp from './push/PushHelp.vue';
 import PhoneFab from './voice/PhoneFab.vue';
 // Novidades: janela ao entrar, passo a passo com foco e o "Escolher na tela" do editor
 import NovidadesGlobal from './novidades/NovidadesGlobal.vue';
+// CRM: negócio ganho ou perdido com orçamento do ERP pergunta o que fazer com o orçamento (fechar, converter, perder)
+import ErpDealCloseDialog from './crm/components/ErpDealCloseDialog.vue';
 import { useAccountBranding } from './branding/useAccountBranding';
 // perfis de acesso: o que o perfil não abre volta para a tela inicial dele (técnico: Meu telefone)
 import { useAccessGuard } from './access/useAccessGuard';
@@ -49,4 +51,5 @@ watch(currentAccountId, id => id && loadErpStatus(id), { immediate: true });
   <PushHelp />
   <PhoneFab />
   <NovidadesGlobal />
+  <ErpDealCloseDialog />
 </template>

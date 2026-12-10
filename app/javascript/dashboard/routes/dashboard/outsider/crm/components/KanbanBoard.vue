@@ -16,6 +16,8 @@ import Icon from 'dashboard/components-next/icon/Icon.vue';
 import OpportunityCard from './OpportunityCard.vue';
 import LostReasonDialog from './LostReasonDialog.vue';
 import { claimOpportunity } from '../crmStore';
+// ganho/perdido com orçamento do ERP: pergunta o que fazer com o orçamento (ErpDealCloseDialog)
+import { askErpFollowup } from '../erpFollowup';
 import {
   STAGE_COLORS,
   errorMessage,
@@ -41,6 +43,16 @@ const { t } = useI18n();
 const isLoading = ref(false);
 const isDragging = ref(false);
 const columns = ref([]);
+// OUTSIDER (consultores): as opções sim/não do Sortable vão num objeto. Escritas como atributo sem valor
+// (delay-on-touch-only) chegavam como "" e valiam "não": a espera de 0,3 s, que é só para o toque, valia também para o
+// mouse e o arrasto virava seleção de texto. forceFallback: o card arrastado é desenhado pelo Sortable (nada de
+// arrastar nativo do navegador, que seleciona as letras).
+const SORTABLE_FLAGS = {
+  delayOnTouchOnly: true,
+  forceFallback: true,
+  fallbackOnBody: true,
+};
+
 // listas comuns (não reativas) de propósito: a área recebe o card e é esvaziada sem re-renderizar,
 // o que evita o erro do vuedraggable ao montar um item numa lista escondida
 const wonZone = [];
@@ -131,6 +143,7 @@ const close = async (opportunity, status, lostReasonId = null) => {
         ? t('OUTSIDER_CRM.BOARD.WON_DONE', { title: opportunity.title })
         : lostMessage(t, opportunity.title, data)
     );
+    askErpFollowup(data);
     emit('changed');
   } catch (error) {
     fail(error);
@@ -257,8 +270,9 @@ defineExpose({ reload: load, liveReload });
           :animation="150"
           :move="canMove"
           :delay="300"
-          delay-on-touch-only
+          v-bind="SORTABLE_FLAGS"
           :touch-start-threshold="6"
+          :fallback-tolerance="4"
           filter=".crm-locked"
           :prevent-on-filter="false"
           ghost-class="opacity-40"

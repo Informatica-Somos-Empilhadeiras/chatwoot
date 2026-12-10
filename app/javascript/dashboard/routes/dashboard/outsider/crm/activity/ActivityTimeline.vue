@@ -69,6 +69,10 @@ const AUTOMATION_TEXTS = {
   close_tasks: 'AUTOMATION_CLOSE_TASKS',
   stalled_task: 'AUTOMATION_STALLED_TASK',
   custom: 'AUTOMATION_RULE',
+  // o negócio acompanhou a situação do orçamento no Mais Prático (Outsider::Crm::ErpQuoteSync)
+  erp_quote_won: 'AUTOMATION_ERP_QUOTE_WON',
+  erp_quote_lost: 'AUTOMATION_ERP_QUOTE_LOST',
+  erp_quote_reopened: 'AUTOMATION_ERP_QUOTE_REOPENED',
 };
 
 // repasse em sequência (LostChain): enviou, não conseguiu enviar ou acabaram as unidades
@@ -311,6 +315,8 @@ const describe = item => {
           days: meta.days,
           stage: meta.stage,
           rule: meta.rule_name,
+          number: meta.number,
+          status: meta.erp_status,
         }
       );
     default:

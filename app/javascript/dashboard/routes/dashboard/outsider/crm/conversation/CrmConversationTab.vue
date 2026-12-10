@@ -22,6 +22,7 @@ import ForwardDialog from '../components/ForwardDialog.vue';
 import JourneyHistory from '../components/JourneyHistory.vue';
 import OpportunityActivity from '../activity/OpportunityActivity.vue';
 import ProposalMiniList from '../components/proposals/ProposalMiniList.vue';
+import { crmPart } from '../parts';
 import StageProgress from './StageProgress.vue';
 import ErpBudgets from '../../erp/budgets/ErpBudgets.vue';
 import { erpState } from '../../erp/erpStore';
@@ -45,6 +46,7 @@ import {
   isHandedOff,
   lostMessage,
 } from '../helpers';
+import { askErpFollowup } from '../erpFollowup';
 
 const props = defineProps({
   chat: { type: Object, required: true },
@@ -143,6 +145,8 @@ const update = async (opportunity, attributes, message) => {
   try {
     const { data } = await CrmAPI.updateOpportunity(opportunity.id, attributes);
     useAlert(typeof message === 'function' ? message(data) : message);
+    // OUTSIDER (consultores): ganho/perdido com orçamento do ERP pergunta o que fazer com ele
+    if ('status' in attributes) askErpFollowup(data);
     await afterChange();
   } catch (error) {
     useAlert(errorMessage(t, error));
@@ -560,7 +564,7 @@ onMounted(async () => {
         </section>
 
         <section
-          v-if="!summary.group"
+          v-if="!summary.group && crmPart('proposals')"
           class="flex flex-col gap-2 p-4 rounded-xl bg-n-solid-2 outline outline-1 -outline-offset-1 outline-n-container"
         >
           <span class="text-sm font-medium text-n-slate-12">

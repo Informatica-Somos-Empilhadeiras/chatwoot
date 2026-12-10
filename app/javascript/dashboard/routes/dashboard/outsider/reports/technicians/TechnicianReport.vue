@@ -72,6 +72,13 @@ const toggleUnit = unit => {
 };
 
 const summary = computed(() => data.value?.resumo || {});
+// OUTSIDER (vendedor vê só os dele): sem a linha "todos os vendedores" no perfil, o servidor manda só os pedidos e OS
+// em que a pessoa é a vendedora, sem comissão e sem metas
+const sellerScope = computed(() =>
+  data.value?.escopo && data.value.escopo.todos === false
+    ? data.value.escopo
+    : null
+);
 const technicians = computed(() => data.value?.tecnicos || []);
 const maxShare = computed(() =>
   Math.max(...technicians.value.map(row => row.participacao_pct), 1)
@@ -241,7 +248,35 @@ const TD = 'px-3 py-2.5 align-middle whitespace-nowrap tabular-nums';
     </div>
 
     <template v-else-if="data">
-      <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <p
+        v-if="sellerScope"
+        class="flex items-start gap-2 px-3 py-2.5 mb-0 text-sm border rounded-xl"
+        :class="
+          sellerScope.sem_codigo
+            ? 'border-n-amber-6 bg-n-amber-2 text-n-amber-11'
+            : 'border-n-teal-6 bg-n-teal-2 text-n-teal-11'
+        "
+      >
+        <Icon
+          :icon="
+            sellerScope.sem_codigo ? 'i-lucide-triangle-alert' : 'i-lucide-user'
+          "
+          class="size-4 shrink-0 mt-0.5"
+        />
+        <span>
+          {{
+            sellerScope.sem_codigo
+              ? label('SELLER.NO_CODE')
+              : label('SELLER.MINE', {
+                  name: String(sellerScope.nome || '').split(' ')[0],
+                })
+          }}
+        </span>
+      </p>
+      <div
+        class="grid gap-3 sm:grid-cols-2"
+        :class="sellerScope ? 'xl:grid-cols-4' : 'xl:grid-cols-5'"
+      >
         <div
           class="flex flex-col gap-1 p-4 border rounded-xl border-n-weak bg-n-solid-1"
         >
@@ -291,6 +326,7 @@ const TD = 'px-3 py-2.5 align-middle whitespace-nowrap tabular-nums';
           </span>
         </div>
         <div
+          v-if="!sellerScope"
           class="flex flex-col gap-1 p-4 border rounded-xl border-n-weak bg-n-solid-1"
         >
           <span class="text-xs text-n-slate-11">{{
@@ -400,10 +436,12 @@ const TD = 'px-3 py-2.5 align-middle whitespace-nowrap tabular-nums';
                 <th :class="TH" class="text-right">
                   {{ label('TABLE.LEAD') }}
                 </th>
-                <th :class="TH">{{ label('TABLE.GOAL') }}</th>
-                <th :class="TH" class="text-right">
-                  {{ label('TABLE.COMMISSION') }}
-                </th>
+                <template v-if="!sellerScope">
+                  <th :class="TH">{{ label('TABLE.GOAL') }}</th>
+                  <th :class="TH" class="text-right">
+                    {{ label('TABLE.COMMISSION') }}
+                  </th>
+                </template>
               </tr>
             </thead>
             <tbody>
@@ -477,7 +515,7 @@ const TD = 'px-3 py-2.5 align-middle whitespace-nowrap tabular-nums';
                           })
                     }}
                   </td>
-                  <td :class="TD">
+                  <td v-if="!sellerScope" :class="TD">
                     <span
                       v-if="row.meta"
                       class="flex items-center gap-2 min-w-[8rem]"
@@ -498,6 +536,7 @@ const TD = 'px-3 py-2.5 align-middle whitespace-nowrap tabular-nums';
                     </span>
                   </td>
                   <td
+                    v-if="!sellerScope"
                     :class="TD"
                     class="text-right font-medium text-n-slate-12"
                   >
@@ -508,7 +547,10 @@ const TD = 'px-3 py-2.5 align-middle whitespace-nowrap tabular-nums';
                   v-if="expanded === row.tecnico"
                   class="border-b border-n-weak"
                 >
-                  <td colspan="11" class="px-4 py-3 bg-n-alpha-1">
+                  <td
+                    :colspan="sellerScope ? 9 : 11"
+                    class="px-4 py-3 bg-n-alpha-1"
+                  >
                     <div
                       class="flex flex-wrap gap-x-6 gap-y-2 mb-3 text-xs text-n-slate-11"
                     >
