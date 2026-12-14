@@ -50,6 +50,12 @@ class Outsider::Erp::Customers
   end
 
   # filtro por nome/fantasia (todas as palavras), código ou CPF/CNPJ (só números). A cópia já vem em ordem alfabética.
+  # OUTSIDER (Contatos > Empresas): a busca da lista de empresas, numa unidade ou em todas
+  def directory(query, company: nil, limit: LIMIT)
+    @only_company = company.presence
+    search(query, limit: limit)
+  end
+
   def search(query, limit: LIMIT)
     query = query.to_s.strip
     return rows.first(limit).map { |row| row.slice(*PUBLIC) } if query.empty?

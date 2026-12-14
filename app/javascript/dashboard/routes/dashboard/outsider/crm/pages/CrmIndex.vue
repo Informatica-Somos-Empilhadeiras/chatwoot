@@ -11,7 +11,8 @@ import CrmAPI from 'dashboard/api/outsider/crm';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 import OpportunityList from '../components/OpportunityList.vue';
-import TasksPanel from '../components/TasksPanel.vue';
+// OUTSIDER (Agenda): a seção Tarefas virou a Agenda (tarefas + follow-ups do ERP + retornos + ligações perdidas)
+import AgendaPanel from '../../agenda/AgendaPanel.vue';
 import CrmSettingsPanel from '../components/settings/CrmSettingsPanel.vue';
 import ReportsPanel from '../components/reports/ReportsPanel.vue';
 import GoalsPanel from '../components/goals/GoalsPanel.vue';
@@ -160,7 +161,7 @@ onMounted(async () => {
               :units="units"
               :pipelines="pipelines"
             />
-            <TasksPanel
+            <AgendaPanel
               v-else-if="activeTab === 'tasks'"
               :access="access"
               :pipelines="pipelines"

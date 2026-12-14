@@ -37,6 +37,7 @@ class Outsider::AccessProfile < ApplicationRecord
   validates :description, length: { maximum: 160 }
   validates :kind, inclusion: { in: KINDS }
   validates :default_for, inclusion: { in: DEFAULT_FOR }, allow_nil: true
+  before_validation :drop_retired_screens
   validate :permissions_known
 
   scope :ordered, -> { order(Arel.sql("CASE kind WHEN 'administrator' THEN 0 WHEN 'agent' THEN 1 WHEN 'technician' THEN 2 ELSE 3 END"), :name) }
@@ -58,6 +59,12 @@ class Outsider::AccessProfile < ApplicationRecord
   def inherited_level(screen)
     parent = Outsider::Access::Catalog.parent(screen)
     level(parent) if parent && Outsider::Access::Catalog.inherits?(screen)
+  end
+
+  # OUTSIDER (Agenda): linha que saiu do catálogo (a antiga "todos os vendedores", trocada por "Relatórios e desempenho
+  # completos") sai do perfil em vez de travar o salvar
+  def drop_retired_screens
+    self.permissions = permissions.slice(*Outsider::Access::Catalog::KEYS) if permissions.is_a?(Hash)
   end
 
   def permissions_known

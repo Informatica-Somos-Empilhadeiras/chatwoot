@@ -7,7 +7,7 @@ class Api::V1::Accounts::Outsider::Erp::PrintTemplatesController < Api::V1::Acco
   IMAGE_MAX_SIZE = 1600
   MAX_IMAGES = 30
 
-  before_action :ensure_erp_admin
+  before_action :ensure_template_editor # OUTSIDER (Agenda): também quem usa "Relatórios e desempenho completos"
   before_action :fetch_template, only: %i[show update destroy restore preview upload_image]
 
   rescue_from(::Outsider::Erp::ServiceOrderReport::NotFound) { render json: { error: 'os_not_found' }, status: :not_found }

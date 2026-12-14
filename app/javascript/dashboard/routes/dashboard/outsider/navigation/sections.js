@@ -9,12 +9,13 @@ export const NAV_SECTIONS = [
   {
     key: 'atendimento',
     label: 'OUTSIDER_NAV.SECTIONS.SERVICE',
+    // OUTSIDER (Agenda): Contatos veio para o Atendimento; o ERP foi para Vendas, logo abaixo do CRM
     items: [
       'Conversation',
       'Inbox',
+      'Contacts',
       'WhatsappStatus',
       'OutsiderNovidades',
-      'OutsiderErp',
     ],
   },
   // blocos por empresa (Microsoft, Google), cada um com os aplicativos dela
@@ -26,7 +27,7 @@ export const NAV_SECTIONS = [
   {
     key: 'vendas',
     label: 'OUTSIDER_NAV.SECTIONS.SALES',
-    items: ['OutsiderCrm', 'OutsiderVoice', 'Contacts', 'Companies'],
+    items: ['OutsiderCrm', 'OutsiderErp', 'OutsiderVoice', 'Companies'],
   },
   {
     key: 'gestao',

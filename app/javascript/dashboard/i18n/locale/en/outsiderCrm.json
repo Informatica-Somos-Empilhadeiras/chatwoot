@@ -6,7 +6,7 @@
     "TABS": {
       "OPPORTUNITIES": "Deals",
       "SETTINGS": "Settings",
-      "TASKS": "Tasks",
+      "TASKS": "Agenda",
       "REPORTS": "Reports",
       "GOALS": "Goals",
       "PROPOSALS": "Proposals",
@@ -706,7 +706,8 @@
       "RULE_PROPOSAL": "Proposal {number}",
       "AUTOMATION_ERP_QUOTE_WON": "Won automatically: quote {number} became {status} in the ERP",
       "AUTOMATION_ERP_QUOTE_LOST": "Lost automatically: quote {number} became {status} in the ERP",
-      "AUTOMATION_ERP_QUOTE_REOPENED": "Reopened automatically: quote {number} is back to {status} in the ERP"
+      "AUTOMATION_ERP_QUOTE_REOPENED": "Reopened automatically: quote {number} is back to {status} in the ERP",
+      "CONTACT_LOGGED": "{name} logged a contact"
     },
     "AUDIT": {
       "HINT": "Every change to the deal and its tasks, with who and when.",
@@ -1846,6 +1847,408 @@
       "APPLY_CANCEL": "Mark CANCELADO",
       "DONE": "Quote {number} marked as {status} in the ERP.",
       "SYNC_NOTE": "If the quote changes in Mais Prático (closed, lost or cancelled), the deal follows by itself within 5 minutes."
+    }
+  },
+  "OUTSIDER_AGENDA": {
+    "LATE": "Overdue",
+    "YOU": "You",
+    "SCHEDULE": "Schedule callback",
+    "ERP_DOWN": "The ERP did not answer right now. The rest of the screen is still valid.",
+    "NO_ERP_CODE": "You have no ERP code: ERP follow-ups are left out. Ask the administrator (ERP > Settings).",
+    "VIEWS": {
+      "OVERDUE": "Overdue",
+      "TODAY": "Today",
+      "WEEK": "7 days",
+      "OPEN": "Open",
+      "REACTIVATE": "Reactivate",
+      "DONE": "Done"
+    },
+    "FILTERS": {
+      "MINE": "Mine",
+      "ALL": "Everyone",
+      "WHO": "Whose",
+      "SOURCE": "Source",
+      "SEARCH": "Search client, document or subject",
+      "SOURCES": {
+        "ALL": "Everything",
+        "TASK": "CRM tasks",
+        "ERP": "ERP follow-ups",
+        "CALLBACK": "Callbacks",
+        "CALL": "Missed calls"
+      }
+    },
+    "SUMMARY": {
+      "TOTAL": "{count} to do",
+      "MISSED": "{count} missed calls",
+      "UPDATED": "updated at {time}"
+    },
+    "EMPTY": {
+      "OVERDUE": "Nothing overdue. Good job!",
+      "TODAY": "Nothing scheduled for today.",
+      "WEEK": "Nothing scheduled for the next 7 days.",
+      "OPEN": "No open callbacks.",
+      "DONE": "Nothing done in the last 30 days."
+    },
+    "COLUMNS": {
+      "WHEN": "When",
+      "DONE": "Done at",
+      "CLIENT": "Client and subject",
+      "RESPONSIBLE": "Owner"
+    },
+    "BADGE": {
+      "TASK": "Task {code}",
+      "MISSED": "Missed call",
+      "CALLBACK": "Callback"
+    },
+    "SOURCE": {
+      "TASK": "CRM",
+      "ERP": "ERP",
+      "CALLBACK": "Callback",
+      "CALL": "Telephony",
+      "LOG": "Log",
+      "CALL_TITLE": "Return missed call",
+      "CALLBACK_TITLE": "Call the contact back"
+    },
+    "RESULTS": {
+      "ANSWERED": "Talked to the client",
+      "NO_ANSWER": "No answer",
+      "VOICEMAIL": "Voicemail",
+      "CALLBACK": "Asked to call back",
+      "NOT_INTERESTED": "Not interested",
+      "WRONG_NUMBER": "Wrong number",
+      "BUSY": "Busy",
+      "WHATSAPP": "Talked on WhatsApp",
+      "VISIT": "Visit",
+      "SCHEDULED": "Callback scheduled",
+      "OTHER": "Other"
+    },
+    "DOC": {
+      "QUOTES": "Quote {number}",
+      "ORDERS": "Service order {number}",
+      "SALES": "Sales order {number}",
+      "CONTRACTS": "Contract {number}",
+      "RENTAL_INVOICES": "Invoice {number}",
+      "OTHER": "Document {number}"
+    },
+    "ACTIONS": {
+      "CALL": "Call",
+      "WHATSAPP": "WhatsApp",
+      "OPEN_DOC": "Open document",
+      "COMPANY": "Company",
+      "OPEN_DEAL": "Open deal",
+      "REGISTER": "Log",
+      "PERSON": "View contact",
+      "SEE_COMPANY": "View company",
+      "NOTICE": "Notify on WhatsApp",
+      "OPEN_CONVERSATION": "Open conversation",
+      "EDIT_CONTACT": "Edit contact"
+    },
+    "DETAIL": {
+      "CLOSE": "Close",
+      "WHEN": "When",
+      "RESPONSIBLE": "Owner",
+      "SINCE": "Open since",
+      "DEAL": "Deal",
+      "CONTACT": "Contact",
+      "NO_CONTACT": "This ERP client has no chat contact yet. Call the phone on file or link the person to the client in the conversation panel.",
+      "FOLLOWUPS_PROCESS": "Follow-ups of the whole process",
+      "FOLLOWUPS_DOC": "Follow-ups of this document",
+      "WHOLE": "Whole process",
+      "ERP_HINT": "Follow-ups come from the ERP. Logging here concludes the ERP follow-up only when writing is on for the unit."
+    },
+    "FOLLOWUPS": {
+      "ITEM": "{status}",
+      "EMPTY": "No ERP follow-ups.",
+      "FAILED": "Could not read the ERP follow-ups right now.",
+      "ERP_TAB_HINT": "Same follow-ups as the ERP call agenda screen."
+    },
+    "DEAL": {
+      "TITLE": "ERP follow-ups of this deal",
+      "HINT_ON": "Logging here also concludes the ERP follow-up.",
+      "HINT_OFF": "ERP writing is off: the log stays in the CRM only."
+    },
+    "CALLS": {
+      "RECORDED": "Recorded",
+      "RECORDED_LOCK": "Only the administrator can listen to recordings.",
+      "REGISTER": "Log result",
+      "NEXT": "Next callback: {date}"
+    },
+    "TIMELINE": {
+      "ERP_DONE": "saved in the ERP",
+      "ERP_FAILED": "not saved in the ERP",
+      "NEXT": "next callback {date}"
+    },
+    "CONVERSATION": {
+      "OPENED": "Conversation opened.",
+      "REOPENED": "The conversation was resolved and has been reopened.",
+      "CREATED": "There was no conversation: a new one was created.",
+      "NO_INBOX": "No WhatsApp inbox to open a conversation with this contact.",
+      "FAILED": "Could not open the conversation."
+    },
+    "NOTICE": {
+      "TITLE": "Notify on WhatsApp before calling",
+      "DESCRIPTION": "Goes to {name} ({phone}) through the WhatsApp conversation. Check the text before sending.",
+      "TEXT": "Hi {name}, this is {user} from Somos. I am calling you now from {number}, can you pick up?",
+      "TEXT_NO_NUMBER": "Hi {name}, this is {user} from Somos. I am calling you now, can you pick up?",
+      "HINT": "The call comes from a number other than WhatsApp. The notice helps the client pick up.",
+      "SEND": "Send on WhatsApp",
+      "SENT": "Notice sent.",
+      "FAILED": "Could not send the notice."
+    },
+    "LOG": {
+      "TITLE": "Log this contact",
+      "TITLE_SCHEDULE": "Schedule callback",
+      "CALL_LINE": "Call with {who} · {time}",
+      "CALL_NOT_ANSWERED": "Call to {who} · no answer",
+      "WITH": "with {name}",
+      "ERP_OPEN_SINCE": "ERP follow-up open since {date}",
+      "DEAL_REF": "deal {code}",
+      "GOES_ERP": "Goes to: ERP (concludes the follow-up) and timeline",
+      "GOES_ERP_NEXT": "Goes to: ERP (concludes and creates the next follow-up) and timeline",
+      "GOES_DEAL": "Goes to: timeline of deal {code}",
+      "GOES_CONTACT": "Goes to: contact history and Agenda",
+      "SCHEDULE": "Schedule",
+      "CONFIRM": "Log",
+      "CONFIRM_NEXT": "Log and schedule",
+      "NEXT_D1": "Tomorrow",
+      "NEXT_D2": "In 2 days",
+      "NEXT_D3": "In 3 days",
+      "NEXT_D7": "In 1 week",
+      "NEXT_NONE": "No callback",
+      "WHO": "With whom",
+      "WHO_PLACEHOLDER": "Search person by name or phone",
+      "HOW": "How it went",
+      "SUBJECT": "Subject",
+      "SUBJECT_PLACEHOLDER": "E.g.: confirm the technician visit",
+      "NOTE": "What was said",
+      "NOTE_PLACEHOLDER": "E.g.: will approve after the technician visit",
+      "DEAL": "Deal",
+      "NO_DEAL": "No deal",
+      "NEXT": "Next callback",
+      "DATE": "Date",
+      "TIME": "Time",
+      "ASSIGNEE": "Owner",
+      "CONCLUDE_ERP": "Conclude the follow-up in the ERP",
+      "CONCLUDE_ERP_NEXT": "Conclude in the ERP and create the next one for {date}",
+      "CONCLUDE_ERP_HINT": "Writes to the ERP like its mobile app. Only shown when writing is on for the unit.",
+      "LATER": "Not now",
+      "SAVED": "Contact logged.",
+      "SCHEDULED": "Callback scheduled.",
+      "SAVED_ERP_FAILED": "Logged in the CRM, but not saved in the ERP: {reason}",
+      "ERP_ERRORS": {
+        "DISABLED": "follow-up writing is off in the ERP settings",
+        "COMPANY": "unit not allowed to write follow-ups",
+        "NOT_CONCLUDED": "the ERP did not confirm the conclusion",
+        "MISSING_COLUMNS": "this unit's follow-up table is different",
+        "RETORNO": "invalid callback date",
+        "NO_ACCESS": "no access to the ERP"
+      },
+      "FORBIDDEN": "This callback belongs to someone else.",
+      "SAVE_FAILED": "Could not log the contact."
+    },
+    "REACTIVATE": {
+      "SUMMARY": "Clients who have not bought for more than {days} days",
+      "NO_CODE": "You have no ERP code: we cannot tell which clients are yours. Ask the administrator (ERP > Settings).",
+      "EMPTY": "No idle clients. Everyone bought in the period.",
+      "CLIENT": "Client",
+      "LAST": "Last purchase",
+      "TOTAL": "Bought before",
+      "NO_CONTACT": "no chat contact",
+      "DAYS": "{days} days ago",
+      "ORDERS": "{count} orders",
+      "SUBJECT": "Call to reactivate the client"
+    },
+    "NEXT": {
+      "TITLE": "Next action",
+      "HINT_PERSON": "with this person",
+      "HINT_COMPANY": "what to do now with this client",
+      "EMPTY": "Nothing scheduled. Use Schedule to set the next contact.",
+      "CALL_ABOUT": "Call about",
+      "FROM_ERP": "ERP follow-up",
+      "FROM_TASK": "Task of {code}",
+      "FROM_CALLBACK": "Callback",
+      "FROM_CALL": "Missed call",
+      "LATER": "Later:"
+    },
+    "PROGRESS": {
+      "TITLE": "In progress",
+      "HINT_PERSON": "what this person is dealing with",
+      "HINT_COMPANY": "open deals and documents",
+      "EMPTY": "No open deal or document.",
+      "OPEN": "Open"
+    },
+    "RECENT": {
+      "TITLE": "Latest contacts",
+      "HINT_PERSON": "with this person",
+      "HINT_COMPANY": "newest first",
+      "EMPTY": "No contact logged yet.",
+      "CALL": "Call",
+      "CALL_MISSED": "Unanswered call",
+      "LOG": "Log",
+      "FOLLOWUP": "ERP follow-up",
+      "CONVERSATION": "Conversation #{id}",
+      "KINDS": {
+        "CALL": "call",
+        "LOG": "log",
+        "CONVERSATION": "conversation",
+        "FOLLOWUP": "ERP follow-up"
+      }
+    },
+    "PEOPLE": {
+      "SIDEBAR": "People",
+      "SECTION": "Contacts",
+      "TITLE": "People",
+      "NEW": "New person",
+      "FILTERS": {
+        "ALL": "All",
+        "WITH_COMPANY": "With company",
+        "WITHOUT_COMPANY": "Without company",
+        "MINE": "Mine"
+      },
+      "SEARCH": "Search name, phone or e-mail",
+      "ALL_UNITS": "All companies",
+      "LABELS": "Labels",
+      "ONLY_PEOPLE": "People only. Companies are in Contacts > Companies.",
+      "ONLY_PEOPLE_NO_ERP": "People only (WhatsApp groups are left out).",
+      "TOTAL": "{count} people",
+      "EMPTY": "No person found.",
+      "FAILED": "Could not load people.",
+      "NO_COMPANY": "no company",
+      "PAGE": "Page {page} of {pages}",
+      "COLUMNS": {
+        "PERSON": "Person",
+        "PHONE": "Phone",
+        "COMPANY": "Company",
+        "RESPONSIBLE": "Owner",
+        "LAST": "Last conversation"
+      }
+    },
+    "PERSON": {
+      "KIND": "Person",
+      "CREATED": "added on {date}",
+      "CONVERSATION_OPEN": "open conversation on {inbox}",
+      "CONVERSATION_PENDING": "pending conversation on {inbox}",
+      "CONVERSATION_SNOOZED": "snoozed conversation on {inbox}",
+      "CONVERSATION_RESOLVED": "last conversation resolved",
+      "NO_CONVERSATION": "no conversation yet",
+      "DATA": "Contact details",
+      "COPY_HINT": "Click a detail to copy it",
+      "COPIED": "Copied",
+      "PHONE": "Mobile / WhatsApp",
+      "EMAIL": "E-mail",
+      "JOB": "Job title",
+      "COMPANY": "Company",
+      "RESPONSIBLE": "Owner",
+      "LABELS": "Labels",
+      "CITY": "City",
+      "LAST_CONTACT": "Last contact",
+      "OTHER_COMPANIES": "Also linked to:",
+      "FULL_RECORD": "Full Chatwoot record (notes, history, merge, delete)",
+      "NOT_FOUND": "This person no longer exists (maybe merged or deleted).",
+      "FAILED": "Could not open this person right now.",
+      "NO_CONVERSATIONS": "No conversation with this person.",
+      "NO_DEALS": "No open deal with this person.",
+      "TABS": {
+        "SUMMARY": "Summary",
+        "CONVERSATIONS": "Conversations",
+        "CALLS": "Calls and logs",
+        "DEALS": "Deals"
+      },
+      "STATUS": {
+        "OPEN": "Open",
+        "RESOLVED": "Resolved",
+        "PENDING": "Pending",
+        "SNOOZED": "Snoozed"
+      }
+    },
+    "COMPANIES": {
+      "SIDEBAR": "Companies",
+      "TITLE": "Companies",
+      "ALL_UNITS": "All units",
+      "SEARCH": "Search name, trade name, tax ID or city",
+      "HINT": "Showing {count} companies. Search to find the others.",
+      "FOUND": "{count} companies found",
+      "EMPTY": "No company found.",
+      "HAS_PEOPLE": "Has a chat contact",
+      "NO_ERP": "Companies come from the ERP. Turn the integration on in ERP > Settings (or ask for ERP access in your profile).",
+      "COLUMNS": {
+        "COMPANY": "Company",
+        "DOCUMENT": "Tax ID",
+        "CITY": "City",
+        "UNIT": "Unit",
+        "PEOPLE": "People"
+      }
+    },
+    "COMPANY": {
+      "ERP_CODE": "ERP {code}",
+      "BACK_TO": "Back to {name}",
+      "CARD_TITLE": "Company",
+      "LAST_PURCHASE": "Last purchase",
+      "MONTHS_12": "12 months",
+      "PEOPLE": "People",
+      "NONE": "No ERP company",
+      "NONE_HINT": "Link this person to an ERP client in the conversation panel (ERP block) to see the company here.",
+      "NOT_FOUND": "This client was not found in the ERP.",
+      "FAILED": "Could not open the company right now (is the ERP answering?).",
+      "PARTIAL": "Part of the ERP information did not come right now.",
+      "DAYS_AGO": "{days} days ago",
+      "ORDERS": "{count} orders",
+      "IN_PROGRESS_VALUE": "{deals} deals · {docs} documents",
+      "OPEN_TOTAL": "{value} open",
+      "RENTED": "{count} rented",
+      "RENTED_TAG": "Rented",
+      "UNITS": "pcs",
+      "FOR_REFERENCE": "For reference",
+      "PEOPLE_HERE": "People at this company",
+      "NO_PEOPLE": "No chat contact linked to this company.",
+      "BUYS": "What they buy · 12 months",
+      "NO_RANKING": "No purchases in the last 12 months.",
+      "MACHINES": "Machines",
+      "MACHINES_COUNT": "{count} machines",
+      "NO_DOCS": "No open document.",
+      "NO_RENTALS": "No rental contracts or machines.",
+      "DOCUMENT": "Tax ID",
+      "ADDRESS": "Address",
+      "STATS": {
+        "LAST_CONTACT": "Last contact",
+        "LAST_PURCHASE": "Last purchase",
+        "BOUGHT_12M": "Bought in 12 months",
+        "IN_PROGRESS": "In progress",
+        "MACHINES": "Machines"
+      },
+      "TABS": {
+        "SUMMARY": "Summary",
+        "PEOPLE": "People and record",
+        "DOCS": "ERP documents",
+        "RENTALS": "Rentals",
+        "RANKING": "Ranking",
+        "FOLLOWUPS": "Follow-ups"
+      },
+      "RANKING": {
+        "ITEM": "Product or service",
+        "QUANTITY": "Quantity",
+        "TOTAL": "Total",
+        "PRICE": "Price",
+        "LAST": "Last"
+      }
+    },
+    "PANEL": {
+      "EDIT": "Edit",
+      "OPEN": "Open",
+      "OPEN_HINT": "Open the person page",
+      "DEAL": "Deal",
+      "LAST_ACTIVITY": "last contact {date}",
+      "MORE": "More from this conversation"
+    },
+    "SETTINGS": {
+      "WRITE_TITLE": "Write follow-ups to the ERP",
+      "WRITE_HINT": "Off: Log contact saves in the CRM only. On: in the checked units, concluding a follow-up here concludes it in the ERP (like its mobile app) and the next callback becomes a new follow-up there.",
+      "WRITE_ENABLED": "Write follow-ups to the ERP",
+      "COMPANIES": "Allowed units",
+      "COMPANIES_HINT": "Start with one unit (e.g. head office) and check in the ERP before allowing the others.",
+      "REACTIVATE_TITLE": "Reactivate clients",
+      "REACTIVATE_HINT": "CRM > Agenda > Reactivate lists the seller's clients who bought before and have not bought for more days than this.",
+      "REACTIVATE_DAYS": "Days without buying"
     }
   }
 }

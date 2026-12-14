@@ -1787,7 +1787,8 @@
         "TAB_MACHINE": "Máquina e defeito",
         "TAB_TIMELINE": "Linha do tempo",
         "EDIT_PART": "Editar esta parte",
-        "EMPTY_TIMELINE": "Nada na linha do tempo ainda."
+        "EMPTY_TIMELINE": "Nada na linha do tempo ainda.",
+        "TAB_FOLLOWUPS": "Follow-ups"
       },
       "ITEMS_EDIT": {
         "NOTE": "Item novo entra como o app do técnico faz. Os impostos e o total da OS o escritório recalcula ao abrir no Mais Prático.",
@@ -1846,7 +1847,8 @@
       "DIRTY": "Alterações não salvas em {pages}. Salvar grava todas as páginas.",
       "ERRORS": "Confira os campos marcados em vermelho em {pages}.",
       "CLEAN": "Tudo salvo. Salvar grava todas as páginas.",
-      "ORDER_WRITE": "Gravar em OS que já existe"
+      "ORDER_WRITE": "Gravar em OS que já existe",
+      "FOLLOWUPS": "Follow-ups"
     }
   }
 }

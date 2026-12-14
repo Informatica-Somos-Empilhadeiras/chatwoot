@@ -6,8 +6,8 @@ export const VOICE_ROUTE = 'outsider_voice';
 const SECTIONS = [
   { key: 'dashboard', icon: 'i-lucide-layout-dashboard', voice: true },
   { key: 'calls', icon: 'i-lucide-phone-call', voice: true },
-  // Entrega 25
-  { key: 'recordings', icon: 'i-lucide-audio-lines', voice: true },
+  // Entrega 25. Agenda de ligações: ouvir gravações é só do administrador
+  { key: 'recordings', icon: 'i-lucide-audio-lines', voice: true, admin: true },
   // Entrega 26: URA (atendimento automático por voz)
   { key: 'ivr', icon: 'i-lucide-workflow', admin: true },
   { key: 'settings', icon: 'i-lucide-settings-2', admin: true },

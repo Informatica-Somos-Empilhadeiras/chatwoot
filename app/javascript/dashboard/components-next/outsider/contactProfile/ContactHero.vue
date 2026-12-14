@@ -91,9 +91,10 @@ const copyMain = async () => {
   useAlert(t('OUTSIDER_WHATSAPP.PROFILE.COPIED'));
 };
 
+// OUTSIDER (Contatos): o perfil completo é a página da pessoa (Contatos > Pessoas); grupo continua no do Chatwoot
 const openProfile = () => {
   const route = router.resolve({
-    name: 'contacts_edit',
+    name: isGroup.value ? 'contacts_edit' : 'outsider_person',
     params: { accountId: accountId.value, contactId: props.contact.id },
   });
   window.open(route.href, '_blank', 'noopener');
@@ -170,9 +171,7 @@ const visibleActions = computed(() => ACTIONS.value.filter(item => item.show));
           :inbox="inbox"
           :size="112"
         />
-        <h2
-          class="mt-4 mb-0 text-xl font-semibold break-words text-n-slate-12"
-        >
+        <h2 class="mt-4 mb-0 text-xl font-semibold break-words text-n-slate-12">
           {{ contact.name }}
         </h2>
         <span
@@ -210,7 +209,10 @@ const visibleActions = computed(() => ACTIONS.value.filter(item => item.show));
             :data-profile-action="action.key"
             @click="action.run"
           >
-            <span :class="action.icon" class="size-5 text-[#1DAA61] dark:text-[#21C063]" />
+            <span
+              :class="action.icon"
+              class="size-5 text-[#1DAA61] dark:text-[#21C063]"
+            />
             <span class="text-xs font-medium leading-tight">
               {{ action.label }}
             </span>
@@ -272,17 +274,16 @@ const visibleActions = computed(() => ACTIONS.value.filter(item => item.show));
             </span>
           </button>
         </div>
-        <div
-          v-else
-          class="flex gap-2 px-3 pt-1 pb-3 text-xs text-n-slate-10"
-        >
+        <div v-else class="flex gap-2 px-3 pt-1 pb-3 text-xs text-n-slate-10">
           <button
             v-if="documents.length"
             type="button"
             class="underline"
             @click="browserTab = 'docs'"
           >
-            {{ t('OUTSIDER_WHATSAPP.PROFILE.TABS.DOCS') }} ({{ documents.length }})
+            {{ t('OUTSIDER_WHATSAPP.PROFILE.TABS.DOCS') }} ({{
+              documents.length
+            }})
           </button>
           <button
             v-if="linkCount"

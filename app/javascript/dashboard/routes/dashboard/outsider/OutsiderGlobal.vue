@@ -15,6 +15,10 @@ import PhoneFab from './voice/PhoneFab.vue';
 import NovidadesGlobal from './novidades/NovidadesGlobal.vue';
 // CRM: negócio ganho ou perdido com orçamento do ERP pergunta o que fazer com o orçamento (fechar, converter, perder)
 import ErpDealCloseDialog from './crm/components/ErpDealCloseDialog.vue';
+// Agenda: "Registrar este contato" (abre sozinho quando acaba uma ligação feita pela Agenda, pessoa ou negócio) e
+// "Avisar no WhatsApp" (mensagem pronta antes de ligar do número da central)
+import ContactLogDialog from './agenda/ContactLogDialog.vue';
+import WhatsappNoticeDialog from './agenda/WhatsappNoticeDialog.vue';
 import { useAccountBranding } from './branding/useAccountBranding';
 // perfis de acesso: o que o perfil não abre volta para a tela inicial dele (técnico: Meu telefone)
 import { useAccessGuard } from './access/useAccessGuard';
@@ -52,4 +56,6 @@ watch(currentAccountId, id => id && loadErpStatus(id), { immediate: true });
   <PhoneFab />
   <NovidadesGlobal />
   <ErpDealCloseDialog />
+  <ContactLogDialog />
+  <WhatsappNoticeDialog />
 </template>

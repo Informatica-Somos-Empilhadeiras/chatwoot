@@ -1359,9 +1359,9 @@
         "LABEL": "Relatórios do CRM",
         "HINT": "Vendedor vê só os números dos próprios negócios; gestor, os das unidades dele."
       },
-      "REPORTS_TECHNICIANS_ALL": {
-        "LABEL": "Desempenho dos técnicos: todos os vendedores",
-        "HINT": "Vê: o gestor vê os números de todos os vendedores, com a comissão e as metas. Administrador sempre vê."
+      "REPORTS_FULL": {
+        "LABEL": "Relatórios e desempenho completos",
+        "HINT": "Usa: vê e edita os relatórios (Modelos de relatório do ERP e Relatórios do CRM) e vê o desempenho de todos: técnicos, vendedores, comissão e metas. Não vê: cada um vê só os próprios números. Administrador sempre vê."
       }
     },
     "PROFILES": {

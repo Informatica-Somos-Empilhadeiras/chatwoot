@@ -7,7 +7,8 @@ export const CRM_ROUTE = 'outsider_crm';
 
 const SECTIONS = [
   { key: 'opportunities', icon: 'i-lucide-kanban' },
-  { key: 'tasks', icon: 'i-lucide-list-checks' },
+  // OUTSIDER (Agenda): a chave continua 'tasks' (rota crm/tasks e lembretes); o nome na tela é Agenda
+  { key: 'tasks', icon: 'i-lucide-calendar-clock' },
   { key: 'proposals', icon: 'i-lucide-file-text' },
   { key: 'catalog', icon: 'i-lucide-package' },
   { key: 'goals', icon: 'i-lucide-target' },

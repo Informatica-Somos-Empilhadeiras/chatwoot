@@ -9,6 +9,8 @@ export const SETTINGS_PAGES = [
   { name: 'cfg-os', key: 'ORDERS', icon: 'i-lucide-wrench' },
   { name: 'cfg-orcamentos', key: 'QUOTES', icon: 'i-lucide-file-text' },
   { name: 'cfg-clientes', key: 'CLIENTS', icon: 'i-lucide-user-plus' },
+  // OUTSIDER (Agenda): follow-ups do Mais Prático (gravar no ERP e Reativar)
+  { name: 'cfg-followups', key: 'FOLLOWUPS', icon: 'i-lucide-phone-forwarded' },
   { name: 'cfg-mensagens', key: 'MESSAGES', icon: 'i-lucide-send' },
   { name: 'cfg-nextcloud', key: 'NEXTCLOUD', icon: 'i-lucide-cloud' },
 ];
@@ -47,6 +49,11 @@ const FIELDS = {
     'order_companies',
   ],
   'cfg-clientes': ['client_write_enabled'],
+  'cfg-followups': [
+    'followup_write_enabled',
+    'followup_companies',
+    'reactivate_days',
+  ],
 };
 const MESSAGE_FIELD =
   /^(quote_email_|quote_reply_to|quote_whatsapp_|os_email_|os_whatsapp_|nf_|contract_|machine_)/;

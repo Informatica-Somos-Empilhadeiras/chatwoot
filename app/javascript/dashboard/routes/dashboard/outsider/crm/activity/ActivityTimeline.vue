@@ -46,6 +46,8 @@ const KIND_ICONS = {
   automation: 'i-lucide-bot',
   proposal: 'i-lucide-file-text',
   call: 'i-lucide-phone',
+  // OUTSIDER (Agenda): "Registrar este contato"
+  contact_logged: 'i-lucide-notebook-pen',
 };
 
 // proposta ligada ao negócio: criada, ligada depois, enviada (marcada ou mandada por WhatsApp ou
@@ -361,6 +363,25 @@ const detail = item => {
       .filter(Boolean)
       .join(' · ');
   }
+  // OUTSIDER (Agenda): o resultado, o que foi feito no ERP e o próximo retorno
+  if (item.kind === 'contact_logged') {
+    return [
+      meta.result &&
+        t(`OUTSIDER_AGENDA.RESULTS.${String(meta.result).toUpperCase()}`),
+      ['concluded', 'created'].includes(meta.erp_status) &&
+        t('OUTSIDER_AGENDA.TIMELINE.ERP_DONE', {
+          origem: meta.origem || '',
+          number: meta.numero || '',
+        }),
+      meta.erp_status === 'failed' && t('OUTSIDER_AGENDA.TIMELINE.ERP_FAILED'),
+      meta.next_at &&
+        t('OUTSIDER_AGENDA.TIMELINE.NEXT', {
+          date: formatDateTime(meta.next_at, t),
+        }),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  }
   if (item.kind === 'task_created' && meta.due_at) {
     const due = formatDateTime(meta.due_at, t);
     return meta.assignee
@@ -460,6 +481,12 @@ onMounted(() => load());
           <p
             v-else-if="FORWARD_KINDS.includes(item.kind) && item.body"
             class="px-3 py-2 mb-0 text-sm break-words whitespace-pre-wrap rounded-lg bg-n-amber-2 text-n-slate-12"
+          >
+            {{ item.body }}
+          </p>
+          <p
+            v-else-if="item.kind === 'contact_logged' && item.body"
+            class="px-3 py-2 mb-0 text-sm break-words whitespace-pre-wrap rounded-lg bg-n-teal-2 text-n-slate-12"
           >
             {{ item.body }}
           </p>

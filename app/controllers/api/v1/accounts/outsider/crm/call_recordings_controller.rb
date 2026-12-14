@@ -4,6 +4,8 @@
 class Api::V1::Accounts::Outsider::Crm::CallRecordingsController < Api::V1::Accounts::Outsider::Crm::BaseController
   PER_PAGE = 50
 
+  # OUTSIDER (Agenda): ouvir, baixar e encaminhar gravações é só do administrador (decisão de 14/12/2026)
+  before_action :ensure_administrator
   before_action :fetch_call, only: [:forward_options, :forward]
 
   def index
@@ -80,5 +82,9 @@ class Api::V1::Accounts::Outsider::Crm::CallRecordingsController < Api::V1::Acco
       recording_url: rails_blob_path(call.recording, only_path: true), byte_size: blob.byte_size,
       expires_on: (call.started_at.in_time_zone(settings.time_zone) + settings.recording_days.days).to_date
     )
+  end
+
+  def ensure_administrator
+    render json: { error: 'recordings_admin_only' }, status: :forbidden unless Current.account_user.administrator?
   end
 end

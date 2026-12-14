@@ -1787,7 +1787,8 @@
         "TAB_MACHINE": "Machine and defect",
         "TAB_TIMELINE": "Timeline",
         "EDIT_PART": "Edit this part",
-        "EMPTY_TIMELINE": "Nothing on the timeline yet."
+        "EMPTY_TIMELINE": "Nothing on the timeline yet.",
+        "TAB_FOLLOWUPS": "Follow-ups"
       },
       "ITEMS_EDIT": {
         "NOTE": "New items go in the way the technician app adds them. The office recalculates taxes and the order total when it opens the order in Mais Prático.",
@@ -1846,7 +1847,8 @@
       "DIRTY": "Unsaved changes in {pages}. Save stores every page.",
       "ERRORS": "Check the fields marked in red in {pages}.",
       "CLEAN": "All saved. Save stores every page.",
-      "ORDER_WRITE": "Write to an existing service order"
+      "ORDER_WRITE": "Write to an existing service order",
+      "FOLLOWUPS": "Follow-ups"
     }
   }
 }

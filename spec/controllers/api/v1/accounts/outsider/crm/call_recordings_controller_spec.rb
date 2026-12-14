@@ -36,46 +36,53 @@ RSpec.describe 'Outsider voice recordings', type: :request do
     response.parsed_body
   end
 
-  it 'lists the recorded calls of the month that the person can see, with the date they will be deleted' do
+  # OUTSIDER (Agenda): ouvir, baixar e encaminhar é só do administrador
+  it 'lists the recorded calls of the month to the administrator, with the date they will be deleted' do
     mine = recorded_call(seller)
     recorded_call(colleague)
     Outsider::Voice::Call.create!(account_id: account.id, linkedid: 'sem', direction: :outbound, status: :answered, user_id: seller.id,
                                   from_number: '6232345678', to_number: '62999990000', started_at: 1.hour.ago)
 
-    body = request_as(:get, seller, '', month: '2026-10')
+    body = request_as(:get, admin, '', month: '2026-10')
 
-    expect(body['payload'].pluck('id')).to eq([mine.id])
-    expect(body['payload'].first).to include('contact_name' => 'Ana Compras', 'byte_size' => 4, 'expires_on' => '2027-10-27')
-    expect(body['meta']).to include('total' => 1, 'days' => 365, 'bytes' => 4)
-    expect(request_as(:get, admin, '', month: '2026-10')['meta']['total']).to eq(2)
+    expect(body['payload'].pluck('id')).to include(mine.id)
+    expect(body['payload'].find { |row| row['id'] == mine.id }).to include('contact_name' => 'Ana Compras', 'byte_size' => 4,
+                                                                           'expires_on' => '2027-10-27')
+    expect(body['meta']).to include('total' => 2, 'days' => 365, 'bytes' => 8)
     expect(request_as(:get, admin, '', month: '2026-10', q: 'Ana')['meta']['total']).to eq(2)
     expect(request_as(:get, admin, '', month: '2026-09')['meta']['total']).to eq(0)
   end
 
+  it 'refuses recordings to everybody but the administrator' do
+    call = recorded_call(seller)
+    expect(request_as(:get, seller, '', month: '2026-10')['error']).to eq('recordings_admin_only')
+    expect(response).to have_http_status(:forbidden)
+    request_as(:get, seller, "/#{call.id}/forward")
+    expect(response).to have_http_status(:forbidden)
+  end
+
   it 'forwards the recording by WhatsApp pointing to the same file' do
     call = recorded_call(seller)
+    create(:inbox_member, user: admin, inbox: inbox)
 
-    options = request_as(:get, seller, "/#{call.id}/forward")
+    options = request_as(:get, admin, "/#{call.id}/forward")
     expect(options['contacts'].pluck('id')).to eq([contact.id])
     expect(options['inboxes']['whatsapp'].pluck('id')).to eq([inbox.id])
 
-    body = request_as(:post, seller, "/#{call.id}/forward", channel: 'whatsapp', contact_id: contact.id, inbox_id: inbox.id,
-                                                            message: 'Segue a gravação')
+    body = request_as(:post, admin, "/#{call.id}/forward", channel: 'whatsapp', contact_id: contact.id, inbox_id: inbox.id,
+                                                           message: 'Segue a gravação')
     expect(response).to have_http_status(:created)
     message = Conversation.find_by(display_id: body['conversation_id'], account_id: account.id).messages.last
     expect(message.content).to eq('Segue a gravação')
     expect(message.attachments.first.file.blob).to eq(call.recording.blob)
   end
 
-  it 'refuses to forward to a contact without phone, or a call the person cannot see' do
+  it 'refuses to forward to a contact without phone' do
     call = recorded_call(seller)
     no_phone = create(:contact, account: account, name: 'Sem Telefone', email: 'x@cliente.test')
 
-    body = request_as(:post, seller, "/#{call.id}/forward", channel: 'whatsapp', contact_id: no_phone.id, inbox_id: inbox.id)
+    body = request_as(:post, admin, "/#{call.id}/forward", channel: 'whatsapp', contact_id: no_phone.id, inbox_id: inbox.id)
     expect(response).to have_http_status(:unprocessable_entity)
     expect(body['error']).to eq('no_phone')
-
-    request_as(:get, colleague, "/#{call.id}/forward")
-    expect(response).to have_http_status(:not_found)
   end
 end

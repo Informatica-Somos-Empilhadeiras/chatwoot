@@ -2,9 +2,13 @@
 // OUTSIDER: aba Ligações do negócio (Entrega 26): as ligações vinculadas a ele, de qualquer vendedor, com a gravação
 // e o recado da URA para ouvir ali mesmo e por onde o cliente passou na URA. Ligar daqui já vincula a ligação ao
 // negócio. Atualiza sozinha a cada ligação.
+// OUTSIDER (Agenda): o resultado registrado de cada ligação ("Registrar este contato") e "Registrar resultado" na que
+// ficou sem; ouvir e baixar a gravação só para o administrador (os outros veem o cadeado "Gravada").
 import { ref, computed, watch, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import VoiceAPI from 'dashboard/api/outsider/voice';
+import AgendaAPI from 'dashboard/api/outsider/agenda';
+import { contactLog, openContactLog } from '../../agenda/contactLog';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import LoadError from './LoadError.vue';
@@ -30,20 +34,52 @@ const STATUS_COLORS = {
 };
 
 const calls = ref([]);
+// registros do "Registrar este contato" do negócio, por ligação
+const logs = ref({});
 const isLoading = ref(true);
 const loadError = ref('');
 // { id, kind: 'recording' | 'voicemail' } tocando
 const playing = ref(null);
 
 const recorded = computed(
-  () => calls.value.filter(call => call.recording_url).length
+  () => calls.value.filter(call => call.recorded || call.recording_url).length
 );
+
+const loadLogs = async () => {
+  try {
+    const { data } = await AgendaAPI.contactLogs({
+      opportunity_id: props.opportunity.id,
+    });
+    logs.value = Object.fromEntries(
+      data.payload.filter(log => log.call_id).map(log => [log.call_id, log])
+    );
+  } catch {
+    logs.value = {};
+  }
+};
+
+const register = call =>
+  openContactLog({
+    contact: props.opportunity.contact || null,
+    opportunity: {
+      id: props.opportunity.id,
+      code: props.opportunity.code,
+      title: props.opportunity.title,
+    },
+    callId: call.id,
+    call: {
+      number: call.customer_number,
+      answered: call.status === 'answered',
+      talkSeconds: call.talk_seconds || 0,
+    },
+  });
 
 const load = async () => {
   try {
     const { data } = await VoiceAPI.getOpportunityCalls(props.opportunity.id);
     calls.value = data.payload;
     loadError.value = '';
+    loadLogs();
   } catch (error) {
     loadError.value = errorMessage(t, error);
   } finally {
@@ -60,6 +96,8 @@ const toggle = (call, kind) => {
 
 const urlOf = call =>
   playing.value?.kind === 'voicemail' ? call.voicemail_url : call.recording_url;
+
+watch(() => contactLog.version, loadLogs);
 
 useCrmChanges(changes => {
   if (changes.some(({ kind }) => ['call', 'reconnected'].includes(kind))) {
@@ -136,7 +174,34 @@ onMounted(load);
               · {{ formatDuration(call.talk_seconds) }}
             </template>
           </span>
+          <span
+            v-if="logs[call.id]"
+            class="px-2 py-0.5 text-xs rounded-md bg-n-teal-3 text-n-teal-11"
+          >
+            {{
+              t(
+                `OUTSIDER_AGENDA.RESULTS.${String(logs[call.id].result).toUpperCase()}`
+              )
+            }}
+          </span>
           <span class="flex gap-1.5 ltr:ml-auto rtl:mr-auto">
+            <span
+              v-if="call.recorded && !call.recording_url"
+              class="flex items-center gap-1 px-1.5 py-0.5 text-xs rounded-md bg-n-alpha-2 text-n-slate-10"
+              :title="t('OUTSIDER_AGENDA.CALLS.RECORDED_LOCK')"
+            >
+              <Icon icon="i-lucide-lock" class="size-3" />
+              {{ t('OUTSIDER_AGENDA.CALLS.RECORDED') }}
+            </span>
+            <button
+              v-if="!logs[call.id] && call.direction !== 'internal'"
+              type="button"
+              class="flex items-center gap-1 px-1.5 py-0.5 text-xs rounded-md bg-n-alpha-2 text-n-slate-11 hover:text-n-slate-12"
+              @click="register(call)"
+            >
+              <Icon icon="i-lucide-notebook-pen" class="size-3.5" />
+              {{ t('OUTSIDER_AGENDA.CALLS.REGISTER') }}
+            </button>
             <button
               v-for="kind in ['recording', 'voicemail']"
               v-show="call[`${kind}_url`]"
@@ -167,6 +232,20 @@ onMounted(load);
             </button>
           </span>
         </div>
+        <p
+          v-if="logs[call.id]?.note || logs[call.id]?.next_at"
+          class="mb-0 text-xs text-n-slate-12"
+        >
+          {{ logs[call.id].note }}
+          <span v-if="logs[call.id].next_at" class="text-n-slate-11">
+            ·
+            {{
+              t('OUTSIDER_AGENDA.CALLS.NEXT', {
+                date: formatDateTime(logs[call.id].next_at, t),
+              })
+            }}
+          </span>
+        </p>
         <IvrTrail v-if="call.ivr" :ivr="call.ivr" />
         <div v-if="playing?.id === call.id" class="flex items-center gap-2">
           <audio

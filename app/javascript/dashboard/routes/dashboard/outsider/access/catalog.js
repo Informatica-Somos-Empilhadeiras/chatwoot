@@ -15,7 +15,8 @@ export const SCREEN_PATHS = [
       '(dashboard|conversations|inbox|inbox-view|label|team|custom_view|mentions|unattended|participating|search)(/|$)'
     ),
   ],
-  ['contacts', path('(contacts|companies)(/|$)')],
+  // OUTSIDER (Agenda): + Contatos > Pessoas e Empresas (contatos/pessoas, contatos/empresas)
+  ['contacts', path('(contacts|companies|contatos)(/|$)')],
   ['whatsapp_status', path('whatsapp-status(/|$)')],
   // os aplicativos da Microsoft (Outlook, OneDrive, Agenda) seguem a permissão do Teams
   ['teams', path('(teams|apps/microsoft)(/|$)')],
@@ -41,7 +42,7 @@ export const HOME_ROUTES = {
   crm: 'outsider_crm',
   teams: 'outsider_teams',
   voice_panel: 'outsider_voice',
-  contacts: 'contacts_dashboard_index',
+  contacts: 'outsider_people',
 };
 
 export const GROUPS = [

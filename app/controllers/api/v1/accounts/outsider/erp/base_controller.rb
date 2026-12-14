@@ -31,6 +31,9 @@ class Api::V1::Accounts::Outsider::Erp::BaseController < Api::V1::Accounts::Base
     render json: { error: 'erp_admin_only' }, status: :forbidden unless Current.account_user.administrator?
   end
 
+  # OUTSIDER (Agenda): Modelos de relatório: administrador ou quem usa "Relatórios e desempenho completos" no perfil
+  def ensure_template_editor = allows_screen?('reports_full', 'use') || ensure_erp_admin
+
   def contact
     @contact ||= Current.account.contacts.find(params.require(:contact_id))
   end

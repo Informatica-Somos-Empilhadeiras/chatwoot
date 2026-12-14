@@ -34,7 +34,18 @@ class Outsider::Access::Resolver
     return Catalog.levels(screen).max_by { |item| Catalog.rank(item) } || 'none' if administrator?
     return 'none' if Catalog.admin_only?(screen) || admin_only_screens.include?(screen)
 
-    profile ? profile.level(screen) : Catalog.default_level('agent', screen)
+    implied(screen, profile ? profile.level(screen) : Catalog.default_level('agent', screen))
+  end
+
+  # OUTSIDER (Agenda): linha que liga outras junto (Catalog::IMPLIED, ex.: "Relatórios e desempenho completos")
+  def implied(screen, level)
+    Catalog::IMPLIED.each do |source, targets|
+      target = targets[screen]
+      next unless target && Catalog.rank(target) > Catalog.rank(level)
+
+      level = target if Catalog.rank(own_level(source)) >= Catalog.rank('use')
+    end
+    level
   end
 
   def allows?(screen, at_least = 'view')

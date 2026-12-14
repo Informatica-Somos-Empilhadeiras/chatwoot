@@ -27,6 +27,7 @@ import { teamsSidebarItems } from 'dashboard/routes/dashboard/outsider/teams/sid
 import { erpSidebarItems } from 'dashboard/routes/dashboard/outsider/erp/sidebar'; // OUTSIDER: Ordens de serviço do ERP
 import { outsiderSettingsItems } from 'dashboard/routes/dashboard/outsider/settings/sidebar'; // OUTSIDER: Aparência e bot
 import { novidadesSidebarItems } from 'dashboard/routes/dashboard/outsider/novidades/sidebar'; // OUTSIDER: Novidades
+import { contactsChildren } from 'dashboard/routes/dashboard/outsider/contacts/sidebar'; // OUTSIDER: Contatos > Pessoas e Empresas
 import OutsiderMobileTabbar from 'dashboard/routes/dashboard/outsider/responsive/MobileTabbar.vue'; // OUTSIDER: barra de baixo no celular
 import OutsiderDesktopNav from 'dashboard/routes/dashboard/outsider/navigation/desktop/DesktopNav.vue'; // OUTSIDER: menu do computador
 import ComposeConversation from 'dashboard/components-next/NewConversation/ComposeConversation.vue';
@@ -591,7 +592,8 @@ const menuItems = computed(() => {
       name: 'Contacts',
       label: t('SIDEBAR.CONTACTS'),
       icon: 'i-lucide-contact',
-      children: [
+      // OUTSIDER: Pessoas e Empresas no lugar de "Todos os contatos" e "Ativos"
+      children: contactsChildren(t, accountScopedRoute, [
         {
           name: 'All Contacts',
           label: t('SIDEBAR.ALL_CONTACTS'),
@@ -652,7 +654,7 @@ const menuItems = computed(() => {
             ],
           })),
         },
-      ],
+      ]),
     },
     {
       name: 'Companies',

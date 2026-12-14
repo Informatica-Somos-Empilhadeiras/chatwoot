@@ -25,6 +25,7 @@ import SettingsReading from '../settings/SettingsReading.vue';
 import SettingsOrders from '../settings/SettingsOrders.vue';
 import SettingsQuotes from '../settings/SettingsQuotes.vue';
 import SettingsClients from '../settings/SettingsClients.vue';
+import SettingsFollowups from '../settings/SettingsFollowups.vue';
 import SettingsMessages from '../settings/SettingsMessages.vue';
 import SettingsNextcloud from '../settings/SettingsNextcloud.vue';
 
@@ -93,6 +94,7 @@ const fill = data => {
     user_erp_ids: { ...(data.settings.user_erp_ids || {}) },
     company_names: { ...(data.settings.company_names || {}) },
     order_companies: [...(data.settings.order_companies || [])],
+    followup_companies: [...(data.settings.followup_companies || [])],
   };
   people.value = data.people || [];
   quoteLists.value = data.quote_lists || {};
@@ -248,6 +250,7 @@ const PAGE_COMPONENTS = {
   'cfg-os': SettingsOrders,
   'cfg-orcamentos': SettingsQuotes,
   'cfg-clientes': SettingsClients,
+  'cfg-followups': SettingsFollowups,
   'cfg-mensagens': SettingsMessages,
   'cfg-nextcloud': SettingsNextcloud,
 };

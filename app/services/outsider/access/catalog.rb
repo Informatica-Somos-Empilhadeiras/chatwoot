@@ -57,11 +57,13 @@ module Outsider::Access::Catalog
     # agente e técnico: o administrador libera no perfil de quem precisa (comissão é informação sensível).
     { key: 'reports', group: 'relatorios', levels: %w[none view], agent: 'none', technician: 'none', parent: 'erp' },
     { key: 'reports_technicians', group: 'relatorios', levels: %w[none view], agent: 'none', technician: 'none', parent: 'reports' },
-    # sem esta linha, quem vê o Desempenho dos técnicos vê só os pedidos e OS em que é o vendedor; com ela (gestor), os de todos
-    # (inherit: false: perfil que ainda não escolheu esta linha começa fechado, não copia a linha mãe)
-    { key: 'reports_technicians_all', group: 'relatorios', levels: %w[none view], agent: 'none', technician: 'none',
-      parent: 'reports_technicians', inherit: false }
+    # OUTSIDER (Agenda): "Relatórios e desempenho completos" (no lugar da antiga "todos os vendedores"): quem usa vê e edita os
+    # relatórios (Modelos de relatório do ERP e Relatórios do CRM) e vê o desempenho de todos (técnicos, vendedores,
+    # comissão e metas). Liga sozinha as linhas de relatório (IMPLIED), sem passar da tela mãe. Fechada para agente e técnico.
+    { key: 'reports_full', group: 'relatorios', levels: %w[none use], agent: 'none', technician: 'none' }
   ].freeze
+  # tela => o que ela libera junto quando está em "Usa" (o nível de cada uma continua preso à tela mãe)
+  IMPLIED = { 'reports_full' => { 'reports' => 'view', 'reports_technicians' => 'view', 'crm_reports' => 'view', 'crm_goals' => 'view' } }.freeze
   BY_KEY = SCREENS.index_by { |screen| screen[:key] }.freeze
   KEYS = BY_KEY.keys.freeze
 
@@ -79,8 +81,8 @@ module Outsider::Access::Catalog
     [%r{\Aapi/v1/accounts/outsider/crm/}, 'crm'],
     [%r{\Aapi/v1/accounts/(conversations|search)(/|\z)}, 'conversations'],
     [%r{\Aapi/v1/accounts/outsider/(conversation_searches|message_searches|conversation_histories|message_forwards|whatsapp_messages|
-         contact_cards|locations|transfer_requests|stickers|sticker_packs)\z}x, 'conversations'],
-    [%r{\Aapi/v1/accounts/(contacts|companies)(/|\z)}, 'contacts'],
+         contact_cards|locations|transfer_requests|stickers|sticker_packs|contact_conversations)\z}x, 'conversations'],
+    [%r{\Aapi/v1/accounts/(contacts|companies|outsider/people)(/|\z)}, 'contacts'], # OUTSIDER (Agenda): + Contatos > Pessoas
     [%r{\Aapi/v1/accounts/outsider/whatsapp_statuses\z}, 'whatsapp_status'],
     [%r{\Aapi/v1/accounts/outsider/teams_}, 'teams'],
     [%r{\Aapi/v1/accounts/outsider/apps/microsoft_}, 'teams'], # Outlook e OneDrive seguem o Teams

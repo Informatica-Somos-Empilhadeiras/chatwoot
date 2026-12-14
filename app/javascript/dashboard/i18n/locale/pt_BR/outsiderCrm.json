@@ -6,7 +6,7 @@
     "TABS": {
       "OPPORTUNITIES": "Negócios",
       "SETTINGS": "Configurações",
-      "TASKS": "Tarefas",
+      "TASKS": "Agenda",
       "REPORTS": "Relatórios",
       "GOALS": "Metas",
       "PROPOSALS": "Propostas",
@@ -706,7 +706,8 @@
       "RULE_PROPOSAL": "Proposta {number}",
       "AUTOMATION_ERP_QUOTE_WON": "Ganho sozinho: o orçamento {number} ficou {status} no ERP",
       "AUTOMATION_ERP_QUOTE_LOST": "Perdido sozinho: o orçamento {number} ficou {status} no ERP",
-      "AUTOMATION_ERP_QUOTE_REOPENED": "Reaberto sozinho: o orçamento {number} voltou para {status} no ERP"
+      "AUTOMATION_ERP_QUOTE_REOPENED": "Reaberto sozinho: o orçamento {number} voltou para {status} no ERP",
+      "CONTACT_LOGGED": "{name} registrou um contato"
     },
     "AUDIT": {
       "HINT": "Toda alteração do negócio e das tarefas, com quem fez e quando.",
@@ -1846,6 +1847,408 @@
       "APPLY_CANCEL": "Marcar CANCELADO",
       "DONE": "Orçamento {number} marcado como {status} no ERP.",
       "SYNC_NOTE": "Se o orçamento mudar no Mais Prático (fechado, perdido ou cancelado), o negócio acompanha sozinho em até 5 minutos."
+    }
+  },
+  "OUTSIDER_AGENDA": {
+    "LATE": "Atrasado",
+    "YOU": "Você",
+    "SCHEDULE": "Agendar retorno",
+    "ERP_DOWN": "O ERP não respondeu agora. O resto da tela continua valendo.",
+    "NO_ERP_CODE": "Sem código do ERP para você: os follow-ups do ERP não entram. Peça ao administrador (ERP > Configurações).",
+    "VIEWS": {
+      "OVERDUE": "Atrasadas",
+      "TODAY": "Hoje",
+      "WEEK": "7 dias",
+      "OPEN": "Abertas",
+      "REACTIVATE": "Reativar",
+      "DONE": "Concluídas"
+    },
+    "FILTERS": {
+      "MINE": "Minhas",
+      "ALL": "Todos",
+      "WHO": "De quem",
+      "SOURCE": "Origem",
+      "SEARCH": "Buscar cliente, documento ou assunto",
+      "SOURCES": {
+        "ALL": "Tudo",
+        "TASK": "Tarefas do CRM",
+        "ERP": "Follow-ups do ERP",
+        "CALLBACK": "Retornos",
+        "CALL": "Ligações perdidas"
+      }
+    },
+    "SUMMARY": {
+      "TOTAL": "{count} para fazer",
+      "MISSED": "{count} ligações perdidas",
+      "UPDATED": "atualizado às {time}"
+    },
+    "EMPTY": {
+      "OVERDUE": "Nada atrasado. Bom trabalho!",
+      "TODAY": "Nada marcado para hoje.",
+      "WEEK": "Nada marcado para os próximos 7 dias.",
+      "OPEN": "Nenhum retorno em aberto.",
+      "DONE": "Nada concluído nos últimos 30 dias."
+    },
+    "COLUMNS": {
+      "WHEN": "Quando",
+      "DONE": "Feito em",
+      "CLIENT": "Cliente e assunto",
+      "RESPONSIBLE": "Responsável"
+    },
+    "BADGE": {
+      "TASK": "Tarefa {code}",
+      "MISSED": "Ligação perdida",
+      "CALLBACK": "Retorno"
+    },
+    "SOURCE": {
+      "TASK": "CRM",
+      "ERP": "ERP",
+      "CALLBACK": "Retorno",
+      "CALL": "Telefonia",
+      "LOG": "Registro",
+      "CALL_TITLE": "Retornar ligação perdida",
+      "CALLBACK_TITLE": "Retornar o contato"
+    },
+    "RESULTS": {
+      "ANSWERED": "Falou com o cliente",
+      "NO_ANSWER": "Não atendeu",
+      "VOICEMAIL": "Caixa postal",
+      "CALLBACK": "Pediu para retornar",
+      "NOT_INTERESTED": "Sem interesse",
+      "WRONG_NUMBER": "Número errado",
+      "BUSY": "Ocupado",
+      "WHATSAPP": "Falou pelo WhatsApp",
+      "VISIT": "Visita",
+      "SCHEDULED": "Retorno agendado",
+      "OTHER": "Outro"
+    },
+    "DOC": {
+      "QUOTES": "Orçamento {number}",
+      "ORDERS": "OS {number}",
+      "SALES": "Pedido {number}",
+      "CONTRACTS": "Contrato {number}",
+      "RENTAL_INVOICES": "Fatura {number}",
+      "OTHER": "Documento {number}"
+    },
+    "ACTIONS": {
+      "CALL": "Ligar",
+      "WHATSAPP": "WhatsApp",
+      "OPEN_DOC": "Abrir documento",
+      "COMPANY": "Empresa",
+      "OPEN_DEAL": "Abrir negócio",
+      "REGISTER": "Registrar",
+      "PERSON": "Ver contato",
+      "SEE_COMPANY": "Ver empresa",
+      "NOTICE": "Avisar no WhatsApp",
+      "OPEN_CONVERSATION": "Abrir conversa",
+      "EDIT_CONTACT": "Editar contato"
+    },
+    "DETAIL": {
+      "CLOSE": "Fechar",
+      "WHEN": "Quando",
+      "RESPONSIBLE": "Responsável",
+      "SINCE": "Aberto desde",
+      "DEAL": "Negócio",
+      "CONTACT": "Contato",
+      "NO_CONTACT": "Este cliente do ERP ainda não tem contato no chat. Ligue pelo telefone do cadastro ou ligue a pessoa ao cliente no painel da conversa.",
+      "FOLLOWUPS_PROCESS": "Follow-ups de todo o processo",
+      "FOLLOWUPS_DOC": "Follow-ups deste documento",
+      "WHOLE": "Todo o processo",
+      "ERP_HINT": "Os follow-ups vêm do ERP (Mais Prático). Registrar aqui conclui o follow-up no ERP só quando a gravação está ligada para a unidade."
+    },
+    "FOLLOWUPS": {
+      "ITEM": "{status}",
+      "EMPTY": "Nenhum follow-up no ERP.",
+      "FAILED": "Não deu para ler os follow-ups do ERP agora.",
+      "ERP_TAB_HINT": "Mesmos follow-ups da tela Agenda de Ligações do Mais Prático."
+    },
+    "DEAL": {
+      "TITLE": "Follow-ups do ERP deste negócio",
+      "HINT_ON": "Registrar aqui também conclui o follow-up no ERP.",
+      "HINT_OFF": "Gravação no ERP desligada: o registro fica só no CRM."
+    },
+    "CALLS": {
+      "RECORDED": "Gravada",
+      "RECORDED_LOCK": "Só o administrador ouve as gravações.",
+      "REGISTER": "Registrar resultado",
+      "NEXT": "Próximo retorno: {date}"
+    },
+    "TIMELINE": {
+      "ERP_DONE": "gravado no ERP",
+      "ERP_FAILED": "não gravou no ERP",
+      "NEXT": "próximo retorno {date}"
+    },
+    "CONVERSATION": {
+      "OPENED": "Conversa aberta.",
+      "REOPENED": "A conversa estava resolvida e foi reaberta.",
+      "CREATED": "Não havia conversa: uma nova foi criada.",
+      "NO_INBOX": "Nenhuma caixa de entrada de WhatsApp para abrir a conversa com este contato.",
+      "FAILED": "Não deu para abrir a conversa."
+    },
+    "NOTICE": {
+      "TITLE": "Avisar no WhatsApp antes de ligar",
+      "DESCRIPTION": "Vai para {name} ({phone}) pela conversa do WhatsApp. Confira o texto antes de enviar.",
+      "TEXT": "Oi {name}, aqui é {user} da Somos. Vou te ligar agora do número {number}, pode atender?",
+      "TEXT_NO_NUMBER": "Oi {name}, aqui é {user} da Somos. Vou te ligar agora, pode atender?",
+      "HINT": "A ligação sai por um número diferente do WhatsApp. O aviso ajuda o cliente a atender.",
+      "SEND": "Enviar no WhatsApp",
+      "SENT": "Aviso enviado.",
+      "FAILED": "Não deu para enviar o aviso."
+    },
+    "LOG": {
+      "TITLE": "Registrar este contato",
+      "TITLE_SCHEDULE": "Agendar retorno",
+      "CALL_LINE": "Ligação com {who} · {time}",
+      "CALL_NOT_ANSWERED": "Ligação para {who} · não atendeu",
+      "WITH": "com {name}",
+      "ERP_OPEN_SINCE": "follow-up aberto no ERP desde {date}",
+      "DEAL_REF": "negócio {code}",
+      "GOES_ERP": "Vai para: ERP (conclui o follow-up) e linha do tempo",
+      "GOES_ERP_NEXT": "Vai para: ERP (conclui e cria o próximo follow-up) e linha do tempo",
+      "GOES_DEAL": "Vai para: linha do tempo do negócio {code}",
+      "GOES_CONTACT": "Vai para: histórico do contato e Agenda",
+      "SCHEDULE": "Agendar",
+      "CONFIRM": "Registrar",
+      "CONFIRM_NEXT": "Registrar e agendar",
+      "NEXT_D1": "Amanhã",
+      "NEXT_D2": "Em 2 dias",
+      "NEXT_D3": "Em 3 dias",
+      "NEXT_D7": "Em 1 semana",
+      "NEXT_NONE": "Sem retorno",
+      "WHO": "Com quem",
+      "WHO_PLACEHOLDER": "Buscar pessoa por nome ou telefone",
+      "HOW": "Como foi",
+      "SUBJECT": "Assunto",
+      "SUBJECT_PLACEHOLDER": "Ex.: confirmar a visita do técnico",
+      "NOTE": "O que foi conversado",
+      "NOTE_PLACEHOLDER": "Ex.: vai aprovar depois da visita do técnico",
+      "DEAL": "Negócio",
+      "NO_DEAL": "Sem negócio",
+      "NEXT": "Próximo retorno",
+      "DATE": "Data",
+      "TIME": "Hora",
+      "ASSIGNEE": "Responsável",
+      "CONCLUDE_ERP": "Concluir o follow-up no ERP",
+      "CONCLUDE_ERP_NEXT": "Concluir no ERP e criar o próximo para {date}",
+      "CONCLUDE_ERP_HINT": "Grava no Mais Prático como o app do celular. Só aparece com a gravação ligada para a unidade.",
+      "LATER": "Agora não",
+      "SAVED": "Contato registrado.",
+      "SCHEDULED": "Retorno agendado.",
+      "SAVED_ERP_FAILED": "Registrado no CRM, mas não gravou no ERP: {reason}",
+      "ERP_ERRORS": {
+        "DISABLED": "gravação de follow-ups desligada nas Configurações do ERP",
+        "COMPANY": "unidade não liberada para gravar follow-ups",
+        "NOT_CONCLUDED": "o ERP não confirmou a conclusão",
+        "MISSING_COLUMNS": "a tabela de follow-ups desta unidade é diferente",
+        "RETORNO": "data do retorno inválida",
+        "NO_ACCESS": "sem acesso ao ERP"
+      },
+      "FORBIDDEN": "Esse retorno é de outra pessoa.",
+      "SAVE_FAILED": "Não deu para registrar o contato."
+    },
+    "REACTIVATE": {
+      "SUMMARY": "Clientes que não compram há mais de {days} dias",
+      "NO_CODE": "Sem código do ERP para você: não dá para saber quais clientes são seus. Peça ao administrador (ERP > Configurações).",
+      "EMPTY": "Nenhum cliente parado. Todos compraram no período.",
+      "CLIENT": "Cliente",
+      "LAST": "Última compra",
+      "TOTAL": "Comprou antes",
+      "NO_CONTACT": "sem contato no chat",
+      "DAYS": "há {days} dias",
+      "ORDERS": "{count} pedidos",
+      "SUBJECT": "Ligar para reativar o cliente"
+    },
+    "NEXT": {
+      "TITLE": "Próxima ação",
+      "HINT_PERSON": "com esta pessoa",
+      "HINT_COMPANY": "o que fazer agora com este cliente",
+      "EMPTY": "Nada marcado. Use Agendar para combinar o próximo contato.",
+      "CALL_ABOUT": "Ligar sobre o",
+      "FROM_ERP": "Follow-up do ERP",
+      "FROM_TASK": "Tarefa do {code}",
+      "FROM_CALLBACK": "Retorno",
+      "FROM_CALL": "Ligação perdida",
+      "LATER": "Depois:"
+    },
+    "PROGRESS": {
+      "TITLE": "Em andamento",
+      "HINT_PERSON": "o que esta pessoa está tratando",
+      "HINT_COMPANY": "negócios e documentos abertos",
+      "EMPTY": "Nenhum negócio ou documento em aberto.",
+      "OPEN": "Aberto"
+    },
+    "RECENT": {
+      "TITLE": "Últimos contatos",
+      "HINT_PERSON": "com esta pessoa",
+      "HINT_COMPANY": "do mais novo para o mais antigo",
+      "EMPTY": "Nenhum contato registrado ainda.",
+      "CALL": "Ligação",
+      "CALL_MISSED": "Ligação não atendida",
+      "LOG": "Registro",
+      "FOLLOWUP": "Follow-up no ERP",
+      "CONVERSATION": "Conversa #{id}",
+      "KINDS": {
+        "CALL": "ligação",
+        "LOG": "registro",
+        "CONVERSATION": "conversa",
+        "FOLLOWUP": "follow-up do ERP"
+      }
+    },
+    "PEOPLE": {
+      "SIDEBAR": "Pessoas",
+      "SECTION": "Contatos",
+      "TITLE": "Pessoas",
+      "NEW": "Nova pessoa",
+      "FILTERS": {
+        "ALL": "Todas",
+        "WITH_COMPANY": "Com empresa",
+        "WITHOUT_COMPANY": "Sem empresa",
+        "MINE": "Minhas"
+      },
+      "SEARCH": "Buscar nome, telefone ou e-mail",
+      "ALL_UNITS": "Todas as empresas",
+      "LABELS": "Etiquetas",
+      "ONLY_PEOPLE": "Só pessoas. As empresas ficam em Contatos > Empresas.",
+      "ONLY_PEOPLE_NO_ERP": "Só pessoas (os grupos do WhatsApp ficam fora).",
+      "TOTAL": "{count} pessoas",
+      "EMPTY": "Nenhuma pessoa encontrada.",
+      "FAILED": "Não deu para carregar as pessoas.",
+      "NO_COMPANY": "sem empresa",
+      "PAGE": "Página {page} de {pages}",
+      "COLUMNS": {
+        "PERSON": "Pessoa",
+        "PHONE": "Telefone",
+        "COMPANY": "Empresa",
+        "RESPONSIBLE": "Responsável",
+        "LAST": "Última conversa"
+      }
+    },
+    "PERSON": {
+      "KIND": "Pessoa",
+      "CREATED": "cadastrada em {date}",
+      "CONVERSATION_OPEN": "conversa aberta no {inbox}",
+      "CONVERSATION_PENDING": "conversa pendente no {inbox}",
+      "CONVERSATION_SNOOZED": "conversa adiada no {inbox}",
+      "CONVERSATION_RESOLVED": "última conversa resolvida",
+      "NO_CONVERSATION": "sem conversa ainda",
+      "DATA": "Dados do contato",
+      "COPY_HINT": "Clique num dado para copiar",
+      "COPIED": "Copiado",
+      "PHONE": "Celular / WhatsApp",
+      "EMAIL": "E-mail",
+      "JOB": "Cargo",
+      "COMPANY": "Empresa",
+      "RESPONSIBLE": "Responsável",
+      "LABELS": "Etiquetas",
+      "CITY": "Cidade",
+      "LAST_CONTACT": "Último contato",
+      "OTHER_COMPANIES": "Também ligada a:",
+      "FULL_RECORD": "Cadastro completo do Chatwoot (notas, histórico, mesclar, apagar)",
+      "NOT_FOUND": "Esta pessoa não existe mais (talvez tenha sido mesclada ou apagada).",
+      "FAILED": "Não deu para abrir a pessoa agora.",
+      "NO_CONVERSATIONS": "Nenhuma conversa com esta pessoa.",
+      "NO_DEALS": "Nenhum negócio aberto com esta pessoa.",
+      "TABS": {
+        "SUMMARY": "Resumo",
+        "CONVERSATIONS": "Conversas",
+        "CALLS": "Ligações e registros",
+        "DEALS": "Negócios"
+      },
+      "STATUS": {
+        "OPEN": "Aberta",
+        "RESOLVED": "Resolvida",
+        "PENDING": "Pendente",
+        "SNOOZED": "Adiada"
+      }
+    },
+    "COMPANIES": {
+      "SIDEBAR": "Empresas",
+      "TITLE": "Empresas",
+      "ALL_UNITS": "Todas as unidades",
+      "SEARCH": "Buscar nome, fantasia, CNPJ/CPF ou cidade",
+      "HINT": "Mostrando {count} empresas. Busque para achar as outras.",
+      "FOUND": "{count} empresas encontradas",
+      "EMPTY": "Nenhuma empresa encontrada.",
+      "HAS_PEOPLE": "Tem pessoa no chat",
+      "NO_ERP": "As empresas vêm do ERP. Ligue a integração em ERP > Configurações (ou peça acesso ao ERP no seu perfil).",
+      "COLUMNS": {
+        "COMPANY": "Empresa",
+        "DOCUMENT": "CNPJ / CPF",
+        "CITY": "Cidade",
+        "UNIT": "Unidade",
+        "PEOPLE": "Pessoas"
+      }
+    },
+    "COMPANY": {
+      "ERP_CODE": "ERP {code}",
+      "BACK_TO": "Voltar para {name}",
+      "CARD_TITLE": "Empresa",
+      "LAST_PURCHASE": "Última compra",
+      "MONTHS_12": "12 meses",
+      "PEOPLE": "Pessoas",
+      "NONE": "Sem empresa do ERP",
+      "NONE_HINT": "Ligue esta pessoa a um cliente do ERP no painel da conversa (bloco ERP) para ver a empresa aqui.",
+      "NOT_FOUND": "Este cliente não foi encontrado no ERP.",
+      "FAILED": "Não deu para abrir a empresa agora (o ERP respondeu?).",
+      "PARTIAL": "Parte das informações do ERP não veio agora.",
+      "DAYS_AGO": "há {days} dias",
+      "ORDERS": "{count} pedidos",
+      "IN_PROGRESS_VALUE": "{deals} negócios · {docs} documentos",
+      "OPEN_TOTAL": "{value} em aberto",
+      "RENTED": "{count} locadas",
+      "RENTED_TAG": "Locada",
+      "UNITS": "un",
+      "FOR_REFERENCE": "Para consulta",
+      "PEOPLE_HERE": "Pessoas desta empresa",
+      "NO_PEOPLE": "Nenhuma pessoa do chat ligada a esta empresa.",
+      "BUYS": "O que compra · 12 meses",
+      "NO_RANKING": "Sem compras nos últimos 12 meses.",
+      "MACHINES": "Máquinas",
+      "MACHINES_COUNT": "{count} máquinas",
+      "NO_DOCS": "Nenhum documento em aberto.",
+      "NO_RENTALS": "Sem contratos de locação nem máquinas.",
+      "DOCUMENT": "CNPJ / CPF",
+      "ADDRESS": "Endereço",
+      "STATS": {
+        "LAST_CONTACT": "Último contato",
+        "LAST_PURCHASE": "Última compra",
+        "BOUGHT_12M": "Comprou em 12 meses",
+        "IN_PROGRESS": "Em andamento",
+        "MACHINES": "Máquinas"
+      },
+      "TABS": {
+        "SUMMARY": "Resumo",
+        "PEOPLE": "Pessoas e cadastro",
+        "DOCS": "Documentos ERP",
+        "RENTALS": "Locação",
+        "RANKING": "Ranking",
+        "FOLLOWUPS": "Follow-ups"
+      },
+      "RANKING": {
+        "ITEM": "Produto ou serviço",
+        "QUANTITY": "Quantidade",
+        "TOTAL": "Total",
+        "PRICE": "Preço",
+        "LAST": "Última"
+      }
+    },
+    "PANEL": {
+      "EDIT": "Editar",
+      "OPEN": "Abrir",
+      "OPEN_HINT": "Abrir a página da pessoa",
+      "DEAL": "Negócio",
+      "LAST_ACTIVITY": "último contato {date}",
+      "MORE": "Mais desta conversa"
+    },
+    "SETTINGS": {
+      "WRITE_TITLE": "Gravar follow-ups no ERP",
+      "WRITE_HINT": "Desligado: o Registrar contato só grava no CRM. Ligado: nas unidades marcadas, concluir um follow-up aqui conclui no Mais Prático (do mesmo jeito que o app do celular) e o próximo retorno vira um follow-up novo lá.",
+      "WRITE_ENABLED": "Gravar follow-ups no ERP",
+      "COMPANIES": "Unidades liberadas",
+      "COMPANIES_HINT": "Comece por uma unidade (ex.: Matriz) e confira no Mais Prático antes de liberar as outras.",
+      "REACTIVATE_TITLE": "Reativar clientes",
+      "REACTIVATE_HINT": "Em CRM > Agenda > Reativar aparecem os clientes do vendedor que já compraram e estão sem comprar há mais dias que isto.",
+      "REACTIVATE_DAYS": "Dias sem comprar"
     }
   }
 }

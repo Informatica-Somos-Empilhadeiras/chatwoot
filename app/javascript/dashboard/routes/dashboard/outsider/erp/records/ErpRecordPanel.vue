@@ -30,6 +30,7 @@ import ErpClientChat from './ErpClientChat.vue';
 import ErpOrderScheduleDialog from '../components/ErpOrderScheduleDialog.vue';
 import ErpQuoteConvertDialog from '../orders/ErpQuoteConvertDialog.vue';
 import ErpOrderItemsEditor from './ErpOrderItemsEditor.vue';
+import ErpFollowupsTab from '../../agenda/ErpFollowupsTab.vue';
 import { isNegotiation } from '../orders/orderHelpers';
 import { useOrderReady } from '../components/orderReady';
 import { fetchCloud, cloudKey, CLOUD_KINDS } from './invoiceCloud';
@@ -274,9 +275,10 @@ const longTexts = computed(() =>
 );
 
 // ---- abas (só orçamento e OS): cada dado mora numa aba; o que não está listado fica no Resumo ----
+// OUTSIDER (Agenda): + Follow-ups (os do Mais Prático deste documento ou de todo o processo)
 const TABS = {
-  quotes: ['summary', 'items', 'terms', 'timeline'],
-  orders: ['summary', 'items', 'machine', 'timeline'],
+  quotes: ['summary', 'items', 'terms', 'followups', 'timeline'],
+  orders: ['summary', 'items', 'machine', 'followups', 'timeline'],
 };
 const TAB_FIELDS = {
   quotes: {
@@ -1192,6 +1194,19 @@ const LABEL =
           />
         </div>
       </section>
+
+      <ErpFollowupsTab
+        v-if="(tabs && tab === 'followups') || (!tabs && viewKind === 'sales')"
+        :kind="viewKind"
+        :company="view.company"
+        :number="view.number"
+        :chain="detail.chain || []"
+        :contact="
+          detail.contact_id
+            ? { id: detail.contact_id, name: detail.cliente?.nome || '' }
+            : null
+        "
+      />
 
       <p
         v-if="tabs && tab === 'timeline' && !detail.timeline.length"

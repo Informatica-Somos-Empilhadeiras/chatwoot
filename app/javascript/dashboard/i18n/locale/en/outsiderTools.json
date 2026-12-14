@@ -1359,9 +1359,9 @@
         "LABEL": "CRM reports",
         "HINT": "Salespeople only see their own deals; managers see their units."
       },
-      "REPORTS_TECHNICIANS_ALL": {
-        "LABEL": "Technicians performance: all salespeople",
-        "HINT": "View: managers see every salesperson, with commission and goals. Administrators always do."
+      "REPORTS_FULL": {
+        "LABEL": "Full reports and performance",
+        "HINT": "Uses: sees and edits the reports (ERP report templates and CRM reports) and sees everyone's performance: technicians, sellers, commission and goals. Doesn't see: each person sees only their own numbers. Administrators always see it."
       }
     },
     "PROFILES": {

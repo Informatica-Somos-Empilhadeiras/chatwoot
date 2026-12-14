@@ -9,6 +9,7 @@ import { routes as outsiderVoiceRoutes } from './outsider/voice/routes'; // OUTS
 import { routes as outsiderErpRoutes } from './outsider/erp/routes'; // OUTSIDER: Ordens de serviço do ERP
 import { routes as outsiderPhoneWindowRoutes } from './outsider/voice/windowRoutes'; // OUTSIDER: telefone na janela própria
 import { routes as outsiderSettingsRoutes } from './outsider/settings/routes'; // OUTSIDER: Aparência e Automação por bot
+import { routes as outsiderContactsRoutes } from './outsider/contacts/routes'; // OUTSIDER: Contatos > Pessoas e Empresas
 import { routes as notificationRoutes } from './notifications/routes';
 import { routes as inboxRoutes } from './inbox/routes';
 import { frontendURL } from '../../helper/URLHelper';
@@ -38,6 +39,7 @@ export default {
         ...outsiderVoiceRoutes, // OUTSIDER
         ...outsiderErpRoutes, // OUTSIDER
         ...outsiderSettingsRoutes, // OUTSIDER
+        ...outsiderContactsRoutes, // OUTSIDER
         ...searchRoutes,
         ...notificationRoutes,
         ...helpcenterRoutes.routes,

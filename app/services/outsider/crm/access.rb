@@ -54,7 +54,14 @@ class Outsider::Crm::Access
 
   # Unidades em que a pessoa acompanha todos os números (administrador ou gestor)
   def full_unit_ids
-    administrator? ? visible_unit_ids : manager_unit_ids
+    administrator? || reports_full? ? visible_unit_ids : manager_unit_ids
+  end
+
+  # OUTSIDER (Agenda): "Relatórios e desempenho completos" no perfil de acesso: números de todos nas unidades dela
+  def reports_full?
+    return @reports_full if defined?(@reports_full)
+
+    @reports_full = Outsider::Access.for(account_user).allows?('reports_full', 'use')
   end
 
   def manager?
@@ -99,6 +106,8 @@ class Outsider::Crm::Access
 
   # Base dos indicadores: nas unidades em que é só vendedor, só os negócios dele
   def metrics(scope)
+    return scope if reports_full?
+
     own(scope, unowned: false)
   end
 

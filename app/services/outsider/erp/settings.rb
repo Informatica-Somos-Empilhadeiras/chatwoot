@@ -12,6 +12,7 @@ class Outsider::Erp::Settings
   include Outsider::Erp::Settings::CompanyNames
   include Outsider::Erp::Settings::Reports
   include Outsider::Erp::Settings::Orders
+  include Outsider::Erp::Settings::Followups
 
   KEY = 'outsider_erp'.freeze
   HOST = /\A[a-z0-9-]+(\.[a-z0-9-]+)*\.inntegra\.com\.br\z/
@@ -54,7 +55,7 @@ class Outsider::Erp::Settings
     # entra como pré-cadastro, que o escritório completa. Desligado por padrão.
     'client_write_enabled' => false
   }.merge(Outsider::Erp::SendTexts::DEFAULTS, NEXTCLOUD_DEFAULTS, COMPANY_NAMES_DEFAULTS, REPORTS_DEFAULTS,
-          ORDERS_DEFAULTS).freeze
+          ORDERS_DEFAULTS, FOLLOWUPS_DEFAULTS).freeze
   # textos livres e o tamanho máximo: os do formulário do orçamento e os de envio (orçamento e OS, Outsider::Erp::SendTexts)
   TEXTS = { 'quote_prazo_entrega' => 255, 'quote_validade' => 255, 'quote_garantia' => 255 }.merge(Outsider::Erp::SendTexts::LIMITS).freeze
 
@@ -97,9 +98,7 @@ class Outsider::Erp::Settings
   end
 
   # idUsuario do ERP que vai no histórico do substatus: o da pessoa, senão o padrão da integração
-  def erp_user_id_for(user)
-    data['user_erp_ids'].to_h[user.id.to_s].presence || data['erp_user_id'].to_s
-  end
+  def erp_user_id_for(user) = data['user_erp_ids'].to_h[user.id.to_s].presence || data['erp_user_id'].to_s
 
   def as_json(*)
     # o x-device-id e a senha do Nextcloud não voltam para a tela, só se existem
@@ -113,7 +112,7 @@ class Outsider::Erp::Settings
     params = params.to_h.deep_stringify_keys
     @errors = []
     parts = %i[clean_connection clean_display clean_cache clean_write clean_quote clean_client clean_nextcloud clean_company_names clean_reports
-               clean_orders]
+               clean_orders clean_followups]
     cleaned = parts.reduce(data) { |out, part| out.merge(send(part, params)) }
     raise Invalid, @errors if @errors.any?
 

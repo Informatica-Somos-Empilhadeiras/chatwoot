@@ -1,6 +1,6 @@
 # OUTSIDER: relatório de desempenho dos técnicos (aba de relatório da seção ERP, Outsider::Erp::TechnicianReport). Ver
 # pede a linha "Desempenho dos técnicos" do perfil de acesso; a comissão e as metas só o administrador muda. Sem a linha
-# "todos os vendedores", a pessoa vê só os pedidos em que é a vendedora (Outsider::Erp::TechnicianReport::SellerFilter).
+# "Relatórios e desempenho completos", a pessoa vê só os pedidos em que é a vendedora (Outsider::Erp::TechnicianReport::SellerFilter).
 class Api::V1::Accounts::Outsider::Reports::TechniciansController < Api::V1::Accounts::BaseController
   before_action :ensure_erp
   before_action :ensure_report_access
@@ -30,13 +30,13 @@ class Api::V1::Accounts::Outsider::Reports::TechniciansController < Api::V1::Acc
 
   private
 
-  # OUTSIDER (vendedor vê só os dele): sem a linha "todos os vendedores" do perfil, o código do ERP da pessoa
+  # OUTSIDER (vendedor vê só os dele): sem a linha "Relatórios e desempenho completos" do perfil, o código do ERP da pessoa
   # (Configurações > pessoas do chat x código do ERP); sem código, 0 (não vê nenhum pedido). Administrador vê todos.
   def seller_code
     return @seller_code if defined?(@seller_code)
 
     @seller_code = if Current.account_user.administrator? ||
-                      ::Outsider::Access.for(Current.account_user).allows?('reports_technicians_all', 'view')
+                      ::Outsider::Access.for(Current.account_user).allows?('reports_full', 'use')
                      nil
                    else
                      Integer(settings.data['user_erp_ids'].to_h[Current.user.id.to_s].to_s, exception: false).to_i

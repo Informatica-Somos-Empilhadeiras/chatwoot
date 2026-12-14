@@ -27,6 +27,7 @@ import LinearSetupCTA from 'dashboard/components/widgets/conversation/linear/Lin
 import CrmContactPanelSection from 'dashboard/routes/dashboard/outsider/crm/conversation/CrmContactPanelSection.vue'; // OUTSIDER: bloco do CRM
 import ErpContactPanelSection from 'dashboard/routes/dashboard/outsider/erp/conversation/ErpContactPanelSection.vue'; // OUTSIDER: OS do ERP
 import ContactPlaces from 'dashboard/routes/dashboard/outsider/maps/ContactPlaces.vue'; // OUTSIDER: locais do cliente (Google Maps)
+import ContactPanelSummary from 'dashboard/routes/dashboard/outsider/contacts/ContactPanelSummary.vue'; // OUTSIDER: dados + 1/2 + empresa
 
 const props = defineProps({
   conversationId: {
@@ -98,6 +99,10 @@ const contact = computed(() => contactGetter.value(contactId.value));
 const contactAdditionalAttributes = computed(
   () => contact.value.additional_attributes || {}
 );
+// OUTSIDER (Contatos): grupo do WhatsApp continua com o bloco do Chatwoot; pessoa usa o resumo novo
+const outsiderIsGroup = computed(() =>
+  String(contact.value.identifier || '').endsWith('@g.us')
+);
 
 const getContactDetails = () => {
   if (contactId.value) {
@@ -142,7 +147,10 @@ onMounted(() => {
       :chat="currentChat"
       @close="closeContactPanel"
     />
+    <!-- OUTSIDER (Contatos): o mesmo modelo da página da pessoa (dados, 1 Próxima ação, 2 Em andamento, empresa) -->
+    <ContactPanelSummary v-if="!outsiderIsGroup" :contact="contact" />
     <ContactInfo
+      v-else
       :contact="contact"
       :channel-type="channelType"
       :show-avatar="false"
@@ -150,6 +158,12 @@ onMounted(() => {
     <!-- OUTSIDER: locais do cliente com Street View (Google Maps na agenda) -->
     <ContactPlaces :contact-id="contactId" :conversation-id="conversationId" />
     <div class="px-2 pb-8 list-group">
+      <!-- OUTSIDER (Contatos): o resto do painel fica numa lista mais compacta -->
+      <p
+        class="px-2 mt-1 mb-2 text-xs font-medium tracking-wide uppercase text-n-slate-11"
+      >
+        {{ $t('OUTSIDER_AGENDA.PANEL.MORE') }}
+      </p>
       <Draggable
         :list="conversationSidebarItems"
         animation="200"

@@ -12,6 +12,10 @@ import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import DropdownMenu from 'dashboard/components-next/dropdown-menu/DropdownMenu.vue';
 import TaskForm from './TaskForm.vue';
 import LoadError from './LoadError.vue';
+// OUTSIDER (Agenda): Ligar e Registrar na tarefa e os follow-ups do ERP do documento do negócio
+import DealFollowups from '../../agenda/DealFollowups.vue';
+import { contactLog, openContactLog } from '../../agenda/contactLog';
+import { useContactActions } from '../../agenda/contactActions';
 import {
   combineDateTime,
   errorMessage,
@@ -28,6 +32,7 @@ const props = defineProps({
 const emit = defineEmits(['changed']);
 
 const { t } = useI18n();
+const contactActions = useContactActions();
 
 const tasks = ref([]);
 const isLoading = ref(false);
@@ -126,9 +131,30 @@ const remove = async task => {
   }
 };
 
+// OUTSIDER (Agenda): a tarefa no Registrar (conclui a tarefa e marca o próximo retorno)
+const taskContext = task => ({
+  contact: props.opportunity.contact || null,
+  opportunity: {
+    id: props.opportunity.id,
+    code: props.opportunity.code,
+    title: props.opportunity.title,
+  },
+  taskId: task.id,
+  taskTitle: task.title,
+});
+const contactPhone = computed(() => props.opportunity.contact?.phone_number);
+const callTask = task =>
+  contactActions.call(contactPhone.value, taskContext(task));
+
 const menuItems = task => {
   const items = [];
   if (!task.completed_at && task.can_complete) {
+    items.push({
+      action: 'register',
+      value: 'register',
+      label: t('OUTSIDER_AGENDA.ACTIONS.REGISTER'),
+      icon: 'i-lucide-notebook-pen',
+    });
     ['hour', 'tomorrow', 'week'].forEach(option =>
       items.push({
         action: `postpone_${option}`,
@@ -157,7 +183,8 @@ const menuItems = task => {
 
 const onMenu = (task, { action, value }) => {
   menuFor.value = null;
-  if (action === 'delete') remove(task);
+  if (action === 'register') openContactLog(taskContext(task));
+  else if (action === 'delete') remove(task);
   else if (value === 'custom') {
     const date = postponeTo(task, 'tomorrow');
     postponeForm.value = { date: toDateInput(date), time: toTimeInput(date) };
@@ -174,6 +201,8 @@ const saveCustomPostpone = task => {
 const canCreate = computed(() => props.opportunity.can_edit);
 
 watch(() => props.opportunity.id, load);
+// OUTSIDER (Agenda): contato registrado (pode ter concluído uma tarefa ou criado o próximo retorno)
+watch(() => contactLog.version, load);
 onMounted(load);
 </script>
 
@@ -325,6 +354,22 @@ onMounted(load);
             />
           </div>
         </div>
+        <Button
+          v-if="
+            contactPhone &&
+            !task.completed_at &&
+            task.can_complete &&
+            busyId !== task.id
+          "
+          type="button"
+          size="xs"
+          variant="faded"
+          color="teal"
+          icon="i-lucide-phone-outgoing"
+          :label="t('OUTSIDER_AGENDA.ACTIONS.CALL')"
+          class="shrink-0"
+          @click="callTask(task)"
+        />
         <Spinner
           v-if="busyId === task.id"
           :size="14"
@@ -374,5 +419,7 @@ onMounted(load);
           : t('OUTSIDER_CRM.TASKS.SHOW_DONE', { count: done.length })
       }}
     </button>
+
+    <DealFollowups :opportunity="opportunity" />
   </div>
 </template>

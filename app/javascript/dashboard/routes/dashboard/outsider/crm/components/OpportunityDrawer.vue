@@ -18,6 +18,7 @@ import JourneyHistory from './JourneyHistory.vue';
 import JourneyFlow from './JourneyFlow.vue';
 import ConfirmDelete from './ConfirmDelete.vue';
 import CallButton from '../../voice/CallButton.vue';
+import { PERSON_ROUTE } from '../../agenda/contactActions';
 // OUTSIDER (ERP): OS e orçamentos do ERP do contato do negócio
 import ErpContactOrders from '../../erp/components/ErpContactOrders.vue';
 import { erpState, erpPanelTitle } from '../../erp/erpStore';
@@ -385,6 +386,27 @@ defineExpose({ open, refresh, close });
               "
               @click="emit('edit', opportunity)"
             />
+            <!-- OUTSIDER (Agenda): a página da pessoa (próxima ação, em andamento, últimos contatos) -->
+            <router-link
+              v-if="opportunity.contact?.id"
+              v-slot="{ navigate }"
+              :to="
+                accountScopedRoute(PERSON_ROUTE, {
+                  contactId: opportunity.contact.id,
+                })
+              "
+              custom
+            >
+              <Button
+                type="button"
+                size="sm"
+                variant="faded"
+                color="slate"
+                icon="i-lucide-contact"
+                :label="t('OUTSIDER_AGENDA.ACTIONS.PERSON')"
+                @click="navigate"
+              />
+            </router-link>
             <Button
               v-if="opportunity.can_forward"
               type="button"

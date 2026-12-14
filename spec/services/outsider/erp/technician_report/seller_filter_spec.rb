@@ -41,17 +41,19 @@ RSpec.describe Outsider::Erp::TechnicianReport::SellerFilter do
   describe 'access profile rows' do
     let(:account) { create(:account) }
 
-    it 'does not hand "all sellers" to a profile that only sees the report, and hides CRM parts on their own' do
+    it 'does not hand the full reports to a profile that only sees the report, and hides CRM parts on their own' do
       profile = Outsider::AccessProfile.create!(account: account, name: 'Pós-venda', kind: 'custom',
                                                 permissions: { 'reports_technicians' => 'view', 'crm' => 'use',
                                                                'crm_proposals' => 'none', 'crm_catalog' => 'none' })
 
-      expect(profile.level('reports_technicians_all')).to eq('none')
+      expect(profile.level('reports_full')).to eq('none')
       expect(profile.level('crm_goals')).to eq('view')
       expect([profile.level('crm_proposals'), profile.level('crm_catalog')]).to eq(%w[none none])
 
-      profile.update!(permissions: profile.permissions.merge('reports_technicians_all' => 'view'))
-      expect(profile.level('reports_technicians_all')).to eq('view')
+      # OUTSIDER (Agenda): a antiga linha "todos os vendedores" sai do perfil ao salvar
+      profile.update!(permissions: profile.permissions.merge('reports_technicians_all' => 'view', 'reports_full' => 'use'))
+      expect(profile.reload.permissions).not_to have_key('reports_technicians_all')
+      expect(profile.level('reports_full')).to eq('use')
     end
   end
 end

@@ -95,12 +95,17 @@ class Api::V1::Accounts::Outsider::Crm::CallsController < Api::V1::Accounts::Out
     scope.where(params.slice(*FILTERS).permit(*FILTERS).to_h.compact_blank)
   end
 
+  # OUTSIDER (Agenda): ouvir e baixar a gravação é só do administrador (os outros veem só que foi gravada)
+  def recording_url(call)
+    rails_blob_path(call.recording, only_path: true) if call.recording.attached? && Current.account_user.administrator?
+  end
+
   def call_json(call)
     call.slice(:id, :direction, :status, :from_number, :to_number, :did, :state_code, :started_at, :answered_at, :ended_at,
                :talk_seconds, :returned_at, :opportunity_id, :contact_id).merge(
                  customer_number: call.customer_number, user: ::Outsider::Crm::Serializer.user(call.user),
                  contact_name: call.contact&.name, returned_by: ::Outsider::Crm::Serializer.user(call.returned_by),
-                 recording_url: call.recording.attached? ? rails_blob_path(call.recording, only_path: true) : nil,
+                 recording_url: recording_url(call), recorded: call.recording.attached?,
                  voicemail_url: call.voicemail.attached? ? rails_blob_path(call.voicemail, only_path: true) : nil,
                  opportunity: call.opportunity && { id: call.opportunity.id, title: call.opportunity.title, code: call.opportunity.code },
                  ivr: call.ivr_summary

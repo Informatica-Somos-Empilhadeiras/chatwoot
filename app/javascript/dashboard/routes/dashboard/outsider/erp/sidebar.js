@@ -1,4 +1,4 @@
-// OUTSIDER: menu "ERP" no menu lateral (secao Atendimento) com uma aba por modulo, em cinco grupos (os mesmos das abas
+// OUTSIDER: menu "ERP" no menu lateral (secao Vendas, abaixo do CRM) com uma aba por modulo, em cinco grupos (os mesmos das abas
 // da secao, ErpIndex): Orcamentos e OS (orcamentos, OS, produtos), Locacao e maquinas (contratos, maquinas, faturas de
 // locacao; linha erp_rentals do perfil), Fiscal e financeiro (pedidos, notas fiscais),
 // Relatorios e desempenho (os relatorios de reports/reportsCatalog.js e os Modelos de relatorio) e Configuracoes (uma
@@ -47,7 +47,7 @@ export const ERP_TABS = [
     label: 'OUTSIDER_ERP.TABS.FATURAS',
     icon: 'i-lucide-receipt',
   },
-  // modelos de relatório da OS e do orçamento (estúdio), só para o administrador
+  // modelos de relatório da OS e do orçamento (estúdio): administrador e "Relatórios e desempenho completos"
   {
     name: 'modelos',
     label: 'OUTSIDER_ERP.TABS.MODELOS',
@@ -108,7 +108,10 @@ export const erpTabs = () => {
     contratos: erpState.enabled && allows('erp_rentals'),
     maquinas: erpState.enabled && allows('erp_rentals'),
     faturas: erpState.enabled && allows('erp_rentals'),
-    modelos: erpState.enabled && erpState.administrator,
+    // OUTSIDER (Agenda): também quem usa "Relatórios e desempenho completos" no perfil
+    modelos:
+      erpState.enabled &&
+      (erpState.administrator || allows('reports_full', 'use')),
     ...Object.fromEntries(
       SETTINGS_TAB_NAMES.map(name => [name, erpState.administrator])
     ),
@@ -149,7 +152,8 @@ export const erpSidebarItems = (t, accountScopedRoute) => {
       name: 'OutsiderErp',
       label: t('OUTSIDER_ERP.SIDEBAR'),
       icon: 'i-lucide-clipboard-list',
-      navSection: 'atendimento',
+      // OUTSIDER (Agenda): em Vendas, logo abaixo do CRM (navigation/sections.js)
+      navSection: 'vendas',
       children,
     },
   ];
