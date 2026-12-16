@@ -77,6 +77,20 @@ class Outsider::DeliveryCheck
     Outsider::DeliveryCheckJob.set(wait: SOON, queue: :medium).perform_later(inbox_id)
   end
 
+  # A Evolution só responde ao webhook depois de mandar ao WhatsApp e, com acesso ao banco do Chatwoot, já
+  # gravou o id do WhatsApp (WAID) na mensagem: a ✓ aparece na hora, sem esperar a conferência (que podia
+  # levar até um minuto quando a conferência de cada minuto estava rodando na caixa). A ✓✓ e a lida vêm
+  # depois, pela conferência de cada minuto. Mensagem com vários anexos continua com a conferência.
+  def self.confirm_sent(message_id)
+    message = Message.find_by(id: message_id)
+    return unless message && message.content_attributes[STATE] == CHECKING && !message.failed?
+    return unless message.source_id.to_s.start_with?('WAID:') && message.attachments.size <= 1
+
+    message.update!(status: :sent, content_attributes: message.content_attributes.merge(STATE => CONFIRMED))
+  rescue StandardError => e
+    Rails.logger.warn("[Outsider::DeliveryCheck] mensagem #{message_id}: confirmação imediata falhou (#{e.message})")
+  end
+
   # "Tentar de novo" na mensagem que falhou: ela vai outra vez para a Evolution e a conferência recomeça,
   # valendo só o que sair daqui para a frente
   def self.resend(message)
@@ -103,7 +117,14 @@ class Outsider::DeliveryCheck
   # follow: também acompanha as ✓ enviadas até virarem ✓✓ entregue (a conferência de cada minuto); sem ele,
   # só confirma as que estão em conferência (a de logo depois do envio, que pede menos à Evolution)
   def perform(follow: true)
-    return unless self.class.enabled? && Redis::Alfred.set(key(:lock), 1, nx: true, ex: LOCK)
+    return unless self.class.enabled?
+
+    unless Redis::Alfred.set(key(:lock), 1, nx: true, ex: LOCK)
+      # a conferência de cada minuto está rodando nesta caixa: a de logo depois do envio tenta de novo em
+      # alguns segundos, em vez de deixar a mensagem no relógio até o minuto seguinte
+      self.class.check_soon(@inbox.id) unless follow
+      return
+    end
 
     begin
       check(follow ? waiting + following : waiting)

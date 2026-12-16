@@ -5,13 +5,17 @@
 #   grande, WhatsApp lento), a mensagem ainda pode sair: em vez de virar falha na hora, e o agente mandar
 #   de novo o que já foi, fica no relógio e a conferência decide. Os outros erros (Evolution fora do ar,
 #   endereço errado) continuam virando falha na hora.
+# - se a Evolution já gravou o id do WhatsApp na mensagem, a ✓ aparece na hora (Outsider::DeliveryCheck.confirm_sent).
 # Encaixado no Webhooks::Trigger por config/initializers/outsider_message_delivery.rb.
 module Outsider::DeliveryWebhook
   def execute
     return super unless outsider_delivery?
 
     Outsider::DeliveryCheck.webhook_started(@payload[:id])
-    super.tap { Outsider::DeliveryCheck.check_soon(@payload.dig(:inbox, :id)) }
+    super.tap do
+      Outsider::DeliveryCheck.confirm_sent(@payload[:id])
+      Outsider::DeliveryCheck.check_soon(@payload.dig(:inbox, :id))
+    end
   end
 
   private
