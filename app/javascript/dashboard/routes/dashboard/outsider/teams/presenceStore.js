@@ -15,11 +15,14 @@ export const presenceState = reactive({
 
 const watched = new Map(); // id -> quantas telas pedem
 let timer = null;
+let listening = false;
 let inFlight = false;
 
 const fetchNow = async () => {
   const ids = [...watched.keys()].slice(0, MAX_IDS);
-  if (!ids.length || inFlight || !presenceState.enabled) return;
+  // aba escondida ou minimizada: ninguém vê a bolinha, então não pergunta (volta a perguntar ao reabrir)
+  if (!ids.length || inFlight || !presenceState.enabled || document.hidden)
+    return;
   inFlight = true;
   try {
     const { data } = await TeamsGraphAPI.presence(ids);
@@ -45,6 +48,11 @@ const fetchNow = async () => {
 const schedule = () => {
   if (timer) return;
   timer = setInterval(fetchNow, EVERY);
+  if (listening) return;
+  listening = true;
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && timer) fetchNow();
+  });
 };
 
 // pede a presença dessas pessoas enquanto a tela estiver aberta; devolve a função para parar de pedir

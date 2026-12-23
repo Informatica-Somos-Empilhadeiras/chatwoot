@@ -44,8 +44,7 @@ class Api::V1::Accounts::Outsider::TeamsThreadsController < Api::V1::Accounts::B
     ids = Array(params[:ids]).map(&:to_s).grep(/\A[0-9a-f-]{36}\z/i).uniq.first(650)
     return render json: { payload: [] } if ids.empty?
 
-    data = ::Outsider::Teams::Graph::Client.new(link).post('/communications/getPresencesByUserId', { ids: ids })
-    render json: { payload: Array(data['value']).map { |item| item.slice('id', 'availability', 'activity') } }
+    render json: { payload: ::Outsider::Teams::Presence.fetch(Current.account, link, ids) }
   rescue ::Outsider::Teams::Graph::Client::Error => e
     render json: { payload: [], unavailable: e.status == 403 }
   end
