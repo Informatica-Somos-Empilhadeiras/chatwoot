@@ -15,6 +15,7 @@ import TechHeader from './TechHeader.vue';
 import { installApp, installState } from './installPrompt';
 import { useTechPush } from './useTechPush';
 import PushCallTest from '../../push/PushCallTest.vue';
+import { isNativeApp, openAppPermissions } from '../../app/nativeApp';
 
 const STATUSES = [
   { key: 'online', dot: '#22c55e' },
@@ -22,6 +23,8 @@ const STATUSES = [
   { key: 'offline', dot: '#94a3b8' },
 ];
 
+// no app Android os avisos vêm pelo próprio app (Firebase), não pelo navegador
+const inApp = isNativeApp();
 const { t } = useI18n();
 const store = useStore();
 const availability = useMapGetter('getCurrentUserAvailability');
@@ -138,7 +141,30 @@ const logout = () => Auth.logout();
       </div>
     </section>
 
-    <section class="outsider-tech-card" data-testid="outsider-tech-push">
+    <section
+      v-if="inApp"
+      class="outsider-tech-card"
+      data-testid="outsider-tech-app"
+    >
+      <h2>{{ t('OUTSIDER_VOICE.TECH.PROFILE.PUSH') }}</h2>
+      <p class="text-sm text-n-slate-12">
+        {{ t('OUTSIDER_VOICE.TECH.APP_NATIVE.TEXT') }}
+      </p>
+      <button
+        type="button"
+        class="mt-3 outsider-tech-button is-primary"
+        @click="openAppPermissions"
+      >
+        <span class="i-lucide-shield-check size-4" />
+        {{ t('OUTSIDER_VOICE.TECH.APP_NATIVE.BUTTON') }}
+      </button>
+    </section>
+
+    <section
+      v-if="!inApp"
+      class="outsider-tech-card"
+      data-testid="outsider-tech-push"
+    >
       <h2>{{ t('OUTSIDER_VOICE.TECH.PROFILE.PUSH') }}</h2>
       <p class="text-sm text-n-slate-12">
         {{ t(`OUTSIDER_VOICE.TECH.PUSH.${pushStatus}`) }}
@@ -177,7 +203,7 @@ const logout = () => Auth.logout();
       <PushCallTest v-if="pushStatus === 'ACTIVE'" />
     </section>
 
-    <section class="outsider-tech-card">
+    <section v-if="!inApp" class="outsider-tech-card">
       <h2>{{ t('OUTSIDER_VOICE.TECH.PROFILE.APP') }}</h2>
       <p v-if="installState.installed" class="text-sm text-n-slate-12">
         {{ t('OUTSIDER_VOICE.TECH.INSTALL.DONE') }}

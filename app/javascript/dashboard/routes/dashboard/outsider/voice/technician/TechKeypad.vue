@@ -128,7 +128,9 @@ useEventListener(window, 'paste', event => {
 </script>
 
 <template>
-  <div class="relative flex flex-col overflow-hidden text-white outsider-dial-bg">
+  <div
+    class="relative flex flex-col overflow-hidden text-white outsider-dial-bg"
+  >
     <div class="flex flex-col items-center px-4 pt-3 shrink-0">
       <div class="flex items-center justify-center w-full gap-2">
         <span class="size-10" />
@@ -151,7 +153,9 @@ useEventListener(window, 'paste', event => {
         >
           {{
             phone.outbound
-              ? t('OUTSIDER_VOICE.TECH.EXTENSION', { extension: phone.extension })
+              ? t('OUTSIDER_VOICE.TECH.EXTENSION', {
+                  extension: phone.extension,
+                })
               : t('OUTSIDER_VOICE.TECH.ONLY_EXTENSIONS')
           }}
         </p>
@@ -175,11 +179,17 @@ useEventListener(window, 'paste', event => {
       <p class="h-5 mt-0.5 mb-0 text-[13.5px] opacity-85 truncate max-w-full">
         {{ who }}
       </p>
-      <TechShortcuts tab="teclado" class="mt-5 mb-6" @open="$emit('open', $event)" />
+      <TechShortcuts
+        tab="teclado"
+        class="mt-5 mb-6 outsider-dial-shortcuts"
+        @open="$emit('open', $event)"
+      />
     </div>
 
-    <div class="flex flex-col justify-center flex-1 min-h-0 outsider-dial-low">
-      <div class="grid grid-cols-3 px-10 outsider-dial-pad">
+    <div
+      class="flex flex-col justify-center flex-1 min-h-0 outsider-dial-low outsider-dial-lower"
+    >
+      <div class="grid grid-cols-3 px-6 outsider-dial-pad">
         <button
           v-for="[digit, letters] in KEYS"
           :key="digit"
@@ -193,7 +203,9 @@ useEventListener(window, 'paste', event => {
         </button>
       </div>
 
-      <div class="grid items-center grid-cols-3 px-14 mt-3 mb-4 justify-items-center">
+      <div
+        class="grid items-center grid-cols-3 px-14 mt-3 mb-4 justify-items-center"
+      >
         <button
           type="button"
           class="grid size-12 place-content-center"
@@ -202,7 +214,9 @@ useEventListener(window, 'paste', event => {
           @click="star"
         >
           <span
-            :class="favorite ? 'i-ph-star-fill text-[#d9f99d]' : 'i-lucide-star'"
+            :class="
+              favorite ? 'i-ph-star-fill text-[#d9f99d]' : 'i-lucide-star'
+            "
             class="size-6"
           />
         </button>
@@ -280,7 +294,12 @@ useEventListener(window, 'paste', event => {
 
 <style scoped>
 .outsider-dial-pad {
-  row-gap: 0.35rem;
+  row-gap: 0.5rem;
+}
+
+/* o verde vai até o fim da tela, por baixo da barra do Chatwoot */
+.outsider-dial-lower {
+  padding-bottom: var(--outsider-tech-bar, 0px);
 }
 
 .outsider-dial-key {
@@ -288,7 +307,7 @@ useEventListener(window, 'paste', event => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  height: 3.6rem;
+  height: 4.6rem;
   border-radius: 1.25rem;
   color: #fff;
   touch-action: manipulation;
@@ -300,22 +319,23 @@ useEventListener(window, 'paste', event => {
 }
 
 .outsider-dial-key b {
-  font-size: 1.9rem;
+  font-size: 2.6rem;
   font-weight: 400;
   line-height: 1;
 }
 
 .outsider-dial-key span {
-  height: 0.75rem;
-  margin-top: 0.2rem;
-  font-size: 0.66rem;
-  letter-spacing: 0.12em;
-  color: #a8ee6e;
+  height: 0.9rem;
+  margin-top: 0.3rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: #c4f59c;
 }
 
 .outsider-dial-call {
-  width: 4.4rem;
-  height: 4.4rem;
+  width: 4.9rem;
+  height: 4.9rem;
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -346,13 +366,33 @@ useEventListener(window, 'paste', event => {
   font-weight: 600;
 }
 
-@media (max-height: 700px) {
+@media (max-height: 780px) {
   .outsider-dial-key {
-    height: 3.1rem;
+    height: 3.75rem;
   }
 
   .outsider-dial-key b {
-    font-size: 1.6rem;
+    font-size: 2.3rem;
+  }
+
+  .outsider-dial-call {
+    width: 4.4rem;
+    height: 4.4rem;
+  }
+
+  .outsider-dial-shortcuts {
+    margin-top: 0.75rem;
+    margin-bottom: 1rem;
+  }
+}
+
+@media (max-height: 660px) {
+  .outsider-dial-key {
+    height: 3.3rem;
+  }
+
+  .outsider-dial-key b {
+    font-size: 1.8rem;
   }
 }
 </style>

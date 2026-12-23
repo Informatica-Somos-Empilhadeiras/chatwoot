@@ -282,6 +282,36 @@ body:has([data-outsider-tabbar]) [data-testid='outsider-phone-panel'] {
     margin: 0 0.125rem 0 0.25rem;
   }
 
+  /* figurinhas e menu do clipe: abrem em cima da caixa, de ponta a ponta, sem sair da tela. Os botões deixam de ser
+     a referência da posição; a caixa inteira passa a ser. */
+  .resizable-editor-wrapper .reply-box {
+    position: relative;
+  }
+
+  .resizable-editor-wrapper
+    .reply-box
+    div.relative:has(> [data-composer-stickers]),
+  .resizable-editor-wrapper
+    .reply-box
+    div.relative:has(> [data-composer-attach]) {
+    position: static !important;
+  }
+
+  .resizable-editor-wrapper .reply-box [data-sticker-picker],
+  .resizable-editor-wrapper .reply-box [data-composer-attach-menu] {
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 100% !important;
+    width: auto !important;
+    max-width: none !important;
+    margin-bottom: 0.5rem !important;
+  }
+
+  .resizable-editor-wrapper .reply-box [data-composer-attach-menu] {
+    left: auto !important;
+    min-width: 15rem !important;
+  }
+
   /* emoji e assinatura ficam para o computador (o teclado do celular já tem emoji) */
   .resizable-editor-wrapper
     .reply-box
@@ -301,7 +331,10 @@ body:has([data-outsider-tabbar]) [data-testid='outsider-phone-panel'] {
     .reply-box:not(.is-private)
     .ProseMirror
     p.empty-node::before {
-    content: var(--outsider-composer-placeholder, attr(data-placeholder)) !important;
+    content: var(
+      --outsider-composer-placeholder,
+      attr(data-placeholder)
+    ) !important;
   }
 
   /* o texto de ajuda numa linha só, com reticências */

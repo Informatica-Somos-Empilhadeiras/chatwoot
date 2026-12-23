@@ -1026,6 +1026,10 @@
         "BUSY": "busy",
         "EXTENSION": "extension {extension}",
         "NOBODY": "nobody"
+      },
+      "APP_NATIVE": {
+        "TEXT": "Call and message alerts arrive through the Somos Chat app, even with the app closed. If something is missing, check the phone permissions.",
+        "BUTTON": "Phone permissions"
       }
     }
   }

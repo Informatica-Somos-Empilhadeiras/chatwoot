@@ -1026,6 +1026,10 @@
         "BUSY": "ocupado",
         "EXTENSION": "ramal {extension}",
         "NOBODY": "ninguém"
+      },
+      "APP_NATIVE": {
+        "TEXT": "Os avisos de ligação e de mensagem chegam pelo app Somos Chat, mesmo com o app fechado. Se algo não tocar, confira as permissões do celular.",
+        "BUTTON": "Permissões do celular"
       }
     }
   }

@@ -21,7 +21,14 @@ import TechShortcuts from './TechShortcuts.vue';
 import { SMALL_SCREEN } from '../../responsive/screen';
 import { loadRecent, loadTeam, techState, markRecentSeen } from './techStore';
 
-const TABS = ['favoritos', 'recentes', 'teclado', 'contatos', 'ramais', 'perfil'];
+const TABS = [
+  'favoritos',
+  'recentes',
+  'teclado',
+  'contatos',
+  'ramais',
+  'perfil',
+];
 
 const { t } = useI18n();
 const route = useRoute();
@@ -73,6 +80,7 @@ watch(
   <section
     class="outsider-tech flex justify-center w-full h-full overflow-hidden bg-n-background"
     :class="{ 'outsider-tech--tabbar': withTabbar }"
+    :data-outsider-tech-tab="tab"
     data-outsider-tech-phone
     data-testid="outsider-tech-phone"
   >
@@ -134,9 +142,14 @@ watch(
   height: var(--outsider-app-height, 100%);
 }
 
-/* a barra de baixo do Chatwoot (fixa) fica por cima do fim da tela */
+/* a barra de baixo do Chatwoot fica colada no fim da tela (sem a faixa branca). No Teclado o verde passa por baixo
+   dela, como no protótipo; nas outras abas a lista termina em cima da barra. */
 .outsider-tech--tabbar .outsider-tech__app {
-  padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+  padding-bottom: var(--outsider-tech-bar);
+}
+
+.outsider-tech--tabbar[data-outsider-tech-tab='teclado'] .outsider-tech__app {
+  padding-bottom: 0;
 }
 </style>
 
@@ -148,15 +161,44 @@ watch(
 }
 
 .outsider-dial-low {
-  background:
-    radial-gradient(circle at 0% 100%, #5cc93a 0%, rgba(92, 201, 58, 0) 70%),
-    linear-gradient(180deg, #0b5e37 0%, #148a43 100%);
+  background: radial-gradient(
+      120% 70% at 0% 100%,
+      #8fe356 0%,
+      rgba(143, 227, 86, 0.55) 35%,
+      rgba(143, 227, 86, 0) 75%
+    ),
+    linear-gradient(170deg, #075232 0%, #0f7a3d 45%, #2fa83c 100%);
 }
 
-/* a barra de baixo do Chatwoot fica escura, no verde do telefone */
+/* a barra de baixo do Chatwoot fica colada embaixo, de ponta a ponta, no verde do telefone */
+:root {
+  --outsider-tech-bar: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+body:has([data-outsider-tech-phone]) [data-outsider-tabbar] {
+  padding: 0;
+}
+
 body:has([data-outsider-tech-phone]) [data-outsider-tabbar] > div {
-  background: rgba(3, 35, 26, 0.92);
-  border-color: rgba(144, 235, 84, 0.18);
+  max-width: none;
+  height: var(--outsider-tech-bar);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  border-width: 1px 0 0;
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  background: #03231a;
+  border-color: rgba(144, 235, 84, 0.16);
+}
+
+/* no Teclado a barra é transparente e o degradê aparece por baixo */
+body:has([data-outsider-tech-tab='teclado']) [data-outsider-tabbar] > div {
+  background: rgba(3, 35, 26, 0.22);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+body:has([data-outsider-tech-phone]) [data-outsider-tabbar] > div > button {
+  height: 3.25rem;
 }
 
 body:has([data-outsider-tech-phone]) [data-outsider-tabbar] > div > button {
@@ -168,6 +210,12 @@ body:has([data-outsider-tech-phone])
   [data-testid='outsider-phone-tab'] {
   background: #3eac34;
   --tw-ring-color: rgba(3, 35, 26, 0.92);
+}
+
+body:has([data-outsider-tech-tab='teclado'])
+  [data-outsider-tabbar]
+  [data-testid='outsider-phone-tab'] {
+  --tw-ring-color: rgba(255, 255, 255, 0.16);
 }
 
 /* ligação em tela cheia: sem a barra de baixo */

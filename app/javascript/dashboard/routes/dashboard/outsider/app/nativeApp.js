@@ -34,3 +34,51 @@ if (typeof window !== 'undefined') {
     return true;
   };
 }
+
+// Barras do celular (hora/bateria em cima, navegação embaixo) com a cor da tela que está por baixo delas, como no
+// WhatsApp: verde no chat e no telefone, branco na lista. O app pinta as barras com SomosApp.setBars(cima, baixo).
+const COLOR = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)/g;
+
+const colorsOf = style => {
+  const found = [];
+  const add = text => {
+    [...(text || '').matchAll(COLOR)].forEach(m => {
+      const alpha = m[4] === undefined ? 1 : Number(m[4]);
+      if (alpha >= 0.6) found.push(`rgb(${m[1]}, ${m[2]}, ${m[3]})`);
+    });
+  };
+  add(style.backgroundImage);
+  add(style.backgroundColor);
+  return found;
+};
+
+const colorAt = (y, last) => {
+  const stack = document.elementsFromPoint(window.innerWidth / 2, y);
+  const hit = stack.find(el => colorsOf(getComputedStyle(el)).length);
+  if (!hit) return getComputedStyle(document.body).backgroundColor || '#ffffff';
+  const found = colorsOf(getComputedStyle(hit));
+  return last ? found[found.length - 1] : found[0];
+};
+
+let lastBars = '';
+const syncBars = () => {
+  if (document.hidden) return;
+  try {
+    const top = colorAt(1, false);
+    const bottom = colorAt(window.innerHeight - 2, true);
+    const key = `${top}|${bottom}`;
+    if (key === lastBars) return;
+    lastBars = key;
+    window.SomosApp.setBars(top, bottom);
+  } catch {
+    // app antigo sem setBars
+  }
+};
+
+if (typeof window !== 'undefined' && window.SomosApp?.setBars) {
+  setInterval(syncBars, 600);
+  document.addEventListener('visibilitychange', () => {
+    lastBars = '';
+    syncBars();
+  });
+}
