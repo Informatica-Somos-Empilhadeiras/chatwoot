@@ -17,6 +17,8 @@ Rails.application.routes.prepend do
               post :signal
               # técnicos: ligações da própria pessoa (aba Recentes do telefone)
               get :recent
+              # app Somos Chat: histórico de ligações (consultor: as dele; administrador: todas, com filtro)
+              get :history
               # push com o app fechado: o telefone está na frente ou no fundo
               post :front
             end

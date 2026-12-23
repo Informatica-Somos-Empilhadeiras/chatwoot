@@ -54,6 +54,8 @@ Rails.application.routes.prepend do
             post 'push/call_test', to: 'push#call_test'
             get 'push/call_test/:id', to: 'push#call_test_status'
             get 'push/wake_log', to: 'push#wake_log'
+            # OUTSIDER (app Android): o app Somos Chat se registra para receber os avisos pelo Firebase
+            post 'push/app_devices', to: 'push#register_app'
           end
         end
       end
@@ -64,4 +66,6 @@ Rails.application.routes.prepend do
   post 'outsider/push/read', to: 'outsider/push_read#create'
   # "Envie uma resposta rápida" no próprio aviso
   post 'outsider/push/reply', to: 'outsider/push_reply#create'
+  # OUTSIDER (app Android): o app saiu do Chatwoot; o token do Firebase (segredo do aparelho) basta para tirar o aparelho
+  delete 'outsider/push/app_devices', to: 'outsider/push_app_devices#destroy'
 end

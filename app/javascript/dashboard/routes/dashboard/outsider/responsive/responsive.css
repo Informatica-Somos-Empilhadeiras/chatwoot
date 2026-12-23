@@ -96,9 +96,51 @@ body:has([data-outsider-tabbar]) [data-testid='outsider-phone-panel'] {
     scrollbar-width: none;
   }
 
-  /* abas Mensagens / CRM */
+  /* OUTSIDER (app Somos Chat): topo verde do WhatsApp (MobileChatHeader) */
+  .outsider-conv-header.outsider-conv-header--phone {
+    padding: 0 !important;
+    gap: 0 !important;
+    border-bottom: 0 !important;
+  }
+
+  /* abas Mensagens / CRM logo abaixo do contato, no mesmo verde */
   .outsider-conv-header + div.h-10 {
-    height: 2.25rem !important;
+    height: 2.75rem !important;
+    background: #00663b;
+    border-bottom: 0 !important;
+  }
+
+  .outsider-conv-header + div.h-10 > * {
+    display: flex !important;
+    width: 100%;
+    height: 100%;
+    gap: 0 !important;
+    border: 0 !important;
+  }
+
+  .outsider-conv-header + div.h-10 > * > * {
+    flex: 1 1 0;
+    display: flex;
+    justify-content: center;
+  }
+
+  .outsider-conv-header + div.h-10 a,
+  .outsider-conv-header + div.h-10 button {
+    width: 100%;
+    justify-content: center;
+    color: rgba(255, 255, 255, 0.75) !important;
+    font-weight: 600 !important;
+    border-bottom: 3px solid transparent !important;
+  }
+
+  /* a aba aberta (woot-tabs marca com after:opacity-100) */
+  .outsider-conv-header + div.h-10 a.after\:opacity-100 {
+    color: #fff !important;
+    border-bottom-color: #90eb54 !important;
+  }
+
+  .outsider-conv-header + div.h-10 a::after {
+    display: none;
   }
 
   /* o botão do contato solto em cima das mensagens some: tocar no nome no topo abre o contato */
@@ -144,34 +186,51 @@ body:has([data-outsider-tabbar]) [data-testid='outsider-phone-panel'] {
     padding-block: 0.5rem !important;
   }
 
-  /* ---------- caixa de resposta numa linha só, como no WhatsApp ---------- */
+  /* ---------- caixa de resposta como a do WhatsApp (app Somos Chat) ----------
+     um cartão grande e arredondado: o texto em cima; embaixo Responder/Nota privada e o clipe; o microfone (ou
+     enviar) redondo à direita. Em nota privada o cartão fica amarelo. */
   .resizable-editor-wrapper:has(.reply-box) > .cursor-row-resize {
     display: none !important;
   }
 
   .resizable-editor-wrapper .reply-box {
     display: grid !important;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
     grid-template-areas:
-      'top top top'
-      'clip editor send';
-    align-items: end;
-    margin: 0.25rem 0.375rem calc(0.375rem + env(safe-area-inset-bottom)) !important;
+      'editor editor editor send'
+      'top clip . send';
+    align-items: center;
+    margin: 0.25rem 0.5rem calc(0.5rem + env(safe-area-inset-bottom)) !important;
+    padding: 0.25rem 0.5rem 0.5rem 0.5rem !important;
+    border: 0 !important;
+    border-radius: 1.6rem !important;
+    background: rgb(var(--solid-1, 255 255 255)) !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12) !important;
+  }
+
+  .resizable-editor-wrapper .reply-box.is-private {
+    background: #fff4c2 !important;
+  }
+
+  .dark .resizable-editor-wrapper .reply-box.is-private {
+    background: #4a3c00 !important;
   }
 
   .resizable-editor-wrapper .reply-box > * {
     grid-column: 1 / -1;
   }
 
-  /* linha de cima (Responder / Mensagem privada) baixinha */
+  /* linha de baixo: Responder / Mensagem privada como pílula */
   .resizable-editor-wrapper .reply-box > div:first-child {
     grid-area: top;
-    height: 2.25rem !important;
-    padding-inline: 0.375rem 0.25rem !important;
+    height: 2.5rem !important;
+    padding: 0 !important;
+    justify-content: flex-start !important;
+    gap: 0.25rem !important;
   }
 
   .resizable-editor-wrapper .reply-box > div:first-child > button:first-child {
-    height: 1.75rem !important;
+    height: 2rem !important;
     font-size: 0.8125rem !important;
     white-space: nowrap;
   }
@@ -184,12 +243,20 @@ body:has([data-outsider-tabbar]) [data-testid='outsider-phone-panel'] {
     white-space: nowrap;
   }
 
+  /* IA e aumentar a caixa ficam para o computador */
+  .resizable-editor-wrapper .reply-box > div:first-child > div:nth-child(3) {
+    display: none !important;
+  }
+
+  .resizable-editor-wrapper .reply-box > div:first-child > div:nth-child(2) {
+    margin: 0 !important;
+  }
+
   .resizable-editor-wrapper .reply-box > .reply-box__top {
     grid-area: editor;
     min-width: 0;
   }
 
-  /* a barra de baixo se desmancha: clipe à esquerda e microfone/enviar à direita do texto */
   .resizable-editor-wrapper
     .reply-box
     > [data-composer-bar]:not([style*='display: none']) {
@@ -198,8 +265,8 @@ body:has([data-outsider-tabbar]) [data-testid='outsider-phone-panel'] {
 
   .resizable-editor-wrapper .reply-box > [data-composer-bar] > :first-child {
     grid-area: clip;
-    align-self: end;
-    margin: 0 0 0.25rem 0.25rem;
+    align-self: center;
+    margin: 0 0 0 0.25rem;
   }
 
   .resizable-editor-wrapper
@@ -211,8 +278,8 @@ body:has([data-outsider-tabbar]) [data-testid='outsider-phone-panel'] {
     > [data-composer-bar]
     > [data-composer-mic] {
     grid-area: send;
-    align-self: end;
-    margin: 0 0.25rem 0.25rem 0;
+    align-self: center;
+    margin: 0 0.125rem 0 0.25rem;
   }
 
   /* emoji e assinatura ficam para o computador (o teclado do celular já tem emoji) */
@@ -227,6 +294,14 @@ body:has([data-outsider-tabbar]) [data-testid='outsider-phone-panel'] {
     max-height: 8rem !important;
     /* 16 px: o iPhone não dá zoom ao tocar na caixa */
     font-size: 1rem !important;
+  }
+
+  /* só "Mensagem" no lugar do texto de ajuda comprido (a variável vem do MobileChatHeader) */
+  .resizable-editor-wrapper
+    .reply-box:not(.is-private)
+    .ProseMirror
+    p.empty-node::before {
+    content: var(--outsider-composer-placeholder, attr(data-placeholder)) !important;
   }
 
   /* o texto de ajuda numa linha só, com reticências */

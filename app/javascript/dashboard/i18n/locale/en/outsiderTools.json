@@ -954,8 +954,29 @@
     "NAVIGATION": "Main navigation",
     "MORE": "More",
     "BACK": "Back",
-    "FULL_MENU": "Full menu, account and profile",
-    "OPEN_PHONE": "Open phone"
+    "FULL_MENU": "Profile, switch account and sign out",
+    "OPEN_PHONE": "Open phone",
+    "CLOSE": "Close",
+    "ACCOUNT": "Account",
+    "SETTINGS_HINT": "Team, inboxes, phone, CRM and ERP",
+    "APP_PERMISSIONS": "Phone permissions",
+    "APP_PERMISSIONS_HINT": "Notifications, calls, microphone and battery",
+    "FULL_MENU_HINT": "The full Chatwoot menu",
+    "STATUS": {
+      "online": "Online",
+      "busy": "Busy",
+      "offline": "Offline"
+    },
+    "CHAT": {
+      "CONTACT": "Contact details",
+      "CALL": "Call",
+      "CALL_TO": "Call {name}?",
+      "CANCEL": "Cancel",
+      "SEARCH": "Search in conversation",
+      "MUTE": "Mute conversation",
+      "UNMUTE": "Unmute conversation",
+      "PLACEHOLDER": "Message"
+    }
   },
   "OUTSIDER_NAV": {
     "LABEL": "Main menu",

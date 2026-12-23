@@ -14,6 +14,8 @@ import OutsiderHeaderCallButton from 'dashboard/routes/dashboard/outsider/voice/
 import ChannelAvatar from 'dashboard/components-next/outsider/whatsappLook/ChannelAvatar.vue'; // OUTSIDER: selo do canal
 import HeaderOwnerPill from 'dashboard/components-next/outsider/whatsappLook/HeaderOwnerPill.vue'; // OUTSIDER: quem está com a conversa
 import { useContactPanelToggle } from 'dashboard/composables/outsider/useContactPanelToggle'; // OUTSIDER
+import { useWindowSize } from '@vueuse/core'; // OUTSIDER (app Somos Chat)
+import MobileChatHeader from 'dashboard/routes/dashboard/outsider/app/MobileChatHeader.vue'; // OUTSIDER (app Somos Chat)
 import wootConstants from 'dashboard/constants/globals';
 import { conversationListPageURL } from 'dashboard/helper/URLHelper';
 import { snoozedReopenTime } from 'dashboard/helper/snoozeHelpers';
@@ -34,6 +36,9 @@ const props = defineProps({
 });
 
 const { toggleContactPanel } = useContactPanelToggle(); // OUTSIDER: foto/nome abrem o painel do contato
+// OUTSIDER (app Somos Chat): no celular o topo é o do WhatsApp (MobileChatHeader)
+const { width: windowWidth } = useWindowSize();
+const isPhone = computed(() => windowWidth.value < 768);
 
 const { t } = useI18n();
 const store = useStore();
@@ -118,9 +123,19 @@ const copyConversationId = async () => {
   <div
     ref="conversationHeader"
     class="flex flex-col gap-3 items-center justify-between flex-1 w-full min-w-0 xl:flex-row px-3 pt-3 pb-2 h-24 xl:h-12 outsider-conv-header"
+    :class="{ 'outsider-conv-header--phone': isPhone }"
   >
+    <!-- OUTSIDER (app Somos Chat): topo do WhatsApp no celular -->
+    <MobileChatHeader
+      v-if="isPhone"
+      :chat="currentChat"
+      :inbox="inbox"
+      :contact="currentContact"
+      :back-url="backButtonUrl"
+    />
     <!-- OUTSIDER: clicar na foto ou no nome abre os dados do contato (como no WhatsApp) -->
     <div
+      v-if="!isPhone"
       class="flex items-center justify-start w-full xl:w-auto max-w-full min-w-0 xl:flex-1 cursor-pointer"
       data-header-contact
       @click="toggleContactPanel"
@@ -175,6 +190,7 @@ const copyConversationId = async () => {
       </div>
     </div>
     <div
+      v-if="!isPhone"
       class="flex flex-row items-center justify-start xl:justify-end flex-shrink-0 gap-2 w-full xl:w-auto header-actions-wrap"
     >
       <SLACardLabel

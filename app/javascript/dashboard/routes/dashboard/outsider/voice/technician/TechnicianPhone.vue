@@ -1,57 +1,44 @@
 <script setup>
-// OUTSIDER (técnicos): Meu telefone, a tela inicial de quem tem o perfil Técnico (e de quem abre pelo aviso de
-// ligação no celular). Só o telefone, no jeito de um app de celular: Teclado, Ramais, Recentes e Perfil na barra de
-// baixo (Teams também, se o perfil deixar). Ligação chegando ou em andamento ocupa a tela toda (TechCallScreen).
+// OUTSIDER (técnicos): Meu telefone, no jeito de um app de telefone de celular. É a tela do botão do telefone da barra de
+// baixo para todos (e a tela inicial de quem tem o perfil Técnico).
+// OUTSIDER (app Somos Chat): Teclado em verde, com o número em cima e os atalhos redondos logo abaixo dele (Favoritos,
+// Recentes, Teclado, Contatos, Ramais); as outras abas têm os mesmos atalhos no topo verde. Perfil (situação, linha,
+// aviso de ligação) pela engrenagem. Ligação chegando ou em andamento ocupa a tela toda (TechCallScreen).
 // No computador fica no meio da tela, com o menu lateral do lado.
 import { computed, onMounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
-import { useEventListener, useIntervalFn } from '@vueuse/core';
+import { useEventListener, useIntervalFn, useWindowSize } from '@vueuse/core';
 import { phone } from '../phone';
-import { allows } from '../../access/accessStore';
 import TechKeypad from './TechKeypad.vue';
 import TechTeam from './TechTeam.vue';
 import TechRecent from './TechRecent.vue';
 import TechProfile from './TechProfile.vue';
+import TechFavorites from './TechFavorites.vue';
+import TechContacts from './TechContacts.vue';
 import TechCallScreen from './TechCallScreen.vue';
-import {
-  loadRecent,
-  loadTeam,
-  markRecentSeen,
-  techState,
-  unseenMissed,
-} from './techStore';
+import TechShortcuts from './TechShortcuts.vue';
+import { SMALL_SCREEN } from '../../responsive/screen';
+import { loadRecent, loadTeam, techState, markRecentSeen } from './techStore';
 
-const TABS = [
-  { key: 'teclado', icon: 'i-lucide-grid-3x3', label: 'KEYPAD' },
-  { key: 'ramais', icon: 'i-lucide-users', label: 'TEAM' },
-  { key: 'recentes', icon: 'i-lucide-history', label: 'RECENT' },
-  { key: 'perfil', icon: 'i-lucide-circle-user-round', label: 'PROFILE' },
-];
+const TABS = ['favoritos', 'recentes', 'teclado', 'contatos', 'ramais', 'perfil'];
 
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
+const { width } = useWindowSize();
 
 const tab = computed(() =>
-  TABS.some(item => item.key === route.params.tab)
-    ? route.params.tab
-    : 'teclado'
+  TABS.includes(route.params.tab) ? route.params.tab : 'teclado'
 );
-const showTeams = computed(() => allows('teams', 'use'));
-const missed = computed(() => unseenMissed());
 const showCall = computed(() => !!phone.call && !phone.call.monitor);
+// no celular a barra de baixo do Chatwoot fica embaixo do telefone
+const withTabbar = computed(() => width.value < SMALL_SCREEN);
 
 const open = key =>
   router.replace({
     name: 'outsider_my_phone',
     params: { ...route.params, tab: key === 'teclado' ? undefined : key },
-  });
-
-const openTeams = () =>
-  router.push({
-    name: 'outsider_teams',
-    params: { accountId: route.params.accountId },
   });
 
 const refresh = (force = false) => {
@@ -85,6 +72,7 @@ watch(
 <template>
   <section
     class="outsider-tech flex justify-center w-full h-full overflow-hidden bg-n-background"
+    :class="{ 'outsider-tech--tabbar': withTabbar }"
     data-outsider-tech-phone
     data-testid="outsider-tech-phone"
   >
@@ -103,50 +91,38 @@ watch(
           {{ t('OUTSIDER_VOICE.TECH.OFF_TEXT') }}
         </p>
       </div>
-      <div v-else class="flex-1 min-h-0 overflow-y-auto">
-        <TechKeypad v-if="tab === 'teclado'" />
-        <TechTeam v-else-if="tab === 'ramais'" />
-        <TechRecent v-else-if="tab === 'recentes'" />
-        <TechProfile v-else />
-      </div>
-
-      <nav
-        class="outsider-tech__tabs flex shrink-0 border-t border-n-weak bg-n-solid-1"
-        :aria-label="t('OUTSIDER_VOICE.TECH.TITLE')"
-      >
-        <button
-          v-for="item in TABS"
-          :key="item.key"
-          type="button"
-          class="outsider-tech__tab"
-          :class="{ 'is-on': tab === item.key }"
-          :data-testid="`outsider-tech-tab-${item.key}`"
-          @click="open(item.key)"
-        >
-          <span class="outsider-tech__tab-icon">
-            <span :class="item.icon" class="size-5" />
-            <span
-              v-if="item.key === 'recentes' && missed"
-              class="outsider-tech__badge"
+      <TechKeypad
+        v-else-if="tab === 'teclado'"
+        class="flex-1 min-h-0"
+        @open="open"
+      />
+      <template v-else>
+        <header class="outsider-dial-bg shrink-0 text-white">
+          <div class="flex items-center gap-2 px-3 pt-2">
+            <h1 class="flex-1 px-1 mb-0 text-lg font-semibold !text-white">
+              {{ t(`OUTSIDER_VOICE.TECH.TABS.${tab.toUpperCase()}`) }}
+            </h1>
+            <button
+              type="button"
+              class="grid rounded-full size-10 place-content-center active:bg-white/15"
+              :class="{ 'bg-white/15': tab === 'perfil' }"
+              :aria-label="t('OUTSIDER_VOICE.TECH.TABS.PERFIL')"
+              data-testid="outsider-tech-tab-perfil"
+              @click="open(tab === 'perfil' ? 'teclado' : 'perfil')"
             >
-              {{ missed }}
-            </span>
-          </span>
-          {{ t(`OUTSIDER_VOICE.TECH.TABS.${item.label}`) }}
-        </button>
-        <button
-          v-if="showTeams"
-          type="button"
-          class="outsider-tech__tab"
-          data-testid="outsider-tech-tab-teams"
-          @click="openTeams"
-        >
-          <span class="outsider-tech__tab-icon">
-            <span class="i-lucide-messages-square size-5" />
-          </span>
-          {{ t('OUTSIDER_VOICE.TECH.TABS.TEAMS') }}
-        </button>
-      </nav>
+              <span class="i-lucide-settings size-5" />
+            </button>
+          </div>
+          <TechShortcuts :tab="tab" compact @open="open" />
+        </header>
+        <div class="flex-1 min-h-0 overflow-y-auto">
+          <TechFavorites v-if="tab === 'favoritos'" @open="open" />
+          <TechRecent v-else-if="tab === 'recentes'" />
+          <TechContacts v-else-if="tab === 'contatos'" />
+          <TechTeam v-else-if="tab === 'ramais'" />
+          <TechProfile v-else />
+        </div>
+      </template>
 
       <TechCallScreen v-if="showCall" />
     </div>
@@ -158,63 +134,48 @@ watch(
   height: var(--outsider-app-height, 100%);
 }
 
-.outsider-tech__tabs {
-  padding-bottom: env(safe-area-inset-bottom, 0);
-}
-
-.outsider-tech__tab {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.25rem;
-  padding: 0.5rem 0 0.625rem;
-  font-size: 0.72rem;
-  font-weight: 500;
-  color: rgb(var(--slate-11));
-}
-
-.outsider-tech__tab.is-on {
-  color: var(--outsider-brand-text, #00663b);
-  font-weight: 700;
-}
-
-.outsider-tech__tab-icon {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0.2rem 1rem;
-  border-radius: 1rem;
-}
-
-.outsider-tech__tab.is-on .outsider-tech__tab-icon {
-  background: color-mix(
-    in srgb,
-    var(--outsider-brand, #00663b) 14%,
-    transparent
-  );
-}
-
-.outsider-tech__badge {
-  position: absolute;
-  top: -0.35rem;
-  right: 0.35rem;
-  min-width: 1.05rem;
-  padding: 0 0.3rem;
-  border-radius: 999px;
-  background: #e53935;
-  color: #fff;
-  font-size: 0.65rem;
-  font-weight: 700;
-  line-height: 1.05rem;
-  text-align: center;
+/* a barra de baixo do Chatwoot (fixa) fica por cima do fim da tela */
+.outsider-tech--tabbar .outsider-tech__app {
+  padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
 }
 </style>
 
 <style>
-/* o botão redondo do menu do Chatwoot não fica por cima da barra de baixo do Meu telefone */
+/* OUTSIDER (app Somos Chat): o verde do telefone, como a referência: escuro em cima, mais claro embaixo, com brilho
+   no canto de baixo. Usado no Teclado, no topo das outras abas e na tela da ligação. */
+.outsider-dial-bg {
+  background: linear-gradient(180deg, #03231a 0%, #074a30 100%);
+}
+
+.outsider-dial-low {
+  background:
+    radial-gradient(circle at 0% 100%, #5cc93a 0%, rgba(92, 201, 58, 0) 70%),
+    linear-gradient(180deg, #0b5e37 0%, #148a43 100%);
+}
+
+/* a barra de baixo do Chatwoot fica escura, no verde do telefone */
+body:has([data-outsider-tech-phone]) [data-outsider-tabbar] > div {
+  background: rgba(3, 35, 26, 0.92);
+  border-color: rgba(144, 235, 84, 0.18);
+}
+
+body:has([data-outsider-tech-phone]) [data-outsider-tabbar] > div > button {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+body:has([data-outsider-tech-phone])
+  [data-outsider-tabbar]
+  [data-testid='outsider-phone-tab'] {
+  background: #3eac34;
+  --tw-ring-color: rgba(3, 35, 26, 0.92);
+}
+
+/* ligação em tela cheia: sem a barra de baixo */
+body:has([data-testid='outsider-tech-call-screen']) [data-outsider-tabbar] {
+  display: none;
+}
+
+/* o botão redondo do menu do Chatwoot não fica por cima do Meu telefone */
 body:has([data-outsider-tech-phone]) #mobile-sidebar-launcher {
   display: none !important;
 }

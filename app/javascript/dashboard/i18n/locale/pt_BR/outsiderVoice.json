@@ -869,7 +869,13 @@
         "TEAM": "Ramais",
         "RECENT": "Recentes",
         "PROFILE": "Perfil",
-        "TEAMS": "Teams"
+        "TEAMS": "Teams",
+        "FAVORITOS": "Favoritos",
+        "RECENTES": "Recentes",
+        "TECLADO": "Teclado",
+        "CONTATOS": "Contatos",
+        "RAMAIS": "Ramais",
+        "PERFIL": "Perfil"
       },
       "KIND": {
         "TECHNICIAN": "Técnico",
@@ -983,7 +989,10 @@
         "ANSWER": "Atender",
         "CLOSE": "Fechar",
         "BACK": "Voltar",
-        "HANG_UP": "Encerrar"
+        "HANG_UP": "Encerrar",
+        "SPEAKER": "Viva-voz",
+        "BLUETOOTH": "Fone Bluetooth",
+        "CONVERSATION": "Conversa"
       },
       "NUDGE": {
         "OFF": "Ative o aviso de ligação: sem ele, as ligações só tocam com o app aberto.",
@@ -992,6 +1001,31 @@
         "ENABLE": "Ativar",
         "HOW": "Ver como",
         "FAILED": "O aviso de ligação não ativou neste aparelho: com o app fechado, as ligações não tocam."
+      },
+      "LINE_OUT": "Sair por {line}",
+      "FAVORITE": "Favorito",
+      "FAVORITES_EMPTY": "Nenhum favorito ainda",
+      "FAVORITES_HINT": "Toque na estrela no Teclado, nos Recentes ou nos Contatos para guardar aqui.",
+      "FAVORITES_FROM_RECENT": "Ver os recentes",
+      "CONTACTS_SEARCH": "Buscar nome ou número",
+      "CONTACTS_EMPTY": "Nenhum contato com telefone.",
+      "LOAD_MORE": "Carregar mais",
+      "HISTORY": {
+        "AGENT": "Consultor:",
+        "KIND": {
+          "ALL": "Todas",
+          "OUT": "Feitas",
+          "IN": "Recebidas",
+          "MISSED": "Não atendidas"
+        },
+        "IN": "Recebida",
+        "IN_MISSED": "Não atendida",
+        "OUT": "Feita",
+        "BY_YOU": "atendida por você",
+        "NO_ANSWER": "não atendeu",
+        "BUSY": "ocupado",
+        "EXTENSION": "ramal {extension}",
+        "NOBODY": "ninguém"
       }
     }
   }

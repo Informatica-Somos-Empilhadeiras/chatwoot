@@ -62,6 +62,14 @@ class Api::V1::Accounts::Outsider::VoiceController < Api::V1::Accounts::BaseCont
     render json: calls.map { |call| recent_row(call, extension) }
   end
 
+  # OUTSIDER (app Somos Chat): histórico da aba Recentes (consultor: só as dele; administrador: todas, com filtro)
+  def history
+    history = ::Outsider::Voice::History.new(Current.account_user, settings)
+    kind = ::Outsider::Voice::History::KINDS.include?(params[:kind]) ? params[:kind] : 'all'
+    data = history.rows(kind: kind, user_id: params[:user_id].presence, page: params[:page] || 1)
+    render json: data.merge(missed: history.missed_count(user_id: params[:user_id].presence))
+  end
+
   # OUTSIDER (push com o app fechado): o telefone diz se está na frente (front=1, renovado a cada poucos segundos) ou foi
   # para o fundo (front=0, celular): no fundo, ligação de colega chega pelo push (Outsider::Voice::Wake)
   def front

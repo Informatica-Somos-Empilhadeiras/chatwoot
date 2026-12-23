@@ -1,6 +1,7 @@
 # OUTSIDER: manda um aviso para todos os navegadores (computador e celular) em que a pessoa ativou o push. Usa as mesmas
 # chaves VAPID e a mesma tabela de aparelhos do Chatwoot (notification_subscriptions); aparelho vencido é apagado.
 # OUTSIDER (push no celular): report devolve o que o serviço de push respondeu para cada aparelho (aviso de ligação).
+# OUTSIDER (app Android): aparelho com endpoint "fcm:<token>" é o app Somos Chat e recebe pelo Firebase (Outsider::Push::Fcm).
 class Outsider::Push::Sender
   def initialize(user)
     @user = user
@@ -17,13 +18,27 @@ class Outsider::Push::Sender
 
   # um resultado por aparelho: { endpoint:, ok:, error: } (error: "Unauthorized", "Timeout"...; o aparelho vencido some)
   def report(payload, ttl: 6.hours.to_i)
-    return [] unless VapidService.public_key
-
     message = JSON.generate(payload)
-    subscriptions.map { |subscription| send_to(subscription, message, ttl) }
+    subscriptions.filter_map do |subscription|
+      endpoint = subscription.subscription_attributes['endpoint'].to_s
+      if Outsider::Push::Fcm.endpoint?(endpoint)
+        send_to_app(subscription, endpoint, message, ttl)
+      elsif VapidService.public_key
+        send_to(subscription, message, ttl)
+      end
+    end
   end
 
   private
+
+  def send_to_app(subscription, endpoint, message, ttl)
+    result = Outsider::Push::Fcm.deliver(subscription.subscription_attributes['fcm_token'], message, ttl)
+    subscription.destroy! if result[:removed]
+    result.merge(endpoint: endpoint)
+  rescue StandardError => e
+    Rails.logger.warn("[outsider push] app #{@user.id}: #{e.class} #{e.message}")
+    { endpoint: endpoint, ok: false, error: "#{e.class.name.demodulize}: #{e.message.to_s.first(120)}" }
+  end
 
   def send_to(subscription, message, ttl)
     attributes = subscription.subscription_attributes

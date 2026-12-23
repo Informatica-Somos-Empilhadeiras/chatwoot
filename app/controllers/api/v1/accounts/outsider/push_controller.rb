@@ -3,6 +3,7 @@
 #   Administradores: a equipe, só se o push está ativo (nunca ativou ou bloqueou) e "Lembrar" a pessoa de ativar.
 #   OUTSIDER (push no celular): a ativação que falhou (problem, aparece na equipe com o motivo), "Testar ligação com o
 #   app fechado" (call_test) e, para administradores, os últimos avisos de ligação (wake_log: onde cada um parou).
+#   OUTSIDER (app Android): register_app guarda o app Somos Chat como um aparelho a mais (endpoint "fcm:<token>").
 class Api::V1::Accounts::Outsider::PushController < Api::V1::Accounts::BaseController
   before_action :check_administrator, only: [:remind, :wake_log]
 
@@ -26,6 +27,18 @@ class Api::V1::Accounts::Outsider::PushController < Api::V1::Accounts::BaseContr
                                                                       subscription_attributes: attributes }).perform
     remember_device(attributes['endpoint'])
     render json: payload
+  end
+
+  # o app Somos Chat entrou: o token do Firebase vira um aparelho da pessoa (o mesmo token em outra conta muda de dono)
+  def register_app
+    token = params.require(:token).to_s
+    return render json: { error: 'invalid' }, status: :unprocessable_entity unless token.match?(/\A[\w:-]{20,4096}\z/)
+
+    endpoint = "#{::Outsider::Push::Fcm::PREFIX}#{token}"
+    NotificationSubscriptionBuilder.new(user: Current.user, params: { subscription_type: 'browser_push',
+                                                                      subscription_attributes: { endpoint: endpoint, fcm_token: token } }).perform
+    remember_device(endpoint)
+    render json: { ok: true, firebase: ::Outsider::Push::Fcm.configured? }
   end
 
   def unregister

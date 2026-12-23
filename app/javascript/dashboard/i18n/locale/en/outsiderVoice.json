@@ -869,7 +869,13 @@
         "TEAM": "Extensions",
         "RECENT": "Recent",
         "PROFILE": "Profile",
-        "TEAMS": "Teams"
+        "TEAMS": "Teams",
+        "FAVORITOS": "Favorites",
+        "RECENTES": "Recents",
+        "TECLADO": "Keypad",
+        "CONTATOS": "Contacts",
+        "RAMAIS": "Extensions",
+        "PERFIL": "Profile"
       },
       "KIND": {
         "TECHNICIAN": "Technician",
@@ -983,7 +989,10 @@
         "ANSWER": "Answer",
         "CLOSE": "Close",
         "BACK": "Back",
-        "HANG_UP": "Hang up"
+        "HANG_UP": "Hang up",
+        "SPEAKER": "Speaker",
+        "BLUETOOTH": "Bluetooth",
+        "CONVERSATION": "Chat"
       },
       "NUDGE": {
         "OFF": "Turn on the call notice: without it, calls only ring with the app open.",
@@ -992,6 +1001,31 @@
         "ENABLE": "Turn on",
         "HOW": "Show me",
         "FAILED": "The call alert did not turn on on this device: with the app closed, calls do not ring."
+      },
+      "LINE_OUT": "Call from {line}",
+      "FAVORITE": "Favorite",
+      "FAVORITES_EMPTY": "No favorites yet",
+      "FAVORITES_HINT": "Tap the star on the Keypad, Recents or Contacts to keep it here.",
+      "FAVORITES_FROM_RECENT": "See recents",
+      "CONTACTS_SEARCH": "Search name or number",
+      "CONTACTS_EMPTY": "No contacts with a phone.",
+      "LOAD_MORE": "Load more",
+      "HISTORY": {
+        "AGENT": "Agent:",
+        "KIND": {
+          "ALL": "All",
+          "OUT": "Made",
+          "IN": "Received",
+          "MISSED": "Not answered"
+        },
+        "IN": "Received",
+        "IN_MISSED": "Not answered",
+        "OUT": "Made",
+        "BY_YOU": "answered by you",
+        "NO_ANSWER": "no answer",
+        "BUSY": "busy",
+        "EXTENSION": "extension {extension}",
+        "NOBODY": "nobody"
       }
     }
   }

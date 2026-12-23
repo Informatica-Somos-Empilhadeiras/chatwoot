@@ -12,6 +12,7 @@ import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
 import { useMapGetter } from 'dashboard/composables/store';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
+import { isNativeApp } from '../app/nativeApp';
 import {
   activatePush,
   loadPush,
@@ -58,6 +59,8 @@ const mode = computed(() => {
   const info = pushState.info;
   if (!pushState.loaded || !info?.enabled || !info.vapid) return null;
   if (!pushState.supported || closedToday.value) return null;
+  // OUTSIDER (app Somos Chat): no app os avisos vêm pelo Firebase, não pelo navegador
+  if (isNativeApp()) return null;
   if (!props.inline && route.name === SETTINGS_ROUTE) return null;
   // OUTSIDER (técnicos): o Meu telefone tem o próprio aviso (no Teclado e no Perfil)
   if (!props.inline && route.name === 'outsider_my_phone') return null;

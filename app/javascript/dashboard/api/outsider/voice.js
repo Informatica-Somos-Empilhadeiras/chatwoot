@@ -22,6 +22,11 @@ class VoiceAPI extends ApiClient {
     return axios.get(`${this.url}/voice/recent`);
   }
 
+  // OUTSIDER (app Somos Chat): histórico da aba Recentes (kind all/out/in/missed; user_id só vale para administrador)
+  history(params = {}) {
+    return axios.get(`${this.url}/voice/history`, { params });
+  }
+
   // OUTSIDER (push com o app fechado): o telefone está na frente (renovado a cada poucos segundos) ou foi para o fundo
   front(client, front, mobile) {
     return axios.post(`${this.url}/voice/front`, {

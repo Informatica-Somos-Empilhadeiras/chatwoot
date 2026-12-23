@@ -6,7 +6,6 @@ import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
 import { phone, dial } from '../phone';
-import TechHeader from './TechHeader.vue';
 import { presenceOf, techState } from './techStore';
 
 const { t } = useI18n();
@@ -70,7 +69,6 @@ const call = person => {
 
 <template>
   <div>
-    <TechHeader :title="t('OUTSIDER_VOICE.TECH.TABS.TEAM')" />
     <label
       class="flex items-center gap-2 px-3 py-2.5 mx-4 mt-3 rounded-xl bg-n-alpha-2 text-n-slate-11"
     >

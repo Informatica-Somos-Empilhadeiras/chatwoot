@@ -15,6 +15,9 @@
 // - Em "Mais", um módulo com seções abre as seções no mesmo quadro (Mais > Relatórios > Visão geral).
 // A barra some com uma conversa aberta (a conversa usa a tela toda, como no WhatsApp) e com o
 // teclado aberto.
+// OUTSIDER (app Somos Chat): as opções abrem em tela cheia (MobileScreenMenu), não mais num quadro por cima:
+// "Mais" em cartões, subopções numa tela seguinte. O botão do telefone abre o telefone (teclado, recentes,
+// favoritos, contatos, ramais) para todos; os painéis da Telefonia do administrador ficam em Mais.
 import { computed, ref, watch, nextTick } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
@@ -22,12 +25,7 @@ import { useEventListener, useWindowSize } from '@vueuse/core';
 import { useStore } from 'vuex';
 import { useSidebarContext } from 'dashboard/components-next/sidebar/provider';
 import { phone } from '../voice/phone';
-import {
-  PHONE_DOT,
-  phoneState,
-  revealPhone,
-  usePhonePanels,
-} from '../voice/phoneMenu';
+import { PHONE_DOT, phoneState, revealPhone } from '../voice/phoneMenu';
 import { SMALL_SCREEN, viewportState } from './screen';
 import {
   renderIcon,
@@ -38,7 +36,8 @@ import {
   countOf as countOfItem,
   moduleCount as moduleCountOf,
 } from '../navigation/navModel';
-import { isTechnician } from '../access/accessStore';
+import MobileScreenMenu from './MobileScreenMenu.vue';
+import { isNativeApp, openAppPermissions } from '../app/nativeApp';
 
 const props = defineProps({
   menuItems: { type: Array, default: () => [] },
@@ -57,11 +56,8 @@ const VOICE = 'OutsiderVoice';
 const PHONE = 'phone';
 const CONVERSATION = 'Conversation';
 // telas que são a conversa aberta ou janelas próprias: sem barra
-const HIDDEN_ROUTES = [
-  'outsider_phone_window',
-  'inbox_view_conversation',
-  'outsider_my_phone',
-];
+const HIDDEN_ROUTES = ['outsider_phone_window', 'inbox_view_conversation'];
+const SETTINGS = 'Settings';
 
 const { t } = useI18n();
 const route = useRoute();
@@ -71,17 +67,10 @@ const { isAllowed, resolvePath } = useSidebarContext();
 const { width } = useWindowSize();
 
 const allowed = makeAllowed(isAllowed, resolvePath);
-const { panels: phonePanels } = usePhonePanels();
 
 const phoneOn = computed(() => phone.status !== 'off');
 
-const modules = computed(() => {
-  const list = toModules(props.menuItems, allowed);
-  // o administrador já tem os painéis da Telefonia no botão do telefone
-  return phoneOn.value && phonePanels.value.length
-    ? list.filter(m => m.name !== VOICE)
-    : list;
-});
+const modules = computed(() => toModules(props.menuItems, allowed));
 
 const primaryModules = computed(() => {
   const slots = phoneOn.value ? PRIMARY_SLOTS_WITH_PHONE : PRIMARY_SLOTS;
@@ -181,50 +170,19 @@ const phoneTitle = computed(
     `${t('OUTSIDER_NAV.PHONE.TITLE')} · ${t(`OUTSIDER_NAV.PHONE.STATUS.${phoneStatus.value}`)}`
 );
 
-const phoneSheet = () => ({
-  anchor: PHONE,
-  title: t('OUTSIDER_NAV.PHONE.TITLE'),
-  groups: [
-    {
-      name: 'voice',
-      label: t('OUTSIDER_NAV.PHONE.PANELS'),
-      items: phonePanels.value.map(item => ({
-        name: `phone-${item.key}`,
-        label: t(item.label),
-        icon: item.icon,
-        to: item.to,
-      })),
-    },
-  ],
-  back: null,
-  actions: phoneAction(),
-});
-
+// o telefone (teclado, recentes, favoritos, contatos, ramais) em tela cheia, para todos
 const onPhone = () => {
-  // OUTSIDER (técnicos): o botão do telefone abre o Meu telefone
-  if (isTechnician()) {
-    closeSheet();
-    router.push({
-      name: 'outsider_my_phone',
-      params: { accountId: route.params.accountId },
-    });
-    return;
-  }
-  if (sheet.value?.anchor === PHONE) {
-    closeSheet();
-    return;
-  }
-  if (!phonePanels.value.length) {
-    closeSheet();
-    revealPhone(true);
-    return;
-  }
-  openSheet(phoneSheet());
+  closeSheet();
+  router.push({
+    name: 'outsider_my_phone',
+    params: { accountId: route.params.accountId },
+  });
 };
 
 const moduleSheet = (module, anchor, back = null) => ({
   anchor,
   title: module.label,
+  icon: module.icon,
   groups: module.groups,
   back,
   actions: module.name === VOICE ? phoneAction() : [],
@@ -271,18 +229,13 @@ const moreSheet = () => ({
     {
       name: 'more',
       label: '',
-      items: moreModules.value.map(m => ({ ...m, module: m })),
+      items: moreModules.value
+        .filter(m => m.name !== SETTINGS)
+        .map(m => ({ ...m, module: m })),
     },
   ],
   back: null,
-  actions: [
-    {
-      key: 'menu',
-      label: t('OUTSIDER_RESPONSIVE.FULL_MENU'),
-      icon: 'i-lucide-panel-left-open',
-      run: openFullMenu,
-    },
-  ],
+  actions: [],
 });
 
 const onMore = () => {
@@ -311,10 +264,58 @@ const onSheetItem = item => {
   openSheet(moduleSheet(module, 'more', moreSheet()));
 };
 
+const onBack = () => openSheet(sheet.value.back);
+
 const onAction = action => {
   closeSheet();
   action.run();
 };
+
+// a parte "Conta" embaixo dos cartões do Mais
+const settingsModule = computed(() =>
+  modules.value.find(m => m.name === SETTINGS)
+);
+const accountRows = computed(() => [
+  ...(settingsModule.value
+    ? [
+        {
+          key: 'settings',
+          label: settingsModule.value.label,
+          hint: t('OUTSIDER_RESPONSIVE.SETTINGS_HINT'),
+          icon: 'i-lucide-settings',
+          run: () =>
+            onSheetItem({
+              ...settingsModule.value,
+              module: settingsModule.value,
+            }),
+        },
+      ]
+    : []),
+  ...(isNativeApp()
+    ? [
+        {
+          key: 'permissions',
+          label: t('OUTSIDER_RESPONSIVE.APP_PERMISSIONS'),
+          hint: t('OUTSIDER_RESPONSIVE.APP_PERMISSIONS_HINT'),
+          icon: 'i-lucide-shield-check',
+          run: () => {
+            closeSheet();
+            openAppPermissions();
+          },
+        },
+      ]
+    : []),
+  {
+    key: 'menu',
+    label: t('OUTSIDER_RESPONSIVE.FULL_MENU'),
+    hint: t('OUTSIDER_RESPONSIVE.FULL_MENU_HINT'),
+    icon: 'i-lucide-user-cog',
+    run: () => {
+      closeSheet();
+      openFullMenu();
+    },
+  },
+]);
 
 // ---------- quando a barra aparece ----------
 
@@ -353,131 +354,24 @@ const setButton = (name, el) => {
 <template>
   <Teleport to="body">
     <template v-if="visible">
-      <div
+      <MobileScreenMenu
         v-if="sheet"
-        class="fixed inset-0 z-[45] bg-n-alpha-black1/40 backdrop-blur-[1px]"
-        data-outsider-tabbar-backdrop
-        @click="closeSheet"
-      />
-      <div
-        v-if="sheet"
-        ref="sheetRef"
-        class="fixed z-[46] w-[min(20rem,calc(100vw-1rem))] flex flex-col max-h-[min(70vh,calc(var(--outsider-app-height,100dvh)-7rem))] rounded-2xl border border-n-weak bg-n-solid-1 shadow-2xl outsider-tabbar-sheet"
-        :class="
-          sheet.anchor === PHONE
-            ? 'bottom-[calc(5.75rem+env(safe-area-inset-bottom))]'
-            : 'bottom-[calc(4.75rem+env(safe-area-inset-bottom))]'
+        :key="`${sheet.anchor}-${sheet.title}`"
+        :sheet="sheet"
+        :tiles="sheet.anchor === 'more' && !sheet.back"
+        :account-rows="accountRows"
+        :is-active="
+          item =>
+            isItemActive(item) || (item.module && isModuleActive(item.module))
         "
-        :style="sheetStyle"
-        role="menu"
-        data-outsider-tabbar-sheet
-      >
-        <div class="flex items-center gap-1 px-2 pt-2 pb-1 shrink-0">
-          <button
-            v-if="sheet.back"
-            type="button"
-            class="grid place-content-center rounded-full size-8 text-n-slate-11 hover:bg-n-alpha-2"
-            :aria-label="t('OUTSIDER_RESPONSIVE.BACK')"
-            @click="openSheet(sheet.back)"
-          >
-            <span class="i-lucide-chevron-left size-5" />
-          </button>
-          <span
-            class="flex-1 min-w-0 px-2 text-xs font-semibold tracking-wide uppercase truncate text-n-slate-10"
-          >
-            {{ sheet.title }}
-          </span>
-        </div>
-        <div
-          class="flex flex-col min-h-0 gap-1 px-2 pb-2 overflow-y-auto overscroll-contain"
-        >
-          <button
-            v-for="action in sheet.actions.filter(a => a.key !== 'menu')"
-            :key="action.key"
-            type="button"
-            role="menuitem"
-            class="flex items-center gap-3 px-3 text-sm font-semibold text-white rounded-xl h-11 shrink-0 bg-n-brand active:brightness-110"
-            @click="onAction(action)"
-          >
-            <span :class="action.icon" class="size-5 shrink-0" />
-            <span class="truncate">{{ action.label }}</span>
-          </button>
-          <!-- grupo com título (Pastas, Times, Etiquetas, os do ERP...): o título é maior e mais forte que
-               as opções, que ficam recuadas embaixo dele, na linha da árvore (como no menu do computador) -->
-          <template v-for="group in sheet.groups" :key="group.name">
-            <div
-              v-if="group.label"
-              class="flex items-center gap-2 px-3 pt-2 pb-0.5 text-sm font-semibold text-n-slate-12"
-            >
-              {{ group.label }}
-            </div>
-            <div
-              :class="
-                group.label
-                  ? 'flex flex-col gap-1 ms-5 ps-2 border-s border-n-weak'
-                  : 'contents'
-              "
-            >
-              <button
-                v-for="item in group.items"
-                :key="item.name"
-                type="button"
-                role="menuitem"
-                class="flex items-center gap-3 px-3 text-sm text-left rounded-xl min-h-11 shrink-0 text-n-slate-12 active:bg-n-alpha-3"
-                :class="
-                  isItemActive(item) ||
-                  (item.module && isModuleActive(item.module))
-                    ? 'bg-n-brand/10 text-n-brand font-semibold dark:text-n-slate-12'
-                    : 'hover:bg-n-alpha-2'
-                "
-                @click="onSheetItem(item)"
-              >
-                <span
-                  class="grid size-5 shrink-0 place-content-center text-n-slate-11 [&_span]:size-[18px]"
-                >
-                  <component :is="renderIcon(item.icon)" v-if="item.icon" />
-                  <span v-else class="rounded-full !size-1.5 bg-n-slate-8" />
-                </span>
-                <span class="flex-1 min-w-0 py-2 truncate">{{
-                  item.label
-                }}</span>
-                <span
-                  v-if="
-                    (item.module ? moduleCount(item.module) : countOf(item)) > 0
-                  "
-                  class="inline-grid place-items-center h-5 min-w-5 px-1.5 rounded-full text-[11px] font-bold leading-none outsider-brand-badge"
-                >
-                  {{ item.module ? moduleCount(item.module) : countOf(item) }}
-                </span>
-                <span
-                  v-if="
-                    item.module &&
-                    !item.module.to &&
-                    itemsOf(item.module).length > 1
-                  "
-                  class="i-lucide-chevron-right size-4 shrink-0 text-n-slate-10"
-                />
-              </button>
-            </div>
-          </template>
-          <button
-            v-for="action in sheet.actions.filter(a => a.key === 'menu')"
-            :key="action.key"
-            type="button"
-            role="menuitem"
-            class="flex items-center gap-3 px-3 mt-1 text-sm border-t rounded-none h-11 shrink-0 text-n-slate-11 border-n-weak"
-            @click="onAction(action)"
-          >
-            <span :class="action.icon" class="size-5 shrink-0" />
-            <span class="truncate">{{ action.label }}</span>
-          </button>
-        </div>
-        <span
-          class="absolute -bottom-[7px] size-3.5 rotate-45 border-b border-r border-n-weak bg-n-solid-1"
-          :style="{ left: `${arrowLeft - 7}px` }"
-        />
-      </div>
-
+        :count-of="
+          item => (item.module ? moduleCount(item.module) : countOf(item))
+        "
+        @item="onSheetItem"
+        @action="onAction"
+        @back="onBack"
+        @close="closeSheet"
+      />
       <nav
         class="fixed inset-x-0 bottom-0 z-[46] px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pointer-events-none"
         :aria-label="t('OUTSIDER_RESPONSIVE.NAVIGATION')"

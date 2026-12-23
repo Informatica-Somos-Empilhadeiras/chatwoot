@@ -2,6 +2,9 @@
 // OUTSIDER (técnicos): aba Teclado do Meu telefone. Digitando, mostra quem é (colega pelo ramal ou contato do
 // Chatwoot pelo número). "Sair com" mostra o número da empresa que o cliente vê e deixa trocar neste aparelho
 // (sem "Ligar para fora" no perfil, só ramais). Teclas grandes para usar com luva; o teclado do computador também.
+// OUTSIDER (app Somos Chat): desenho de app de telefone em verde: "Sair por" e o número em cima, os atalhos redondos
+// logo abaixo (TechShortcuts), o teclado sem bolinhas na parte clara e o botão de ligar. A estrela guarda o número
+// digitado nos Favoritos.
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useEventListener, useDebounceFn } from '@vueuse/core';
@@ -9,9 +12,11 @@ import { useAlert } from 'dashboard/composables';
 import VoiceAPI from 'dashboard/api/outsider/voice';
 import { phone, dial, setLine, currentLine } from '../phone';
 import { formatPhone } from '../format';
-import TechHeader from './TechHeader.vue';
-import TechPushNudge from './TechPushNudge.vue';
+import TechShortcuts from './TechShortcuts.vue';
 import { colleagueOf } from './techStore';
+import { isFavorite, toggleFavorite } from './favorites';
+
+defineEmits(['open']);
 
 const KEYS = [
   ['1', ''],
@@ -91,6 +96,12 @@ const call = () => {
   number.value = '';
 };
 
+const favorite = computed(() => isFavorite(number.value));
+const star = () => {
+  if (!number.value) return;
+  toggleFavorite({ number: number.value, name: who.value.split(' · ')[0] });
+};
+
 const choose = value => {
   setLine(value);
   choosing.value = false;
@@ -117,49 +128,63 @@ useEventListener(window, 'paste', event => {
 </script>
 
 <template>
-  <div class="flex flex-col min-h-full">
-    <TechHeader />
-    <TechPushNudge />
-
-    <button
-      v-if="phone.outbound && line"
-      type="button"
-      class="flex items-center justify-between gap-3 px-3 py-2 mx-4 mt-3 text-sm border border-solid rounded-xl border-n-weak text-n-slate-11"
-      data-testid="outsider-tech-line"
-      @click="choosing = true"
-    >
-      <span class="truncate">
-        {{ t('OUTSIDER_VOICE.TECH.LINE') }}
-        <b class="font-semibold text-n-slate-12">{{ lineLabel(line) }}</b>
-      </span>
-      <span class="font-semibold text-n-blue-11 shrink-0">
-        {{ t('OUTSIDER_VOICE.TECH.LINE_CHANGE') }}
-      </span>
-    </button>
-    <p
-      v-else-if="!phone.outbound"
-      class="px-3 py-2 mx-4 mt-3 text-sm text-center rounded-xl bg-n-alpha-2 text-n-slate-11"
-    >
-      {{ t('OUTSIDER_VOICE.TECH.ONLY_EXTENSIONS') }}
-    </p>
-
-    <div class="flex flex-col items-center justify-center flex-1 py-4">
-      <div class="flex items-center justify-center w-full gap-2 px-6">
-        <span
-          class="flex-1 text-4xl font-light tracking-wide text-center truncate tabular-nums text-n-slate-12 min-h-12"
-          data-testid="outsider-tech-number"
+  <div class="relative flex flex-col overflow-hidden text-white outsider-dial-bg">
+    <div class="flex flex-col items-center px-4 pt-3 shrink-0">
+      <div class="flex items-center justify-center w-full gap-2">
+        <span class="size-10" />
+        <button
+          v-if="phone.outbound && line"
+          type="button"
+          class="flex items-center flex-1 min-w-0 justify-center gap-1.5 px-3 py-1.5 text-[12.5px] rounded-full bg-white/10 active:bg-white/20"
+          data-testid="outsider-tech-line"
+          @click="choosing = true"
         >
-          {{ shown }}
-        </span>
+          <span class="i-lucide-phone size-3.5 shrink-0" />
+          <span class="truncate">
+            {{ t('OUTSIDER_VOICE.TECH.LINE_OUT', { line: lineLabel(line) }) }}
+          </span>
+          <span class="i-lucide-chevron-down size-3.5 shrink-0" />
+        </button>
+        <p
+          v-else
+          class="flex-1 px-3 py-1.5 mb-0 text-[12.5px] text-center rounded-full bg-white/10"
+        >
+          {{
+            phone.outbound
+              ? t('OUTSIDER_VOICE.TECH.EXTENSION', { extension: phone.extension })
+              : t('OUTSIDER_VOICE.TECH.ONLY_EXTENSIONS')
+          }}
+        </p>
+        <button
+          type="button"
+          class="grid rounded-full size-10 place-content-center shrink-0 active:bg-white/15"
+          :aria-label="t('OUTSIDER_VOICE.TECH.TABS.PERFIL')"
+          data-testid="outsider-tech-tab-perfil"
+          @click="$emit('open', 'perfil')"
+        >
+          <span class="i-lucide-settings size-5" />
+        </button>
       </div>
-      <p class="h-5 mt-1 text-sm text-n-slate-11">{{ who }}</p>
 
-      <div class="grid grid-cols-3 mt-4 outsider-tech-pad gap-x-8 gap-y-4">
+      <span
+        class="w-full mt-5 text-[2.15rem] font-medium leading-tight tracking-wide text-center truncate tabular-nums min-h-11"
+        data-testid="outsider-tech-number"
+      >
+        {{ shown }}
+      </span>
+      <p class="h-5 mt-0.5 mb-0 text-[13.5px] opacity-85 truncate max-w-full">
+        {{ who }}
+      </p>
+      <TechShortcuts tab="teclado" class="mt-5 mb-6" @open="$emit('open', $event)" />
+    </div>
+
+    <div class="flex flex-col justify-center flex-1 min-h-0 outsider-dial-low">
+      <div class="grid grid-cols-3 px-10 outsider-dial-pad">
         <button
           v-for="[digit, letters] in KEYS"
           :key="digit"
           type="button"
-          class="outsider-tech-key"
+          class="outsider-dial-key"
           :data-testid="`outsider-tech-key-${digit}`"
           @click="press(digit)"
         >
@@ -168,22 +193,33 @@ useEventListener(window, 'paste', event => {
         </button>
       </div>
 
-      <div class="grid items-center grid-cols-3 mt-5 gap-x-8">
-        <span />
+      <div class="grid items-center grid-cols-3 px-14 mt-3 mb-4 justify-items-center">
         <button
           type="button"
-          class="outsider-tech-call"
+          class="grid size-12 place-content-center"
+          :class="number ? 'opacity-90' : 'opacity-0 pointer-events-none'"
+          :aria-label="t('OUTSIDER_VOICE.TECH.FAVORITE')"
+          @click="star"
+        >
+          <span
+            :class="favorite ? 'i-ph-star-fill text-[#d9f99d]' : 'i-lucide-star'"
+            class="size-6"
+          />
+        </button>
+        <button
+          type="button"
+          class="outsider-dial-call"
           :disabled="!number"
           :aria-label="t('OUTSIDER_VOICE.TECH.CALL')"
           data-testid="outsider-tech-call"
           @click="call"
         >
-          <span class="text-white i-lucide-phone size-8" />
+          <span class="i-lucide-phone size-8" />
         </button>
         <button
-          v-if="number"
           type="button"
-          class="flex items-center justify-center size-16 text-n-slate-11"
+          class="grid size-12 place-content-center"
+          :class="number ? 'opacity-90' : 'opacity-0 pointer-events-none'"
           :aria-label="t('OUTSIDER_VOICE.TECH.ERASE')"
           @click="erase"
           @contextmenu.prevent="clear"
@@ -243,53 +279,55 @@ useEventListener(window, 'paste', event => {
 </template>
 
 <style scoped>
-.outsider-tech-key {
-  width: 4.75rem;
-  height: 4.75rem;
-  border-radius: 50%;
+.outsider-dial-pad {
+  row-gap: 0.35rem;
+}
+
+.outsider-dial-key {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: rgb(var(--slate-3));
-  color: rgb(var(--slate-12));
+  height: 3.6rem;
+  border-radius: 1.25rem;
+  color: #fff;
   touch-action: manipulation;
   transition: background 0.12s;
 }
 
-.outsider-tech-key:active {
-  background: rgb(var(--slate-5));
+.outsider-dial-key:active {
+  background: rgba(255, 255, 255, 0.12);
 }
 
-.outsider-tech-key b {
-  font-size: 1.75rem;
-  font-weight: 500;
+.outsider-dial-key b {
+  font-size: 1.9rem;
+  font-weight: 400;
   line-height: 1;
 }
 
-.outsider-tech-key span {
+.outsider-dial-key span {
   height: 0.75rem;
   margin-top: 0.2rem;
-  font-size: 0.625rem;
-  letter-spacing: 0.1em;
-  color: rgb(var(--slate-10));
+  font-size: 0.66rem;
+  letter-spacing: 0.12em;
+  color: #a8ee6e;
 }
 
-.outsider-tech-call {
-  width: 4.75rem;
-  height: 4.75rem;
+.outsider-dial-call {
+  width: 4.4rem;
+  height: 4.4rem;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #1fb85b;
-  box-shadow: 0 6px 18px rgba(31, 184, 91, 0.4);
+  background: #90eb54;
+  color: #033d22;
+  box-shadow: 0 0 0 9px rgba(144, 235, 84, 0.22);
   touch-action: manipulation;
 }
 
-.outsider-tech-call:disabled {
-  opacity: 0.55;
-  box-shadow: none;
+.outsider-dial-call:disabled {
+  opacity: 0.6;
 }
 
 .outsider-tech-option {
@@ -308,11 +346,13 @@ useEventListener(window, 'paste', event => {
   font-weight: 600;
 }
 
-@media (max-height: 640px) {
-  .outsider-tech-key,
-  .outsider-tech-call {
-    width: 4rem;
-    height: 4rem;
+@media (max-height: 700px) {
+  .outsider-dial-key {
+    height: 3.1rem;
+  }
+
+  .outsider-dial-key b {
+    font-size: 1.6rem;
   }
 }
 </style>

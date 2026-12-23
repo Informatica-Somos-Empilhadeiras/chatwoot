@@ -1,26 +1,59 @@
 <script setup>
-// OUTSIDER (técnicos): aba Recentes do Meu telefone: as ligações dos últimos 30 dias, por dia. Perdidas em vermelho
-// com "Ligar de volta" (quem perde também recebe o push "Ligação perdida"); as outras ligam de novo com um toque.
-import { computed, ref } from 'vue';
+// OUTSIDER (técnicos): aba Recentes do Meu telefone, por dia.
+// OUTSIDER (app Somos Chat): histórico de ligações (só o histórico, nunca a gravação), pelo voice/history do servidor:
+// - consultor: só as dele (as que fez ou tentou, as que atendeu e as que tocaram para ele sem resposta);
+// - administrador: as de todos, com "Consultor: Todos" no topo para ver um só, e o nome de quem atendeu ou ligou.
+// Filtros Todas, Feitas, Recebidas e Não atendidas (com o número dos últimos 7 dias). Um toque liga de novo; a estrela
+// guarda nos Favoritos.
+import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
+import VoiceAPI from 'dashboard/api/outsider/voice';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
 import { dial } from '../phone';
 import { formatPhone, formatTalkTime } from '../format';
-import TechHeader from './TechHeader.vue';
-import { colleagueOf, techState } from './techStore';
+import { colleagueOf } from './techStore';
+import { isFavorite, toggleFavorite } from './favorites';
+
+const KINDS = ['all', 'out', 'in', 'missed'];
+const NOT_ANSWERED = ['missed', 'unanswered', 'busy', 'failed'];
 
 const { t, locale } = useI18n();
-const onlyMissed = ref(false);
+const kind = ref('all');
+const agent = ref('');
+const calls = ref([]);
+const agents = ref([]);
+const admin = ref(false);
+const missed = ref(0);
+const page = ref(1);
+const more = ref(false);
+const loading = ref(false);
+const loaded = ref(false);
 
-const missedCount = computed(
-  () => techState.recent.filter(call => call.missed).length
-);
-const list = computed(() =>
-  onlyMissed.value
-    ? techState.recent.filter(call => call.missed)
-    : techState.recent
-);
+const load = async (reset = true) => {
+  if (reset) page.value = 1;
+  loading.value = true;
+  try {
+    const { data } = await VoiceAPI.history({
+      kind: kind.value,
+      user_id: agent.value || undefined,
+      page: page.value,
+    });
+    calls.value = reset ? data.calls : [...calls.value, ...data.calls];
+    more.value = data.more;
+    admin.value = data.admin;
+    agents.value = data.agents || [];
+    missed.value = data.missed || 0;
+  } catch {
+    if (reset) calls.value = [];
+  } finally {
+    loading.value = false;
+    loaded.value = true;
+  }
+};
+
+watch([kind, agent], () => load(true));
+onMounted(() => load(true));
 
 const dayKey = date =>
   `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
@@ -41,7 +74,7 @@ const dayLabel = date => {
 
 const groups = computed(() => {
   const result = [];
-  list.value.forEach(call => {
+  calls.value.forEach(call => {
     const date = new Date(call.started_at);
     const key = dayKey(date);
     let group = result[result.length - 1];
@@ -65,9 +98,7 @@ const nameOf = call => {
   return formatPhone(call.number);
 };
 
-// número sem nome: o símbolo do telefone no lugar de "(1" como iniciais
-const iconOf = call =>
-  !call.thumbnail && !/\p{L}/u.test(nameOf(call)) ? 'i-lucide-phone' : null;
+const notAnswered = call => NOT_ANSWERED.includes(call.status);
 
 const time = call =>
   new Date(call.started_at).toLocaleTimeString(locale.value.replace('_', '-'), {
@@ -75,26 +106,26 @@ const time = call =>
     minute: '2-digit',
   });
 
-const kindOf = call => {
-  if (call.missed) return 'MISSED';
-  if (call.direction === 'in')
-    return call.status === 'busy' ? 'DECLINED' : 'RECEIVED';
-  return call.status === 'answered' ? 'MADE' : 'NOT_ANSWERED';
-};
-
+// "↙ Recebida · atendida por você · 4 min", "↗ Feita · não atendeu", "↙ Não atendida"
 const detail = call => {
-  const parts = [
-    t(`OUTSIDER_VOICE.TECH.CALL_KIND.${kindOf(call)}`),
-    time(call),
-  ];
-  if (call.talk_seconds)
+  const parts = [];
+  if (call.direction === 'in') {
     parts.push(
-      call.talk_seconds < 60
-        ? `${call.talk_seconds} s`
-        : formatTalkTime(call.talk_seconds)
+      notAnswered(call)
+        ? t('OUTSIDER_VOICE.TECH.HISTORY.IN_MISSED')
+        : t('OUTSIDER_VOICE.TECH.HISTORY.IN')
     );
-  else if (call.internal)
-    parts.push(t('OUTSIDER_VOICE.TECH.EXTENSION', { extension: call.number }));
+    if (!notAnswered(call) && !admin.value && call.mine)
+      parts.push(t('OUTSIDER_VOICE.TECH.HISTORY.BY_YOU'));
+  } else {
+    parts.push(t('OUTSIDER_VOICE.TECH.HISTORY.OUT'));
+    if (call.status === 'busy') parts.push(t('OUTSIDER_VOICE.TECH.HISTORY.BUSY'));
+    else if (notAnswered(call))
+      parts.push(t('OUTSIDER_VOICE.TECH.HISTORY.NO_ANSWER'));
+  }
+  if (call.talk_seconds > 0) parts.push(formatTalkTime(call.talk_seconds));
+  if (call.internal && !call.name?.includes('→'))
+    parts.push(t('OUTSIDER_VOICE.TECH.HISTORY.EXTENSION', { extension: call.number }));
   return parts.join(' · ');
 };
 
@@ -102,146 +133,163 @@ const callBack = call => {
   const error = dial(call.number);
   if (error) useAlert(t(`OUTSIDER_VOICE.PHONE.ERRORS.${error}`));
 };
+
+const star = call =>
+  toggleFavorite({
+    number: call.number,
+    name: call.name?.includes('→') ? '' : call.name,
+    thumbnail: call.thumbnail,
+  });
 </script>
 
 <template>
-  <div>
-    <TechHeader :title="t('OUTSIDER_VOICE.TECH.TABS.RECENT')" />
-    <div class="flex gap-2 px-4 pt-3">
-      <button
-        type="button"
-        class="outsider-tech-chip"
-        :class="{ 'is-on': !onlyMissed }"
-        @click="onlyMissed = false"
+  <div class="pb-4">
+    <label
+      v-if="admin"
+      class="flex items-center gap-2 px-3 mx-3 mt-3 border rounded-xl h-11 border-[#cfe6d8] bg-[#f3f8f4] text-[#00663B] dark:bg-n-alpha-2 dark:border-n-weak dark:text-n-slate-12"
+    >
+      <span class="text-sm font-semibold shrink-0">
+        {{ t('OUTSIDER_VOICE.TECH.HISTORY.AGENT') }}
+      </span>
+      <select
+        v-model="agent"
+        class="flex-1 min-w-0 !mb-0 !h-auto !p-0 !border-0 !bg-transparent text-sm font-semibold !text-inherit"
+        data-testid="outsider-tech-history-agent"
       >
-        {{ t('OUTSIDER_VOICE.TECH.ALL_CALLS') }}
-      </button>
+        <option value="">{{ t('OUTSIDER_VOICE.TECH.ALL') }}</option>
+        <option v-for="item in agents" :key="item.id" :value="String(item.id)">
+          {{ item.name }}
+        </option>
+      </select>
+    </label>
+
+    <div class="flex gap-2 px-3 pt-3 pb-1 overflow-x-auto no-scrollbar">
       <button
+        v-for="item in KINDS"
+        :key="item"
         type="button"
-        class="outsider-tech-chip"
-        :class="{ 'is-on': onlyMissed }"
-        data-testid="outsider-tech-only-missed"
-        @click="onlyMissed = true"
+        class="px-3.5 h-8 text-[13px] font-semibold rounded-full whitespace-nowrap shrink-0"
+        :class="[
+          kind === item
+            ? 'bg-[#d9f5c4] text-[#00663B]'
+            : 'bg-n-alpha-2 text-n-slate-11',
+          item === 'missed' && kind !== item ? '!text-[#c62828]' : '',
+        ]"
+        :data-testid="`outsider-tech-history-${item}`"
+        @click="kind = item"
       >
-        {{ t('OUTSIDER_VOICE.TECH.MISSED_CALLS', { count: missedCount }) }}
+        {{ t(`OUTSIDER_VOICE.TECH.HISTORY.KIND.${item.toUpperCase()}`) }}
+        <span v-if="item === 'missed' && missed">{{ missed }}</span>
       </button>
     </div>
 
     <p
-      v-if="!list.length"
+      v-if="loaded && !calls.length"
       class="px-6 py-10 text-sm text-center text-n-slate-11"
     >
-      {{
-        techState.recentLoaded
-          ? t('OUTSIDER_VOICE.TECH.RECENT_EMPTY')
-          : t('OUTSIDER_VOICE.TECH.LOADING')
-      }}
+      {{ t('OUTSIDER_VOICE.TECH.RECENT_EMPTY') }}
     </p>
 
-    <section v-for="group in groups" :key="group.key">
-      <h2
-        class="px-4 pt-4 pb-1 text-xs font-bold tracking-wide uppercase text-n-slate-11"
+    <template v-for="group in groups" :key="group.key">
+      <p
+        class="px-4 pt-3 pb-1 mb-0 text-xs font-bold tracking-wide uppercase text-[#00663B] dark:text-n-slate-11"
       >
         {{ group.label }}
-      </h2>
+      </p>
       <div
         v-for="call in group.calls"
         :key="call.id"
-        class="flex items-center gap-3 px-4 py-2.5"
-        :data-testid="`outsider-tech-recent-${call.id}`"
+        class="flex items-center gap-3 ps-4 pe-2"
       >
         <Avatar
           :name="nameOf(call)"
           :src="call.thumbnail || ''"
-          :icon-name="iconOf(call)"
-          :size="42"
+          :size="44"
           rounded-full
           class="shrink-0"
         />
-        <span class="flex-1 min-w-0">
-          <span
-            class="block font-semibold truncate"
-            :class="call.missed ? 'text-n-ruby-11' : 'text-n-slate-12'"
-          >
-            {{ nameOf(call) }}
-          </span>
-          <span
-            class="flex items-center gap-1 text-xs truncate text-n-slate-11"
-          >
-            <span
-              class="size-3 shrink-0"
-              :class="[
-                call.direction === 'in'
-                  ? 'i-lucide-arrow-down-left'
-                  : 'i-lucide-arrow-up-right',
-                call.missed
-                  ? 'text-n-ruby-11'
-                  : call.direction === 'in'
-                    ? 'text-n-teal-11'
-                    : 'text-n-blue-11',
-              ]"
-            />
-            {{ detail(call) }}
-          </span>
-        </span>
         <button
-          v-if="call.missed"
           type="button"
-          class="outsider-tech-callback"
-          @click="callBack(call)"
-        >
-          {{ t('OUTSIDER_VOICE.TECH.CALL_BACK') }}
-        </button>
-        <button
-          v-else
-          type="button"
-          class="outsider-tech-round"
+          class="flex-1 min-w-0 py-2.5 text-left border-b border-n-weak"
           :aria-label="t('OUTSIDER_VOICE.TECH.CALL_TO', { name: nameOf(call) })"
           @click="callBack(call)"
         >
-          <span class="i-lucide-phone size-5" />
+          <span class="flex items-baseline justify-between gap-2">
+            <span
+              class="text-[15px] font-semibold truncate"
+              :class="
+                call.direction === 'in' && notAnswered(call)
+                  ? 'text-[#e53935]'
+                  : 'text-n-slate-12'
+              "
+            >
+              {{ nameOf(call) }}
+            </span>
+            <span class="text-xs text-n-slate-11 shrink-0">{{ time(call) }}</span>
+          </span>
+          <span class="flex items-center justify-between gap-2 mt-0.5">
+            <span
+              class="flex items-center gap-1 text-[13px] truncate"
+              :class="
+                call.direction === 'out' && notAnswered(call)
+                  ? 'text-[#c62828]'
+                  : 'text-n-slate-11'
+              "
+            >
+              <span
+                :class="
+                  call.direction === 'in'
+                    ? 'i-lucide-arrow-down-left'
+                    : 'i-lucide-arrow-up-right'
+                "
+                class="size-3.5 shrink-0"
+              />
+              <span class="truncate">{{ detail(call) }}</span>
+            </span>
+            <span
+              v-if="admin && !call.internal"
+              class="px-2 py-0.5 text-[11px] font-bold rounded-full shrink-0"
+              :class="
+                call.agent
+                  ? 'bg-[#e3f8d2] text-[#00663B]'
+                  : 'bg-n-alpha-2 text-n-slate-11'
+              "
+            >
+              {{ call.agent || t('OUTSIDER_VOICE.TECH.HISTORY.NOBODY') }}
+            </span>
+          </span>
+        </button>
+        <button
+          type="button"
+          class="grid rounded-full size-9 place-content-center text-n-slate-10 shrink-0"
+          :aria-label="t('OUTSIDER_VOICE.TECH.FAVORITE')"
+          @click="star(call)"
+        >
+          <span
+            :class="
+              isFavorite(call.number)
+                ? 'i-ph-star-fill text-[#f5b800]'
+                : 'i-lucide-star'
+            "
+            class="size-[18px]"
+          />
         </button>
       </div>
-    </section>
-    <div class="h-4" />
+    </template>
+
+    <button
+      v-if="more && !loading"
+      type="button"
+      class="block mx-auto my-3 text-sm font-semibold text-[#00663B]"
+      @click="
+        page += 1;
+        load(false);
+      "
+    >
+      {{ t('OUTSIDER_VOICE.TECH.LOAD_MORE') }}
+    </button>
+    <p v-if="loading" class="py-4 text-sm text-center text-n-slate-11">
+      {{ t('OUTSIDER_VOICE.TECH.LOADING') }}
+    </p>
   </div>
 </template>
-
-<style scoped>
-.outsider-tech-chip {
-  flex: none;
-  padding: 0.35rem 0.8rem;
-  border-radius: 999px;
-  font-size: 0.8rem;
-  font-weight: 500;
-  background: rgb(var(--slate-3));
-  color: rgb(var(--slate-12));
-}
-
-.outsider-tech-chip.is-on {
-  background: var(--outsider-brand, #00663b);
-  color: #fff;
-}
-
-.outsider-tech-round {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  flex: none;
-  border-radius: 50%;
-  background: #e8f7ee;
-  color: #137333;
-}
-
-.outsider-tech-callback {
-  flex: none;
-  padding: 0.45rem 0.7rem;
-  border-radius: 999px;
-  font-size: 0.78rem;
-  font-weight: 700;
-  background: #e8f7ee;
-  color: #137333;
-}
-</style>
