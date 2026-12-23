@@ -22,6 +22,8 @@ import CallAction from './CallAction.vue';
 import CallContext from './CallContext.vue';
 import WhisperList from './WhisperList.vue';
 import MonitorView from './MonitorView.vue';
+import TechRecent from './technician/TechRecent.vue';
+import VoiceAPI from 'dashboard/api/outsider/voice';
 import { useCallInfo } from './useCallInfo';
 import { useFloating } from './useFloating';
 import {
@@ -80,6 +82,22 @@ const root = ref(null);
 const { style, startDrag, resetPosition, isPhone } = useFloating(root);
 
 const tab = ref('keypad');
+// OUTSIDER: aba Recentes, a mesma lista do app (consultor só as dele; admin todas, com filtro por consultor).
+// O número no nome da aba = não atendidas dos últimos 7 dias.
+const TABS = {
+  keypad: 'i-lucide-grid-3x3',
+  recent: 'i-lucide-history',
+  team: 'i-lucide-users',
+};
+const missedCount = ref(0);
+const loadMissed = async () => {
+  try {
+    const { data } = await VoiceAPI.history({ kind: 'missed', page: 1 });
+    missedCount.value = data.missed || 0;
+  } catch {
+    missedCount.value = 0;
+  }
+};
 const number = ref('');
 // na ligação: os botões (''), teclado (tons), transferir ou incluir na conferência
 const mode = ref('');
@@ -205,6 +223,15 @@ watch(
       target.value = '';
     }
     refreshStreams();
+  },
+  { immediate: true }
+);
+
+// não atendidas: ao abrir o telefone, quando ele fica pronto e ao fim de cada ligação
+watch(
+  () => [phone.status, inCall.value],
+  ([status, calling]) => {
+    if (status === 'ready' && !calling) loadMissed();
   },
   { immediate: true }
 );
@@ -737,9 +764,9 @@ useEventListener(window, 'keydown', event => {
 
       <!-- sem ligação: teclado ou equipe -->
       <template v-else-if="phone.status === 'ready'">
-        <div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-n-alpha-1">
+        <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-n-alpha-1">
           <button
-            v-for="key in ['keypad', 'team']"
+            v-for="(icon, key) in TABS"
             :key="key"
             type="button"
             class="flex items-center justify-center gap-1.5 py-2 text-sm rounded-lg"
@@ -751,11 +778,14 @@ useEventListener(window, 'keydown', event => {
             :data-testid="`outsider-phone-tab-${key}`"
             @click="tab = key"
           >
-            <Icon
-              :icon="key === 'keypad' ? 'i-lucide-grid-3x3' : 'i-lucide-users'"
-              class="size-4"
-            />
+            <Icon :icon="icon" class="size-4" />
             {{ t(`OUTSIDER_VOICE.PHONE.TABS.${key.toUpperCase()}`) }}
+            <span
+              v-if="key === 'recent' && missedCount"
+              class="min-w-[1.125rem] h-[1.125rem] px-1 text-[11px] font-bold leading-[1.125rem] text-white rounded-full bg-n-ruby-9"
+            >
+              {{ missedCount }}
+            </span>
           </button>
         </div>
 
@@ -813,6 +843,13 @@ useEventListener(window, 'keydown', event => {
             </span>
           </button>
         </template>
+        <div
+          v-else-if="tab === 'recent'"
+          class="-mx-3 -mb-3 overflow-y-auto max-h-[min(28rem,calc(100vh-16rem))]"
+          data-testid="outsider-phone-recent"
+        >
+          <TechRecent />
+        </div>
         <TeamList v-else @pick="callTo" />
       </template>
     </div>

@@ -36,6 +36,7 @@
       "MINIMIZE": "Minimizar",
       "TABS": {
         "KEYPAD": "Teclado",
+        "RECENT": "Recentes",
         "TEAM": "Equipe"
       },
       "TEAM_EMPTY": "Nenhum colega com ramal ligado.",

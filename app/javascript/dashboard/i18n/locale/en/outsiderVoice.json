@@ -36,6 +36,7 @@
       "MINIMIZE": "Minimize",
       "TABS": {
         "KEYPAD": "Keypad",
+        "RECENT": "Recent",
         "TEAM": "Team"
       },
       "TEAM_EMPTY": "No colleague with an active extension.",

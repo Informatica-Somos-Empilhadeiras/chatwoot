@@ -119,13 +119,16 @@ const detail = call => {
       parts.push(t('OUTSIDER_VOICE.TECH.HISTORY.BY_YOU'));
   } else {
     parts.push(t('OUTSIDER_VOICE.TECH.HISTORY.OUT'));
-    if (call.status === 'busy') parts.push(t('OUTSIDER_VOICE.TECH.HISTORY.BUSY'));
+    if (call.status === 'busy')
+      parts.push(t('OUTSIDER_VOICE.TECH.HISTORY.BUSY'));
     else if (notAnswered(call))
       parts.push(t('OUTSIDER_VOICE.TECH.HISTORY.NO_ANSWER'));
   }
   if (call.talk_seconds > 0) parts.push(formatTalkTime(call.talk_seconds));
   if (call.internal && !call.name?.includes('→'))
-    parts.push(t('OUTSIDER_VOICE.TECH.HISTORY.EXTENSION', { extension: call.number }));
+    parts.push(
+      t('OUTSIDER_VOICE.TECH.HISTORY.EXTENSION', { extension: call.number })
+    );
   return parts.join(' · ');
 };
 
@@ -153,7 +156,7 @@ const star = call =>
       </span>
       <select
         v-model="agent"
-        class="flex-1 min-w-0 !mb-0 !h-auto !p-0 !border-0 !bg-transparent text-sm font-semibold !text-inherit"
+        class="flex-1 min-w-0 !mb-0 !h-auto !p-0 !border-0 !bg-transparent !outline-none !shadow-none text-sm font-semibold !text-inherit"
         data-testid="outsider-tech-history-agent"
       >
         <option value="">{{ t('OUTSIDER_VOICE.TECH.ALL') }}</option>
@@ -163,12 +166,12 @@ const star = call =>
       </select>
     </label>
 
-    <div class="flex gap-2 px-3 pt-3 pb-1 overflow-x-auto no-scrollbar">
+    <div class="flex gap-1.5 px-3 pt-3 pb-1 overflow-x-auto no-scrollbar">
       <button
         v-for="item in KINDS"
         :key="item"
         type="button"
-        class="px-3.5 h-8 text-[13px] font-semibold rounded-full whitespace-nowrap shrink-0"
+        class="px-2.5 h-8 text-[13px] font-semibold rounded-full whitespace-nowrap shrink-0"
         :class="[
           kind === item
             ? 'bg-[#d9f5c4] text-[#00663B]'
@@ -225,7 +228,9 @@ const star = call =>
             >
               {{ nameOf(call) }}
             </span>
-            <span class="text-xs text-n-slate-11 shrink-0">{{ time(call) }}</span>
+            <span class="text-xs text-n-slate-11 shrink-0">{{
+              time(call)
+            }}</span>
           </span>
           <span class="flex items-center justify-between gap-2 mt-0.5">
             <span
