@@ -11,6 +11,7 @@ export const contactsChildren = (t, accountScopedRoute, upstream) => [
   {
     name: 'OutsiderPeople',
     label: t('OUTSIDER_AGENDA.PEOPLE.SIDEBAR'),
+    icon: 'i-lucide-user-round',
     to: accountScopedRoute('outsider_people'),
     activeOn: [
       'outsider_people',
@@ -24,6 +25,7 @@ export const contactsChildren = (t, accountScopedRoute, upstream) => [
         {
           name: 'OutsiderCompanies',
           label: t('OUTSIDER_AGENDA.COMPANIES.SIDEBAR'),
+          icon: 'i-lucide-building-2',
           to: accountScopedRoute('outsider_companies'),
           activeOn: ['outsider_companies', 'outsider_company'],
         },

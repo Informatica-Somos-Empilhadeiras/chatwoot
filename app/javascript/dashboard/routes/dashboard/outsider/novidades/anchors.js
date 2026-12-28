@@ -48,7 +48,9 @@ const firstLine = el =>
     .find(Boolean) || '';
 
 const ownText = el =>
+  // ícone do trilho do menu: o nome da área, não o número de não lidas
   (
+    (el.matches('.onav-ri') && el.getAttribute('aria-label')) ||
     firstLine(el) ||
     el.getAttribute('aria-label') ||
     el.getAttribute('title') ||
@@ -141,6 +143,13 @@ export const buildAnchor = el => {
       selector: `[data-nav-module="${esc(navModule)}"] > :first-child`,
       label,
     };
+  // área do trilho sem um módulo principal (Aplicativos, Gestão)
+  const navArea = target.parentElement?.getAttribute('data-nav-area');
+  if (navArea)
+    return {
+      selector: `[data-nav-area="${esc(navArea)}"] > :first-child`,
+      label,
+    };
   // opção de um módulo do menu (aberto ou no quadro do menu recolhido): acha a opção nos dois jeitos e, quando ela
   // não está na tela (menu recolhido, módulo fechado), acende o ícone do módulo
   const navHost = target.closest('[data-nav-module], [data-nav-flyout]');
@@ -200,19 +209,32 @@ export const findAnchor = anchor =>
 export const anchorModule = anchor =>
   anchor?.fallback?.match(/data-nav-module="([^"]+)"/)?.[1] || null;
 
-// Opção de um módulo do menu que não está à vista: com o menu recolhido, abre o quadro do módulo como se o mouse
-// estivesse em cima do ícone; com o menu aberto e o módulo fechado, abre o módulo só durante o passo. Também abre o
-// grupo (ex.: "Orçamentos e OS") em que a opção está. Devolve como desfazer (fecha o que abriu e devolve os grupos
-// como estavam), ou null quando não há o que abrir.
+// o módulo de uma opção ou da linha de um módulo (ex.: Relatórios, dentro da área Gestão)
+const moduleOf = anchor =>
+  anchorModule(anchor) ||
+  anchor?.selector?.match(
+    /^\[data-nav-module="([^"]+)"\] > :first-child$/
+  )?.[1] ||
+  // um aplicativo ("OutsiderMicrosoft-teams") e o bloco dos Canais
+  anchor?.selector?.match(/^\[data-nav-app="([^"-]+)-/)?.[1] ||
+  (anchor?.selector?.startsWith('[data-nav-group="Channels"]') &&
+    'Conversation') ||
+  null;
+
+// Opção do menu que não está à vista: com o painel recolhido, abre o quadro da área como se o mouse estivesse em cima do
+// ícone; com o painel aberto em outra área, mostra a área da opção só durante o passo. Também abre o grupo (ex.:
+// "Etiquetas") em que a opção está. Devolve como desfazer (fecha o que abriu e devolve os grupos como estavam), ou null
+// quando não há o que abrir.
 export const revealNavOption = async (
   anchor,
   { closeFlyout, navPeek, navState }
 ) => {
-  const name = anchorModule(anchor);
+  const name = moduleOf(anchor);
   if (!name || findExact(anchor)) return null;
-  const moduleLi = document.querySelector(`[data-nav-module="${esc(name)}"]`);
-  if (!moduleLi) return null;
-  const rail = moduleLi.querySelector(':scope > button.onav-ri');
+  const area = document.querySelector(`[data-nav-modules~="${esc(name)}"]`);
+  if (!area) return null;
+  const collapsed = !document.querySelector('[data-nav-panel]');
+  const rail = collapsed ? area.querySelector('button.onav-ri') : null;
   if (rail) rail.dispatchEvent(new MouseEvent('mouseenter'));
   else navPeek.module = name;
 
@@ -226,8 +248,8 @@ export const revealNavOption = async (
     else navPeek.module = null;
   };
   const panelSelector = rail
-    ? `[data-nav-flyout="${esc(name)}"]`
-    : `[data-nav-module="${esc(name)}"]`;
+    ? `[data-nav-flyout="${esc(area.getAttribute('data-nav-area'))}"]`
+    : '[data-nav-panel]';
   for (let tries = 0; tries < 20 && !findExact(anchor); tries += 1) {
     const panel = document.querySelector(panelSelector);
     panel?.querySelectorAll('[data-nav-group]').forEach(section => {
@@ -246,19 +268,15 @@ export const revealNavOption = async (
   return undo;
 };
 
-// pontos do menu lateral que estão na tela (atalho no editor, sem precisar apontar)
+// as áreas do menu lateral (atalho no editor, sem precisar apontar)
 export const menuAnchors = () =>
-  [...document.querySelectorAll('[data-nav-module]')]
+  [...document.querySelectorAll('[data-nav-area]')]
     .map(li => {
-      const row = li.querySelector('.onav-row, .onav-ri');
       const name = li.getAttribute('data-nav-module');
-      const label = row ? ownText(row) : name;
-      return {
-        label,
-        anchor: {
-          selector: `[data-nav-module="${esc(name)}"] > :first-child`,
-          label,
-        },
-      };
+      const label = ownText(li.querySelector('.onav-ri'));
+      const host = name
+        ? `[data-nav-module="${esc(name)}"]`
+        : `[data-nav-area="${esc(li.getAttribute('data-nav-area'))}"]`;
+      return { label, anchor: { selector: `${host} > :first-child`, label } };
     })
     .filter(row => row.label);

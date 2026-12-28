@@ -1,8 +1,7 @@
 <script setup>
-// OUTSIDER: o perfil no topo do menu lateral: foto com o status, "Boa noite 👋", o nome e a conta.
-// Clicando, abre o menu da pessoa: status (online, ocupado, offline), trocar de conta (quem tem mais de
-// uma) e as mesmas opções do menu de perfil do Chatwoot (SidebarProfileMenu.vue), que aqui abre para
-// baixo. O botão ao lado recolhe e abre o menu lateral.
+// OUTSIDER: o perfil no pé do trilho: a foto com o status. Clicando, abre para cima o menu da pessoa: o nome e a conta,
+// status (online, ocupado, offline), trocar de conta (quem tem mais de uma), modo claro ou escuro e as mesmas opções do
+// menu de perfil do Chatwoot (SidebarProfileMenu.vue).
 import { computed } from 'vue';
 import Auth from 'dashboard/api/auth';
 import { useMapGetter } from 'dashboard/composables/store';
@@ -20,11 +19,11 @@ import {
 } from 'next/dropdown-menu/base';
 
 defineProps({
-  collapsed: { type: Boolean, default: false },
+  isDark: { type: Boolean, default: false },
 });
 
 const emit = defineEmits([
-  'toggleCollapsed',
+  'toggleTheme',
   'openKeyShortcutModal',
   'showCreateAccountModal',
 ]);
@@ -51,13 +50,6 @@ const initials = computed(() =>
     .toUpperCase()
 );
 const accountName = computed(() => currentAccount.value?.name || '');
-
-const greeting = computed(() => {
-  const hour = new Date().getHours();
-  if (hour >= 5 && hour < 12) return t('OUTSIDER_NAV.GREETING.MORNING');
-  if (hour >= 12 && hour < 18) return t('OUTSIDER_NAV.GREETING.AFTERNOON');
-  return t('OUTSIDER_NAV.GREETING.EVENING');
-});
 
 // ---------- trocar de conta (igual ao SidebarAccountSwitcher.vue) ----------
 const accounts = computed(() =>
@@ -151,99 +143,80 @@ const menuItems = computed(() =>
 </script>
 
 <template>
-  <header class="onav-hd">
-    <DropdownContainer class="min-w-0" :class="{ 'flex-1': !collapsed }">
-      <template #trigger="{ toggle, isOpen }">
-        <button
-          type="button"
-          class="onav-prof"
-          :class="{ 'is-open': isOpen }"
-          :title="collapsed ? `${name} · ${accountName}` : undefined"
-          :aria-label="t('OUTSIDER_NAV.PROFILE_MENU')"
-          :aria-expanded="isOpen"
-          data-outsider-nav-profile
-          @click="toggle"
-        >
-          <span class="onav-av">
-            <img
-              v-if="currentUser?.avatar_url"
-              :src="currentUser.avatar_url"
-              :alt="name"
-            />
-            <span v-else>{{ initials }}</span>
-            <span class="onav-status" :class="`is-${availability}`" />
-          </span>
-          <span v-if="!collapsed" class="onav-prof-txt">
-            <span class="onav-hi">{{ greeting }} 👋</span>
-            <span class="onav-nm">{{ name }}</span>
-            <span class="onav-sw">
-              <span
-                v-if="canSwitch"
-                class="i-lucide-arrow-right-left size-3 shrink-0"
-              />
-              <span>{{ accountName }}</span>
-            </span>
-          </span>
-        </button>
-      </template>
+  <DropdownContainer class="onav-me">
+    <template #trigger="{ toggle, isOpen }">
+      <button
+        v-tooltip.right="isOpen ? null : name"
+        type="button"
+        class="onav-prof"
+        :aria-label="t('OUTSIDER_NAV.PROFILE_MENU')"
+        :aria-expanded="isOpen"
+        data-outsider-nav-profile
+        @click="toggle"
+      >
+        <span class="onav-av">
+          <img
+            v-if="currentUser?.avatar_url"
+            :src="currentUser.avatar_url"
+            :alt="name"
+          />
+          <span v-else>{{ initials }}</span>
+          <span class="onav-status" :class="`is-${availability}`" />
+        </span>
+      </button>
+    </template>
 
-      <DropdownBody class="onav-prof-menu z-50">
-        <SidebarProfileMenuStatus />
-        <template v-if="canSwitch">
-          <DropdownSeparator />
-          <DropdownSection :title="t('SIDEBAR_ITEMS.SWITCH_ACCOUNT')">
-            <DropdownItem
-              v-for="account in accounts"
-              :key="account.id"
-              class="cursor-pointer"
-              @click="changeAccount(account.id)"
-            >
-              <template #label>
-                <span class="flex-1 min-w-0 truncate text-n-slate-12">
-                  {{ account.name }}
-                </span>
-                <Icon
-                  v-if="account.id === accountId"
-                  icon="i-lucide-check"
-                  class="text-n-teal-11 size-4 shrink-0"
-                />
-              </template>
-            </DropdownItem>
-          </DropdownSection>
-        </template>
-        <DropdownItem
-          v-if="globalConfig.createNewAccountFromDashboard"
-          :label="t('CREATE_ACCOUNT.NEW_ACCOUNT')"
-          icon="i-lucide-plus"
-          :click="() => emit('showCreateAccountModal')"
-        />
+    <DropdownBody class="onav-prof-menu z-50">
+      <li class="px-2 pt-1 min-w-0 list-none">
+        <div class="font-medium truncate text-n-slate-12">{{ name }}</div>
+        <div class="text-xs truncate text-n-slate-11">{{ accountName }}</div>
+      </li>
+      <DropdownSeparator />
+      <SidebarProfileMenuStatus />
+      <template v-if="canSwitch">
         <DropdownSeparator />
-        <template v-for="item in menuItems" :key="item.label">
-          <CustomBrandPolicyWrapper
-            :show-on-custom-branded-instance="item.showOnCustomBrandedInstance"
+        <DropdownSection :title="t('SIDEBAR_ITEMS.SWITCH_ACCOUNT')">
+          <DropdownItem
+            v-for="account in accounts"
+            :key="account.id"
+            class="cursor-pointer"
+            @click="changeAccount(account.id)"
           >
-            <DropdownItem v-bind="item" />
-          </CustomBrandPolicyWrapper>
-        </template>
-      </DropdownBody>
-    </DropdownContainer>
-
-    <button
-      type="button"
-      class="onav-cb"
-      :title="collapsed ? t('OUTSIDER_NAV.EXPAND') : t('OUTSIDER_NAV.COLLAPSE')"
-      :aria-label="collapsed ? t('OUTSIDER_NAV.EXPAND') : t('OUTSIDER_NAV.COLLAPSE')"
-      data-outsider-nav-toggle
-      @click="emit('toggleCollapsed')"
-    >
-      <span
-        class="size-4"
-        :class="
-          collapsed
-            ? 'i-lucide-chevron-right rtl:rotate-180'
-            : 'i-lucide-chevron-left rtl:rotate-180'
-        "
+            <template #label>
+              <span class="flex-1 min-w-0 truncate text-n-slate-12">
+                {{ account.name }}
+              </span>
+              <Icon
+                v-if="account.id === accountId"
+                icon="i-lucide-check"
+                class="text-n-teal-11 size-4 shrink-0"
+              />
+            </template>
+          </DropdownItem>
+        </DropdownSection>
+      </template>
+      <DropdownItem
+        v-if="globalConfig.createNewAccountFromDashboard"
+        :label="t('CREATE_ACCOUNT.NEW_ACCOUNT')"
+        icon="i-lucide-plus"
+        :click="() => emit('showCreateAccountModal')"
       />
-    </button>
-  </header>
+      <DropdownSeparator />
+      <DropdownItem
+        :label="
+          isDark ? t('OUTSIDER_NAV.THEME_LIGHT') : t('OUTSIDER_NAV.THEME_DARK')
+        "
+        :icon="isDark ? 'i-lucide-sun-medium' : 'i-lucide-moon'"
+        :click="() => emit('toggleTheme')"
+        data-outsider-nav-theme
+      />
+      <template v-for="item in menuItems" :key="item.label">
+        <CustomBrandPolicyWrapper
+          :show-on-custom-branded-instance="item.showOnCustomBrandedInstance"
+        >
+          <DropdownItem v-bind="item" />
+        </CustomBrandPolicyWrapper>
+      </template>
+    </DropdownBody>
+  </DropdownContainer>
 </template>

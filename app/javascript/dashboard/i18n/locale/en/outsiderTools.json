@@ -987,19 +987,7 @@
     "THEME_DARK": "Dark mode",
     "THEME_LIGHT": "Light mode",
     "PROFILE_MENU": "Your profile, status and account",
-    "GREETING": {
-      "MORNING": "Good morning",
-      "AFTERNOON": "Good afternoon",
-      "EVENING": "Good evening"
-    },
-    "COUNT": {
-      "UNREAD": "{count} unread | {count} unread",
-      "NEW": "{count} new | {count} new",
-      "TASKS": "{count} task | {count} tasks"
-    },
     "MANAGE_CHANNELS": "Set up channels",
-    "SETTINGS_ALL": "All settings",
-    "SETTINGS_LESS": "Hide the list",
     "PHONE": {
       "TITLE": "Phone",
       "EXTENSION": "ext. {extension}",
@@ -1017,12 +1005,19 @@
     },
     "SHOW_ALL": "Show all ({count})",
     "SHOW_LESS": "Show less",
-    "SECTIONS": {
+    "AREAS": {
       "SERVICE": "Service",
+      "CONTACTS": "Contacts",
       "APPS": "Apps",
-      "SALES": "Sales",
       "MANAGE": "Management",
       "MORE": "More"
+    },
+    "ORGANIZE": "Organization",
+    "SETTINGS": {
+      "COMPANY": "Company and team",
+      "SERVICE": "Service",
+      "AUTOMATION": "Automation",
+      "CONNECTIONS": "Integrations and alerts"
     },
     "SCREEN_FAILED": "The screen could not be opened. Check your connection and try again."
   },

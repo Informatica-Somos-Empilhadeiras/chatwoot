@@ -987,19 +987,7 @@
     "THEME_DARK": "Modo escuro",
     "THEME_LIGHT": "Modo claro",
     "PROFILE_MENU": "Seu perfil, status e conta",
-    "GREETING": {
-      "MORNING": "Bom dia",
-      "AFTERNOON": "Boa tarde",
-      "EVENING": "Boa noite"
-    },
-    "COUNT": {
-      "UNREAD": "{count} não lida | {count} não lidas",
-      "NEW": "{count} nova | {count} novas",
-      "TASKS": "{count} tarefa | {count} tarefas"
-    },
     "MANAGE_CHANNELS": "Configurar os canais",
-    "SETTINGS_ALL": "Todas as configurações",
-    "SETTINGS_LESS": "Esconder a lista",
     "PHONE": {
       "TITLE": "Telefone",
       "EXTENSION": "ramal {extension}",
@@ -1017,12 +1005,19 @@
     },
     "SHOW_ALL": "Ver todos ({count})",
     "SHOW_LESS": "Ver menos",
-    "SECTIONS": {
+    "AREAS": {
       "SERVICE": "Atendimento",
+      "CONTACTS": "Contatos",
       "APPS": "Aplicativos",
-      "SALES": "Vendas",
       "MANAGE": "Gestão",
       "MORE": "Mais"
+    },
+    "ORGANIZE": "Organização",
+    "SETTINGS": {
+      "COMPANY": "Empresa e equipe",
+      "SERVICE": "Atendimento",
+      "AUTOMATION": "Automação",
+      "CONNECTIONS": "Integrações e avisos"
     },
     "SCREEN_FAILED": "Não deu para abrir a tela. Confira a internet e tente de novo."
   },
