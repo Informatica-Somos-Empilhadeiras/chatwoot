@@ -340,7 +340,7 @@ RSpec.describe 'Outsider área Teams: fotos em lote', type: :request do
 
   describe 'com nome de pasta' do
     let(:drive) { 'https://graph.microsoft.com/v1.0/drives/drive/items' }
-    let(:web_url) { 'https://empresa.sharepoint.com/sites/campo/OS%20123' }
+    let(:web_url) { 'https://empresa.sharepoint.com/sites/campo/Shared%20Documents/Entrega%20t%C3%A9cnica/OS%20123' }
     let(:existing) { nil }
     let(:refuses) { ->(_body) { false } }
     let(:picture) { Rails.root.join('spec/assets/avatar.png').binread }
@@ -400,7 +400,7 @@ RSpec.describe 'Outsider área Teams: fotos em lote', type: :request do
       expect(posts.sole.dig('body', 'content')).to start_with('Entrega pronta<br><attachment id=')
       card = posts.sole['attachments'].sole
       expect(card['contentType']).to eq('application/vnd.microsoft.card.adaptive')
-      expect(card['content']).to include('📁 OS 123', '5 fotos · 1 PDF', web_url, 'Abrir pasta')
+      expect(card['content']).to include('📁 OS 123', '5 fotos · 1 PDF', web_url, 'Abrir no celular')
       expect(Base64.decode64(posts.sole['hostedContents'].sole['contentBytes'])[0, 2].bytes).to eq([0xFF, 0xD8])
       # a capa é a primeira página do relatório
       expect(WebMock).to have_requested(:get, %r{Checklist.*/thumbnails})
@@ -428,7 +428,9 @@ RSpec.describe 'Outsider área Teams: fotos em lote', type: :request do
 
       it 'vai como texto, com a capa e o link' do
         expect(send_to_folder).to have_attributes(status: 'done')
-        expect(posts.sole.dig('body', 'content')).to include('Entrega pronta', '<b>📁 OS 123</b>', %(<a href="#{web_url}">Abrir pasta</a>), '<img')
+        expect(posts.sole.dig('body', 'content'))
+          .to include('Entrega pronta', '<b>📁 OS 123</b>', '<img', '<a href="https://teams.microsoft.com/l/stage/',
+                      %( · <a href="#{web_url}">Abrir no celular</a>))
         expect(thread.messages.sole).to have_attributes(status: 'sent', content: 'Entrega pronta')
       end
     end
@@ -461,6 +463,34 @@ RSpec.describe 'Outsider área Teams: fotos em lote', type: :request do
         .to eq('kind' => 'folder', 'name' => 'OS 123', 'summary' => '5 fotos · 1 PDF', 'web_url' => web_url, 'hosted' => hosted,
                'source' => 'sharepoint')
       expect(Outsider::Teams::Graph::FolderCard.parse(card.merge('content' => '{"body":["x"]}'))).to be_nil
+
+      # cartão de conversa direta, ou de antes: um botão só, com o endereço da pasta
+      before = JSON.parse(card['content']).merge('actions' => [{ type: 'Action.OpenUrl', title: 'Abrir pasta', url: web_url }])
+      expect(Outsider::Teams::Graph::FolderCard.parse(card.merge('content' => before.to_json))).to include('web_url' => web_url)
+    end
+
+    it 'no canal: um botão para o computador (dentro do Teams, já na pasta) e outro para o celular' do
+      send_to_folder
+      card = JSON.parse(posts.sole['attachments'].sole['content'])
+      inside, phone = card['actions']
+      expect([inside['title'], phone['title'], phone['url']]).to eq(['Abrir no computador', 'Abrir no celular', web_url])
+      # a capa não pode levar para um link que não abre no outro aparelho
+      expect(card['body'].to_json).not_to include('selectAction')
+
+      expect(inside['url']).to start_with('https://teams.microsoft.com/l/stage/2a527703-1f6f-4559-a332-d8a7d288cd88/0?context=%7B%22')
+      context = JSON.parse(CGI.unescape(inside['url'].split('context=').last))
+      expect(context).to include('websiteUrl' => web_url, 'name' => 'OS 123', 'openMode' => 'modal')
+      page, id = context['contentUrl'].split('?id=')
+      expect(page).to eq('https://empresa.sharepoint.com/sites/campo/Shared%20Documents/Forms/AllItems.aspx')
+      expect(CGI.unescape(id)).to eq('/sites/campo/Shared Documents/Entrega técnica/OS 123')
+    end
+
+    it 'na conversa direta (OneDrive), ou em um endereço diferente, fica só o endereço da pasta' do
+      ['https://empresa-my.sharepoint.com/personal/ana_empresa_com/Documents/OS%201', 'https://empresa.sharepoint.com/sites/campo/OS',
+       'https://empresa.sharepoint.com/OS'].each do |url|
+        expect(Outsider::Teams::Graph::FolderCard.links('name' => 'OS 1', 'web_url' => url)).to eq('Abrir pasta' => url)
+        expect(Outsider::Teams::Graph::FolderCard.card({ 'name' => 'OS 1', 'web_url' => url }, true).dig(:body, 0, :selectAction, :url)).to eq(url)
+      end
     end
   end
 end
