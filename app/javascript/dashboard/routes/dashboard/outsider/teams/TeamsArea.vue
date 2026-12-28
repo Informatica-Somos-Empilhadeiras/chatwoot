@@ -16,6 +16,7 @@ import Button from 'dashboard/components-next/button/Button.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import TeamsLogo from './TeamsLogo.vue';
 import TeamsList from './TeamsList.vue';
+import TeamsNewChat from './TeamsNewChat.vue';
 import TeamsChatView from './TeamsChatView.vue';
 import TeamsChannelView from './TeamsChannelView.vue';
 import TeamsPhoneChat from './phone/TeamsPhoneChat.vue';
@@ -79,7 +80,14 @@ const load = async () => {
   isLoading.value = true;
   try {
     const { data } = await TeamsGraphAPI.threads(kind.value);
-    threads.value = sortThreads(data.payload);
+    // a conversa aberta continua aberta mesmo fora das 200 da lista (nova, ainda sem mensagem)
+    const current = selected.value;
+    const missing =
+      current?.kind === kind.value &&
+      !data.payload.some(thread => thread.id === current.id);
+    threads.value = sortThreads(
+      missing ? [...data.payload, current] : data.payload
+    );
     teamSizes.value = data.teams || {};
   } catch (error) {
     useAlert(errorText(error, t));
@@ -100,6 +108,32 @@ const open = thread =>
     name: TEAMS_ROUTE,
     params: { ...route.params, kind: routeKind.value, threadId: thread.id },
   });
+
+// ---------- nova conversa: com qualquer pessoa da empresa ----------
+const isPicking = ref(false);
+const openingId = ref(null);
+
+const startChat = async person => {
+  if (openingId.value) return;
+  let thread = threads.value.find(item => item.peer_id === person.id);
+  if (!thread) {
+    openingId.value = person.id;
+    try {
+      ({ data: thread } = await TeamsGraphAPI.startChat(person.id));
+    } catch (error) {
+      useAlert(errorText(error, t));
+      return;
+    } finally {
+      openingId.value = null;
+    }
+    threads.value = sortThreads([
+      ...threads.value.filter(item => item.id !== thread.id),
+      thread,
+    ]);
+  }
+  isPicking.value = false;
+  open(thread);
+};
 
 const back = () =>
   router.push({
@@ -130,7 +164,10 @@ const onNotice = data => {
   threads.value = sortThreads(list);
 };
 
-watch(kind, load);
+watch(kind, () => {
+  isPicking.value = false;
+  load();
+});
 watch(selected, thread => markRead(thread), { immediate: true });
 
 // link antigo da Agenda do Teams (aviso, favorito): vai para a Agenda do bloco Microsoft
@@ -202,6 +239,14 @@ onBeforeUnmount(() => {
       >
         <Spinner :size="20" />
       </div>
+      <TeamsNewChat
+        v-else-if="isPicking"
+        phone
+        class="flex-1 min-w-0"
+        :opening-id="openingId"
+        @back="isPicking = false"
+        @pick="startChat"
+      />
       <TeamsPhoneList
         v-else
         class="flex-1 min-w-0"
@@ -213,13 +258,24 @@ onBeforeUnmount(() => {
         :unread-chats="teamsState.unreadChats"
         :unread-channels="teamsState.unreadChannels"
         :team-sizes="teamSizes"
+        :opening-id="openingId"
         @open="open"
+        @new-chat="isPicking = true"
+        @start="startChat"
         @settings="goSettings"
       />
     </template>
 
     <template v-else>
+      <TeamsNewChat
+        v-if="isPicking"
+        class="w-[340px] shrink-0 border-r border-n-weak"
+        :opening-id="openingId"
+        @back="isPicking = false"
+        @pick="startChat"
+      />
       <TeamsList
+        v-else
         :threads="threads"
         :kind="kind"
         :route-kind="routeKind"
@@ -228,8 +284,11 @@ onBeforeUnmount(() => {
         :status="teamsState.status"
         :unread-chats="teamsState.unreadChats"
         :unread-channels="teamsState.unreadChannels"
+        :opening-id="openingId"
         class="flex w-[340px] shrink-0 border-r border-n-weak"
         @open="open"
+        @new-chat="isPicking = true"
+        @start="startChat"
         @settings="goSettings"
       />
       <div class="flex flex-1 min-w-0">

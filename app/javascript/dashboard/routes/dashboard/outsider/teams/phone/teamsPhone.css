@@ -180,6 +180,26 @@
   font-weight: 700;
 }
 
+/* nova conversa: o botão verde no canto, como no WhatsApp */
+.tms-phone-fab {
+  position: absolute;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 10;
+  display: grid;
+  width: 3.5rem;
+  height: 3.5rem;
+  place-items: center;
+  border-radius: 1rem;
+  background: var(--tms-accent);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+  color: #fff;
+}
+
+.tms-phone-fab:active {
+  background: var(--tms-accent-hover);
+}
+
 /* ---------- uma equipe: bloco com a cor dela e os canais dentro ---------- */
 .tms-team {
   overflow: hidden;

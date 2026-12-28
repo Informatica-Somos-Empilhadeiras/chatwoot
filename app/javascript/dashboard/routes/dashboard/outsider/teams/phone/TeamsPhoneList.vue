@@ -10,6 +10,7 @@ import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import PresenceDot from '../PresenceDot.vue';
+import TeamsColleagueRow from '../TeamsColleagueRow.vue';
 import { presenceStyle } from '../presenceStore';
 import { TEAMS_ROUTE } from '../teamsStore';
 import { listTime } from '../helpers';
@@ -29,8 +30,10 @@ const props = defineProps({
   unreadChannels: { type: Number, default: 0 },
   // { id da equipe: quantas pessoas }
   teamSizes: { type: Object, default: () => ({}) },
+  // id da pessoa da empresa cujo chat está abrindo
+  openingId: { type: String, default: null },
 });
-const emit = defineEmits(['open', 'settings']);
+const emit = defineEmits(['open', 'settings', 'newChat', 'start']);
 
 const { t } = useI18n();
 const route = useRoute();
@@ -39,8 +42,16 @@ const router = useRouter();
 const search = ref('');
 const searching = ref(false);
 const searchInput = ref(null);
-const { filtered, teams, toggleTeam, allCollapsed, toggleAll, showItems } =
-  useTeamsList(props, search);
+const {
+  filtered,
+  colleagues,
+  isSearchingPeople,
+  teams,
+  toggleTeam,
+  allCollapsed,
+  toggleAll,
+  showItems,
+} = useTeamsList(props, search);
 
 const colors = computed(() => teamColors(teams.value.map(({ team }) => team)));
 
@@ -162,7 +173,7 @@ const teamInfo = group =>
 </script>
 
 <template>
-  <aside class="flex flex-col min-h-0 tms-phone">
+  <aside class="relative flex flex-col min-h-0 tms-phone">
     <header class="text-white shrink-0 tms-phone-top">
       <div
         v-if="searching"
@@ -287,7 +298,7 @@ const teamInfo = group =>
       :class="
         kind === 'channel'
           ? 'bg-[#f4f6f5] dark:bg-n-background pb-3'
-          : 'bg-n-solid-1 py-1.5'
+          : 'bg-n-solid-1 pt-1.5 pb-24'
       "
     >
       <template v-if="kind === 'chat'">
@@ -359,6 +370,19 @@ const teamInfo = group =>
             </span>
           </span>
         </button>
+        <template v-if="colleagues.length">
+          <h2 class="px-4 pt-5 pb-1 mb-0 text-sm font-semibold text-n-slate-11">
+            {{ t('OUTSIDER_TEAMS_AREA.NEW_CHAT.OTHERS') }}
+          </h2>
+          <TeamsColleagueRow
+            v-for="person in colleagues"
+            :key="person.id"
+            phone
+            :person="person"
+            :is-opening="openingId === person.id"
+            @pick="emit('start', $event)"
+          />
+        </template>
       </template>
 
       <template v-else>
@@ -437,7 +461,12 @@ const teamInfo = group =>
       </template>
 
       <p
-        v-if="!isLoading && !filtered.length"
+        v-if="
+          !isLoading &&
+          !filtered.length &&
+          !colleagues.length &&
+          !isSearchingPeople
+        "
         class="px-8 py-14 mb-0 text-sm text-center text-n-slate-11"
       >
         {{
@@ -449,5 +478,16 @@ const teamInfo = group =>
         }}
       </p>
     </div>
+
+    <button
+      v-if="kind === 'chat' && status === 'active' && !searching"
+      type="button"
+      class="tms-phone-fab"
+      :aria-label="t('OUTSIDER_TEAMS_AREA.NEW_CHAT.TITLE')"
+      data-teams-new-chat-open
+      @click="emit('newChat')"
+    >
+      <Icon icon="i-lucide-message-square-plus" class="size-6" />
+    </button>
   </aside>
 </template>

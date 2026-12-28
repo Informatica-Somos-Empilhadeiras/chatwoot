@@ -211,6 +211,17 @@ class TeamsGraphAPI extends ApiClient {
     return axios.get(`${this.url}/teams_threads/people`);
   }
 
+  // ---------- nova conversa ----------
+  // pessoas da empresa pelo nome ou e-mail: { payload: [{ id, name, email, photo }], more }
+  colleagues(q) {
+    return axios.get(`${this.url}/teams_people`, { params: q ? { q } : {} });
+  }
+
+  // abre (ou acha) o chat com a pessoa; devolve a conversa
+  startChat(personId) {
+    return axios.post(`${this.url}/teams_people/${personId}/chat`);
+  }
+
   // ---------- agenda ----------
   // eventos entre duas datas (ISO), no fuso informado
   calendar({ from, to, timeZone, calendarIds }) {

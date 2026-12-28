@@ -126,7 +126,10 @@
       "NOT_FOUND": "Não encontrado.",
       "REACTION": "Não deu para reagir a esta mensagem.",
       "REACTION_FAILED": "O Teams não aceitou a reação.",
-      "TOO_MANY_FILES": "Até {n} arquivos por mensagem. Os que passaram ficaram de fora."
+      "TOO_MANY_FILES": "Até {n} arquivos por mensagem. Os que passaram ficaram de fora.",
+      "PEOPLE_DENIED": "Entre de novo no Teams, em Configurações > Microsoft Teams, para procurar as pessoas da empresa.",
+      "PEOPLE_FAILED": "Não deu para carregar as pessoas da empresa. Tente de novo.",
+      "CHAT_FAILED": "O Teams não abriu a conversa com esta pessoa. Tente de novo."
     },
     "REACT": "Reagir",
     "MORE_EMOJIS": "Mais emojis",
@@ -314,6 +317,13 @@
       "FORBIDDEN": "Você não tem acesso a esta pasta no Teams.",
       "GONE": "Esta pasta não existe mais no Teams. Ela pode ter sido apagada ou mudado de lugar.",
       "RETRY": "Tentar de novo"
+    },
+    "NEW_CHAT": {
+      "TITLE": "Nova conversa",
+      "SEARCH": "Nome ou e-mail",
+      "OTHERS": "Pessoas da empresa",
+      "EMPTY": "Ninguém com esse nome na empresa.",
+      "MORE": "Digite o nome para achar as outras pessoas."
     }
   },
   "OUTSIDER_TEAMS_GRAPH": {

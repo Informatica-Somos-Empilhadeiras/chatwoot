@@ -126,7 +126,10 @@
       "NOT_FOUND": "Not found.",
       "REACTION": "Could not react to this message.",
       "REACTION_FAILED": "Teams did not accept the reaction.",
-      "TOO_MANY_FILES": "Up to {n} files per message. The extra ones were left out."
+      "TOO_MANY_FILES": "Up to {n} files per message. The extra ones were left out.",
+      "PEOPLE_DENIED": "Sign in to Teams again, in Settings > Microsoft Teams, to search for people in the company.",
+      "PEOPLE_FAILED": "Could not load the people in the company. Try again.",
+      "CHAT_FAILED": "Teams did not open the chat with this person. Try again."
     },
     "REACT": "React",
     "MORE_EMOJIS": "More emojis",
@@ -314,6 +317,13 @@
       "FORBIDDEN": "You do not have access to this folder in Teams.",
       "GONE": "This folder is no longer in Teams. It may have been deleted or moved.",
       "RETRY": "Try again"
+    },
+    "NEW_CHAT": {
+      "TITLE": "New chat",
+      "SEARCH": "Name or email",
+      "OTHERS": "People in the company",
+      "EMPTY": "Nobody with this name in the company.",
+      "MORE": "Type the name to find the other people."
     }
   },
   "OUTSIDER_TEAMS_GRAPH": {

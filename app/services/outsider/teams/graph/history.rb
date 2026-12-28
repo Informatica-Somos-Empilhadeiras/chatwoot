@@ -26,6 +26,11 @@ class Outsider::Teams::Graph::History
     end
   end
 
+  # um chat só, aberto pela "Nova conversa" (Graph::Colleagues): o que as duas pessoas já tinham conversado no Teams
+  def chat(chat_id)
+    import_chat(chat_id)
+  end
+
   private
 
   def import_chats

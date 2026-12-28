@@ -36,6 +36,10 @@ Rails.application.routes.prepend do
             resources :teams_calendar, only: [:index, :create, :destroy] do
               get :calendars, on: :collection # OUTSIDER: agendas da pessoa e as compartilhadas com ela
             end
+            # OUTSIDER (nova conversa): procurar uma pessoa da empresa e abrir o chat com ela
+            resources :teams_people, only: [:index], constraints: { id: /[0-9a-fA-F-]{36}/ } do
+              post :chat, on: :member
+            end
             resources :teams_threads, only: [:index, :show] do
               collection do
                 get :summary

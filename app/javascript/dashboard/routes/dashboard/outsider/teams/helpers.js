@@ -59,6 +59,13 @@ export const dayKey = iso => {
 
 export const isImage = file => (file?.content_type || '').startsWith('image/');
 
+// "João" acha "joao": texto sem acento e em minúsculas, para as buscas
+export const foldText = value =>
+  String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
 export const errorText = (error, t) => {
   const code = error?.response?.data?.error;
   const known = [
@@ -75,6 +82,9 @@ export const errorText = (error, t) => {
     'reaction',
     'reaction_failed',
     'not_found',
+    'people_denied',
+    'people_failed',
+    'chat_failed',
   ];
   if (known.includes(code)) {
     const name = (error.response.data.message || '')

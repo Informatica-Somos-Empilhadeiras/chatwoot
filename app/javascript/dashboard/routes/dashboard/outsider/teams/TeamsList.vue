@@ -11,6 +11,7 @@ import Icon from 'dashboard/components-next/icon/Icon.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import TeamsLogo from './TeamsLogo.vue';
 import PresenceDot from './PresenceDot.vue';
+import TeamsColleagueRow from './TeamsColleagueRow.vue';
 import { presenceStyle } from './presenceStore';
 import { TEAMS_ROUTE } from './teamsStore';
 import { useTeamsList } from './useTeamsList';
@@ -25,9 +26,11 @@ const props = defineProps({
   status: { type: String, default: null },
   unreadChats: { type: Number, default: 0 },
   unreadChannels: { type: Number, default: 0 },
+  // id da pessoa da empresa cujo chat está abrindo
+  openingId: { type: String, default: null },
 });
 
-const emit = defineEmits(['open', 'settings']);
+const emit = defineEmits(['open', 'settings', 'newChat', 'start']);
 
 const { t } = useI18n();
 const route = useRoute();
@@ -36,6 +39,8 @@ const search = ref('');
 
 const {
   filtered,
+  colleagues,
+  isSearchingPeople,
   teams,
   isCollapsed,
   toggleTeam,
@@ -84,6 +89,17 @@ const goTab = routeKind =>
         }}
       </button>
       <Spinner v-if="isLoading" :size="14" class="text-n-slate-10" />
+      <button
+        v-if="status === 'active' && kind === 'chat'"
+        type="button"
+        class="grid rounded-full ms-auto size-9 place-items-center text-n-slate-11 hover:bg-n-alpha-2 hover:text-n-slate-12"
+        :title="t('OUTSIDER_TEAMS_AREA.NEW_CHAT.TITLE')"
+        :aria-label="t('OUTSIDER_TEAMS_AREA.NEW_CHAT.TITLE')"
+        data-teams-new-chat-open
+        @click="emit('newChat')"
+      >
+        <Icon icon="i-lucide-square-pen" class="size-[18px]" />
+      </button>
     </header>
 
     <label
@@ -207,6 +223,20 @@ const goTab = routeKind =>
             </span>
           </span>
         </button>
+        <template v-if="colleagues.length">
+          <p
+            class="px-2.5 pt-4 pb-1 mb-0 text-[11px] font-bold tracking-wide uppercase text-n-slate-11"
+          >
+            {{ t('OUTSIDER_TEAMS_AREA.NEW_CHAT.OTHERS') }}
+          </p>
+          <TeamsColleagueRow
+            v-for="person in colleagues"
+            :key="person.id"
+            :person="person"
+            :is-opening="openingId === person.id"
+            @pick="emit('start', $event)"
+          />
+        </template>
       </template>
 
       <!-- canais por equipe -->
@@ -325,7 +355,12 @@ const goTab = routeKind =>
       </template>
 
       <p
-        v-if="!isLoading && !filtered.length"
+        v-if="
+          !isLoading &&
+          !filtered.length &&
+          !colleagues.length &&
+          !isSearchingPeople
+        "
         class="px-4 py-8 mb-0 text-sm text-center text-n-slate-11"
       >
         {{

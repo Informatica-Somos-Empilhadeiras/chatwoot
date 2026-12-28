@@ -1,9 +1,12 @@
 // OUTSIDER: o que a lista da área Teams faz no computador (TeamsList) e no celular (phone/TeamsPhoneList): a busca, as
-// citações primeiro, os canais agrupados por equipe, as equipes recolhidas e a presença de quem está na lista.
+// citações primeiro, os canais agrupados por equipe, as equipes recolhidas e a presença de quem está na lista. A busca de
+// conversas também acha as pessoas da empresa com quem ainda não há conversa (colleagues).
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { watchPresence } from './presenceStore';
+import { foldText } from './helpers';
+import { useColleagues } from './useColleagues';
 
 // props.threads: a lista; search: ref com o texto da busca
 export const useTeamsList = (props, search) => {
@@ -17,15 +20,29 @@ export const useTeamsList = (props, search) => {
     );
 
   const filtered = computed(() => {
-    const term = search.value.trim().toLowerCase();
+    const term = foldText(search.value.trim());
+    // conversa aberta pela "Nova conversa" só entra na lista depois da primeira mensagem, como no WhatsApp
+    const shown = props.threads.filter(
+      thread => thread.kind === 'channel' || thread.last_message_at
+    );
     const list = !term
-      ? props.threads
-      : props.threads.filter(thread =>
-          [thread.title, thread.team_name, thread.last_message_preview]
-            .filter(Boolean)
-            .some(text => text.toLowerCase().includes(term))
+      ? shown
+      : shown.filter(thread =>
+          [thread.title, thread.team_name, thread.last_message_preview].some(
+            text => foldText(text).includes(term)
+          )
         );
     return mentionsFirst(list);
+  });
+
+  const { people, isLoading: isSearchingPeople } = useColleagues(search, {
+    min: 2,
+    enabled: () => props.kind === 'chat' && props.status === 'active',
+  });
+  // quem já tem conversa aparece em cima, na própria conversa
+  const colleagues = computed(() => {
+    const listed = new Set(filtered.value.map(thread => thread.peer_id));
+    return people.value.filter(person => !listed.has(person.id));
   });
 
   // canais: [{ team, items, unread, mentions }]; equipes com citação primeiro, depois em ordem alfabética
@@ -115,6 +132,8 @@ export const useTeamsList = (props, search) => {
 
   return {
     filtered,
+    colleagues,
+    isSearchingPeople,
     teams,
     isCollapsed,
     toggleTeam,
