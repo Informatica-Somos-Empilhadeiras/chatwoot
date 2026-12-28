@@ -1,9 +1,10 @@
 # OUTSIDER (fotos em lote): a pasta de fotos dentro de uma mensagem do Teams. Vai como cartão (Adaptive Card): a capa, o nome,
 # quantas fotos e os botões. Se a Microsoft não aceitar o cartão, vai como texto com a capa e os links.
 #   Pasta de um canal, dois botões: "Abrir no computador" mostra a pasta em uma janela dentro do Teams (inside_teams). O Teams do
-#   celular não abre essa janela ("este aplicativo não foi adicionado"), e o cartão não sabe em que aparelho está: "Abrir no
-#   celular" é o endereço da pasta. A capa não é um link, porque só um dos dois funcionaria; tocar nela mostra a imagem grande.
-#   Pasta do OneDrive (conversa direta): um botão, "Abrir pasta", com o endereço.
+#   celular não abre essa janela ("este aplicativo não foi adicionado"): lá é "Abrir no celular", com o link que o app do
+#   OneDrive abre (app_link). Quem escolhe é a largura do cartão (targetWidth), porque ele não sabe em que aparelho está; o
+#   Teams do iPhone ignora a largura e mostra os dois. Por isso cada botão diz de quem é, e a capa não é um link.
+#   Pasta do OneDrive (conversa direta): um botão, "Abrir pasta", com o mesmo tipo de link do celular.
 #   parts: o que entra na mensagem, { html:, attachments:, hosted: } (Outbound).
 #   parse: o anexo do Chatwoot a partir do cartão de uma mensagem que chegou do Teams (nil: não é uma pasta).
 module Outsider::Teams::Graph::FolderCard
@@ -11,6 +12,8 @@ module Outsider::Teams::Graph::FolderCard
   OPEN = 'Abrir pasta'.freeze
   COMPUTER = 'Abrir no computador'.freeze
   PHONE = 'Abrir no celular'.freeze
+  # celular em pé é "narrow"; a conversa no computador é "standard" ou "wide"
+  WIDTHS = { COMPUTER => 'atLeast:standard', PHONE => 'atMost:narrow' }.freeze
   # o aplicativo SharePoint, que já vem no Teams: é ele que mostra a pasta na janela
   SHAREPOINT_APP = '2a527703-1f6f-4559-a332-d8a7d288cd88'.freeze
   ICON = '📁'.freeze
@@ -32,8 +35,10 @@ module Outsider::Teams::Graph::FolderCard
   end
 
   def card(folder, cover)
-    actions = links(folder).map { |title, url| { type: 'Action.OpenUrl', title: title, url: url } }
-    tap = { selectAction: actions.first } if actions.one?
+    buttons = links(folder).map do |title, url|
+      { type: 'ActionSet', targetWidth: WIDTHS[title], actions: [{ type: 'Action.OpenUrl', title: title, url: url }] }.compact
+    end
+    tap = { selectAction: buttons.first[:actions].first } if buttons.one?
     title = [{ type: 'TextBlock', text: "#{ICON} #{plain(folder['name'])}", weight: 'Bolder', size: 'Medium', wrap: true },
              { type: 'TextBlock', text: folder['summary'], isSubtle: true, spacing: 'None', wrap: true }]
     columns = [{ type: 'Column', width: 'stretch', verticalContentAlignment: 'Center', items: title }]
@@ -41,13 +46,21 @@ module Outsider::Teams::Graph::FolderCard
       image = { type: 'Image', url: COVER, altText: 'Capa da pasta', width: '160px', msTeams: { allowExpand: true } }.merge(tap.to_h)
       columns.unshift({ type: 'Column', width: 'auto', items: [image] })
     end
-    { '$schema': 'http://adaptivecards.io/schemas/adaptive-card.json', type: 'AdaptiveCard', version: '1.4',
-      body: [{ type: 'ColumnSet', columns: columns }.merge(tap.to_h)], actions: actions }
+    { '$schema': 'http://adaptivecards.io/schemas/adaptive-card.json', type: 'AdaptiveCard', version: '1.5',
+      body: [{ type: 'ColumnSet', columns: columns }.merge(tap.to_h), *buttons] }
   end
 
   def links(folder)
     inside = inside_teams(folder)
-    inside ? { COMPUTER => inside, PHONE => folder['web_url'] } : { OPEN => folder['web_url'] }
+    inside ? { COMPUTER => inside, PHONE => app_link(folder['web_url']) } : { OPEN => app_link(folder['web_url']) }
+  end
+
+  # o endereço da pasta no formato do "Copiar link" da Microsoft (:f: pasta, /r/ para quem já tem acesso: não muda permissão).
+  # É o que o app do OneDrive reconhece no celular; sem o app, e no computador, abre a mesma pasta no navegador.
+  def app_link(url)
+    return url if Outsider::Teams::Graph::Files.source(url) == 'link'
+
+    url.sub(%r{\A(https://[^/]+\.sharepoint\.com)/(?=(?:sites|teams|personal)/)}, '\1/:f:/r/')
   end
 
   # o link que abre a pasta sem sair do Teams (nil: a pasta não é de um canal). A Microsoft não tem um link próprio para pasta;
@@ -79,7 +92,7 @@ module Outsider::Teams::Graph::FolderCard
     return unless attachment['contentType'] == TYPE
 
     card = JSON.parse(attachment['content'].to_s)
-    urls = Array(card['actions']).select { |action| action['type'] == 'Action.OpenUrl' }.to_h { |action| action.values_at('title', 'url') }
+    urls = buttons(card).to_h { |action| action.values_at('title', 'url') }
     url = urls[PHONE] || urls[OPEN]
     items = Array(card['body']).flat_map { |part| Array(part['columns']) }.flat_map { |column| Array(column['items']) }
     name, summary = items.select { |item| item['type'] == 'TextBlock' }.pluck('text')
@@ -91,5 +104,10 @@ module Outsider::Teams::Graph::FolderCard
   rescue JSON::ParserError, TypeError, NoMethodError
     # cartão de outro aplicativo, com outro formato
     nil
+  end
+
+  # os do corpo do cartão (ActionSet) e, nos cartões de antes, os do rodapé
+  def buttons(card)
+    [*Array(card['body']).flat_map { |part| part['actions'] }, *card['actions']].compact.select { |action| action['type'] == 'Action.OpenUrl' }
   end
 end
