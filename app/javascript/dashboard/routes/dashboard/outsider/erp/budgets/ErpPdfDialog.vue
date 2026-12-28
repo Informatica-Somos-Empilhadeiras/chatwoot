@@ -2,12 +2,13 @@
 // OUTSIDER: um PDF do ERP na tela: o orçamento (prévia do rascunho ou o oficial), o relatório da OS e a nota fiscal do
 // Nextcloud. As páginas são desenhadas pelo pdf.js (ErpPdfPages), iguais em qualquer navegador, com zoom; "Abrir no
 // navegador" abre o leitor do navegador (para imprimir) e "Baixar" salva o mesmo arquivo, sem mudar nada nele.
-import { ref, onBeforeUnmount } from 'vue';
+import { ref, watch, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
 import ErpAPI from 'dashboard/api/outsider/erp';
 import Button from 'dashboard/components-next/button/Button.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
+import { onAppBack } from '../../app/nativeApp';
 import ErpPdfPages from './ErpPdfPages.vue';
 import { blobError, budgetErrorMessage, pdfFilename } from './budgetHelpers';
 
@@ -71,7 +72,17 @@ const download = () => {
   link.click();
 };
 
-onBeforeUnmount(release);
+// o botão Voltar do celular fecha o PDF em vez de sair da tela
+let stopBack = null;
+watch(isOpen, opened => {
+  stopBack?.();
+  stopBack = opened ? onAppBack(close) : null;
+});
+
+onBeforeUnmount(() => {
+  stopBack?.();
+  release();
+});
 
 defineExpose({ open, isOpen });
 </script>
@@ -86,13 +97,16 @@ defineExpose({ open, isOpen });
       <div
         class="flex flex-col w-full h-full max-w-5xl mx-auto overflow-hidden shadow-xl sm:my-6 sm:h-[calc(100%-3rem)] sm:rounded-xl bg-n-solid-2 outline outline-1 outline-n-container"
       >
+        <!-- celular: nome e fechar em cima, os outros botões embaixo (em uma linha só não cabem) -->
         <header
-          class="flex items-center justify-between gap-2 px-4 py-3 border-b border-n-weak"
+          class="flex flex-wrap items-center justify-end gap-2 px-4 py-3 border-b sm:flex-nowrap sm:justify-between border-n-weak"
         >
-          <span class="text-sm font-medium truncate text-n-slate-12">
+          <span
+            class="text-sm font-medium truncate max-sm:-order-2 max-sm:basis-[calc(100%-2.5rem)] text-n-slate-12"
+          >
             {{ filename }}
           </span>
-          <div class="flex items-center gap-2">
+          <div class="contents sm:flex sm:items-center sm:gap-2">
             <template v-if="file && !failed">
               <Button
                 size="sm"
@@ -122,9 +136,16 @@ defineExpose({ open, isOpen });
                 variant="faded"
                 color="slate"
                 icon="i-lucide-external-link"
-                :label="t('OUTSIDER_ERP.BUDGET.PDF.OPEN')"
+                :aria-label="t('OUTSIDER_ERP.BUDGET.PDF.OPEN')"
                 @click="openInBrowser"
-              />
+              >
+                <span class="sm:hidden">
+                  {{ t('OUTSIDER_ERP.BUDGET.PDF.OPEN_SHORT') }}
+                </span>
+                <span class="max-sm:hidden">
+                  {{ t('OUTSIDER_ERP.BUDGET.PDF.OPEN') }}
+                </span>
+              </Button>
             </template>
             <Button
               size="sm"
@@ -138,6 +159,7 @@ defineExpose({ open, isOpen });
               variant="ghost"
               color="slate"
               icon="i-lucide-x"
+              class="max-sm:-order-1"
               :aria-label="t('OUTSIDER_ERP.CANCEL')"
               @click="close"
             />

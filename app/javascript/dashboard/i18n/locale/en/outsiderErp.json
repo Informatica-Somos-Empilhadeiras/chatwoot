@@ -536,6 +536,7 @@
         "ZOOM_IN": "Zoom in",
         "ZOOM_OUT": "Zoom out",
         "OPEN": "Open in browser",
+        "OPEN_SHORT": "Open",
         "DOWNLOAD": "Download"
       },
       "SEND": {

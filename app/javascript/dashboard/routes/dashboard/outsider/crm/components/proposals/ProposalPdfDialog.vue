@@ -1,7 +1,7 @@
 <script setup>
 // OUTSIDER: mostra o PDF da proposta dentro do CRM. O servidor monta o PDF na hora (nada é gravado
 // para visualizar); "Baixar" salva o mesmo arquivo no computador.
-import { ref, onBeforeUnmount } from 'vue';
+import { ref, watch, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
 import CrmAPI from 'dashboard/api/outsider/crm';
@@ -10,6 +10,7 @@ import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import PdfReader from 'dashboard/components-next/outsider/fileViewer/PdfReader.vue';
 import { needsPdfReader } from 'dashboard/components-next/outsider/fileViewer/pdfReading';
 import { errorMessage } from '../../helpers';
+import { onAppBack } from '../../../app/nativeApp';
 import { pdfFilename } from './proposalHelpers';
 
 const { t } = useI18n();
@@ -73,7 +74,17 @@ const onKeydown = event => {
   if (event.key === 'Escape') close();
 };
 
-onBeforeUnmount(release);
+// o botão Voltar do celular fecha o PDF em vez de sair da tela
+let stopBack = null;
+watch(isOpen, opened => {
+  stopBack?.();
+  stopBack = opened ? onAppBack(close) : null;
+});
+
+onBeforeUnmount(() => {
+  stopBack?.();
+  release();
+});
 
 defineExpose({ open });
 </script>

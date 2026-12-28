@@ -536,6 +536,7 @@
         "ZOOM_IN": "Aumentar",
         "ZOOM_OUT": "Diminuir",
         "OPEN": "Abrir no navegador",
+        "OPEN_SHORT": "Abrir",
         "DOWNLOAD": "Baixar"
       },
       "SEND": {
