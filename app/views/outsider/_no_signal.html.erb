@@ -1,0 +1,42 @@
+<%# OUTSIDER: com o sinal ruim na hora de abrir, o painel ficava numa tela branca. Este aviso vai dentro da página, sem
+    depender de mais nenhum arquivo, e recarrega sozinho quando o servidor volta a responder. Aparece se o arquivo
+    principal não vier e quando helper/outsider/screens.js não consegue buscar a primeira tela. %>
+<% texts = { pt: t('outsider_no_signal', locale: :pt_BR), other: t('outsider_no_signal', locale: :en) } %>
+<script>
+  (function () {
+    var TEXTS = <%= texts.to_json.html_safe %>[/^pt/i.test(navigator.language) ? 'pt' : 'other'];
+    var EVERY = 8000;
+    var isShown = false;
+
+    function reload() {
+      fetch(window.location.href, { cache: 'no-store' }).then(
+        function () { window.location.reload(); },
+        function () { setTimeout(reload, EVERY); }
+      );
+    }
+
+    window.outsiderNoSignal = function () {
+      if (isShown) return;
+      isShown = true;
+      var notice = document.createElement('div');
+      notice.setAttribute('role', 'alert');
+      notice.style.cssText =
+        'position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;' +
+        'gap:8px;padding:24px;text-align:center;font:400 15px/1.45 system-ui,sans-serif;color-scheme:light dark;' +
+        'background:Canvas;color:CanvasText';
+      notice.innerHTML =
+        '<b style="font-size:18px">' + TEXTS.title + '</b>' +
+        '<span style="max-width:320px;opacity:.75">' + TEXTS.hint + '</span>' +
+        '<button type="button" style="margin-top:12px;height:44px;padding:0 24px;border:0;border-radius:22px;' +
+        'background:#00663b;color:#fff;font:600 15px system-ui,sans-serif;cursor:pointer">' + TEXTS.retry + '</button>';
+      notice.querySelector('button').onclick = function () { window.location.reload(); };
+      document.documentElement.appendChild(notice);
+      window.addEventListener('online', function () { window.location.reload(); });
+      setTimeout(reload, EVERY);
+    };
+
+    window.addEventListener('error', function (event) {
+      if (event.target.tagName === 'SCRIPT' && event.target.type === 'module') window.outsiderNoSignal();
+    }, true);
+  })();
+</script>

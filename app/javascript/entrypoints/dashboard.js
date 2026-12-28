@@ -10,7 +10,11 @@ import WootWizard from 'components/ui/Wizard.vue';
 import FloatingVue from 'floating-vue';
 import WootUiKit from 'dashboard/components';
 import App from 'dashboard/App.vue';
-import i18nMessages from 'dashboard/i18n';
+// OUTSIDER: só o português no arquivo principal (era 'dashboard/i18n', com os 42 idiomas)
+import i18nMessages, {
+  startingLanguage,
+  loadLanguagesOnDemand,
+} from 'dashboard/helper/outsider/languages';
 import createAxios from 'dashboard/helper/APIHelper';
 
 import commonHelpers, { isJSONValid } from 'dashboard/helper/commons';
@@ -18,6 +22,9 @@ import { sync } from 'vuex-router-sync';
 import { createPinia } from 'pinia';
 import router, { initalizeRouter } from 'dashboard/routes';
 import store from 'dashboard/store';
+import { setupScreens } from 'dashboard/helper/outsider/screens'; // OUTSIDER
+import { setupFirstList } from 'dashboard/helper/outsider/firstList'; // OUTSIDER
+import { rememberAddresses } from 'dashboard/helper/outsider/addresses'; // OUTSIDER
 import constants from 'dashboard/constants/globals';
 import * as Sentry from '@sentry/vue';
 import {
@@ -35,9 +42,10 @@ import 'floating-vue/dist/style.css';
 
 const i18n = createI18n({
   legacy: false, // https://github.com/intlify/vue-i18n/issues/1902
-  locale: 'en',
+  locale: startingLanguage(), // OUTSIDER
   messages: i18nMessages,
 });
+loadLanguagesOnDemand(i18n); // OUTSIDER
 
 sync(store, router);
 
@@ -101,13 +109,15 @@ app.directive('on-clickaway', onClickaway);
 commonHelpers();
 window.WootConstants = constants;
 window.axios = createAxios(axios);
+setupFirstList(window.axios); // OUTSIDER: a lista de conversas é pedida antes de tudo
+rememberAddresses(router); // OUTSIDER
 // [VITE] Disabled this we don't need it, we can use `useEmitter` directly
 // app.prototype.$emitter = emitter;
 
 initializeChatwootEvents();
 initializeAnalyticsEvents();
 initalizeRouter();
+setupScreens(router, i18n); // OUTSIDER: telas buscadas sob demanda (vite.outsider.ts)
 
-window.onload = () => {
-  app.mount('#app');
-};
+// OUTSIDER: sem esperar o "load" da página, que só vem depois de todos os arquivos e ícones
+app.mount('#app');

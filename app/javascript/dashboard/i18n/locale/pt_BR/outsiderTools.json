@@ -1022,7 +1022,8 @@
       "SALES": "Vendas",
       "MANAGE": "Gestão",
       "MORE": "Mais"
-    }
+    },
+    "SCREEN_FAILED": "Não deu para abrir a tela. Confira a internet e tente de novo."
   },
   "OUTSIDER_PUSH": {
     "SIDEBAR": "Notificações",

@@ -14,7 +14,8 @@ const props = defineProps({
   isCompact: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['chatTabChange']);
+// prefetch: o mouse ou o dedo chegou na aba, antes do clique
+const emit = defineEmits(['chatTabChange', 'prefetch']);
 
 const scroller = ref(null);
 const activeIndex = computed(() =>
@@ -89,6 +90,7 @@ useKeyboardEvents({
             ? 'bg-n-brand text-white font-semibold shadow-sm'
             : 'text-n-slate-11 font-medium hover:bg-n-alpha-2 hover:text-n-slate-12'
         "
+        @pointerenter="emit('prefetch', item.key)"
         @click="select(index)"
       >
         <span>{{ item.name }}</span>

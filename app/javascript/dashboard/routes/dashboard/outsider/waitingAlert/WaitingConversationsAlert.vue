@@ -13,6 +13,7 @@ import { useAlert } from 'dashboard/composables';
 import { emitter } from 'shared/helpers/mitt';
 import { frontendURL, conversationUrl } from 'dashboard/helper/URLHelper';
 import ConversationAPI from 'dashboard/api/inbox/conversation';
+import { listArrived } from 'dashboard/helper/outsider/firstList';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
@@ -108,6 +109,7 @@ const onClose = () => {
 
 const refresh = async () => {
   if (!isEnabled.value) return;
+  await listArrived; // na abertura do painel, a lista de conversas vai na frente
   await loadAccess(accountId.value);
   if (!allows('conversations', 'view')) return;
   try {

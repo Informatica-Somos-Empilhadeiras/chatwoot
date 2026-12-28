@@ -1022,7 +1022,8 @@
       "SALES": "Sales",
       "MANAGE": "Management",
       "MORE": "More"
-    }
+    },
+    "SCREEN_FAILED": "The screen could not be opened. Check your connection and try again."
   },
   "OUTSIDER_PUSH": {
     "SIDEBAR": "Notifications",

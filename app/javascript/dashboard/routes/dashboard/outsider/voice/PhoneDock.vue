@@ -8,12 +8,17 @@
 import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useEventListener } from '@vueuse/core';
-import PhonePanel from './PhonePanel.vue';
-import CallMini from './CallMini.vue';
-import IncomingCall from './IncomingCall.vue';
-import WhisperInvite from './WhisperInvite.vue';
+import { lazyPart } from 'dashboard/helper/outsider/parts';
 import { usePhoneLifecycle } from './usePhoneLifecycle';
 import { panel, phone } from './phone';
+
+// as janelas da ligação vêm num arquivo à parte assim que o telefone liga, antes de tocar; o painel, quando a tela descansa
+const IncomingCall = lazyPart(() => import('./IncomingCall.vue'));
+const WhisperInvite = lazyPart(() => import('./WhisperInvite.vue'));
+const CallMini = lazyPart(() => import('./CallMini.vue'), { when: 'quiet' });
+const PhonePanel = lazyPart(() => import('./PhonePanel.vue'), {
+  when: 'quiet',
+});
 
 const router = useRouter();
 const route = useRoute();

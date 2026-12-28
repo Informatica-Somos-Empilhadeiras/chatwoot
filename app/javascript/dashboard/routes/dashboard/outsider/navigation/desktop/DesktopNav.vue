@@ -50,6 +50,7 @@ import {
   moduleOfItem,
 } from '../navModel';
 import { groupBySection } from '../sections';
+import { keepSame } from 'dashboard/helper/outsider/keepSame';
 import { closeFlyout, navPeek } from './navState';
 import './nav.css';
 
@@ -84,7 +85,9 @@ const currentAccount = useMapGetter('getCurrentAccount');
 
 // ---------- itens ----------
 const allowed = makeAllowed(isAllowed, resolvePath);
-const modules = computed(() => toModules(props.menuItems, allowed));
+const modules = computed(before =>
+  keepSame(before, toModules(props.menuItems, allowed))
+);
 const activeItem = computed(() =>
   findActiveItem(modules.value, route, resolvePath)
 );
@@ -117,7 +120,9 @@ const listedModules = computed(() =>
     )
     .filter(module => module.to || module.groups.length)
 );
-const sections = computed(() => groupBySection(listedModules.value));
+const sections = computed(before =>
+  keepSame(before, groupBySection(listedModules.value))
+);
 const manageChannelsTo = computed(
   () =>
     (settings.value ? itemsOf(settings.value) : []).find(

@@ -4,8 +4,10 @@
 // Recebe a mensagem como vem da lista (snake_case).
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useMessageFormatter } from 'shared/composables/useMessageFormatter';
-import { outsiderPreview } from 'dashboard/helper/outsider/messagePreview';
+import {
+  outsiderPreview,
+  plainPreview,
+} from 'dashboard/helper/outsider/messagePreview';
 import { splitSenderHeader } from 'dashboard/helper/outsider/mediaAlbum';
 import { isStickerAttachment } from 'dashboard/helper/outsider/sticker';
 
@@ -16,7 +18,6 @@ const props = defineProps({
 });
 
 const { t } = useI18n();
-const { getPlainText } = useMessageFormatter();
 
 const ATTACHMENT_ICONS = {
   image: 'i-lucide-camera',
@@ -103,7 +104,7 @@ const text = computed(() => {
   if (special) return special;
   const subject = message.content_attributes?.email?.subject;
   const body = subject || parts.value.body.replace(forwardHeader.value, '');
-  return body ? getPlainText(body) : '';
+  return plainPreview(body);
 });
 </script>
 

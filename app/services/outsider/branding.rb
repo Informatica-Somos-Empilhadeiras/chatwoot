@@ -64,11 +64,9 @@ class Outsider::Branding
     @account.public_send("outsider_#{kind}")
   end
 
+  # endereço fixo: o navegador guarda e não baixa de novo a cada página (o favicon era pedido 9 vezes por abertura)
   def url_for(kind)
-    file = attachment(kind)
-    return unless file.attached?
-
-    Rails.application.routes.url_helpers.rails_blob_path(file, only_path: true)
+    Outsider::Pictures.path(attachment(kind))
   end
 
   def validate!(kind, upload)

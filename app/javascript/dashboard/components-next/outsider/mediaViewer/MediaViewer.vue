@@ -19,6 +19,7 @@ import { downloadFile } from '@chatwoot/utils';
 import { jumpToMessage } from 'dashboard/composables/outsider/useConversationHistory';
 import TeleportWithDirection from 'dashboard/components-next/TeleportWithDirection.vue';
 import Avatar from 'next/avatar/Avatar.vue';
+import { pictureUrl } from 'dashboard/helper/outsider/pictures';
 import { byOldest, fileNameOf, isViewable } from './mediaHelpers';
 
 const props = defineProps({
@@ -369,7 +370,7 @@ const thumbOf = item => item.thumb_url || item.data_url;
             <img
               ref="imageRef"
               :key="active.id || active.data_url"
-              :src="active.data_url"
+              :src="pictureUrl(active.data_url)"
               :style="imageStyle"
               class="object-contain max-w-full max-h-full duration-100 ease-in-out shadow-2xl select-none"
               @dblclick.stop="onDoubleClickZoomImage"

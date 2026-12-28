@@ -428,6 +428,11 @@
         "invalid_name": "Dê um nome ao grupo (até 40 letras).",
         "no_file": "Escolha uma imagem."
       }
+    },
+    "LIST": {
+      "LOADING": "Carregando conversas",
+      "FAILED": "Não deu para carregar as conversas.",
+      "RETRY": "Tentar de novo"
     }
   },
   "OUTSIDER_MAPS": {

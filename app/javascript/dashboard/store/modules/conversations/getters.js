@@ -99,7 +99,10 @@ const getters = {
   },
   getUnAssignedChats: _state => activeFilters => {
     return _state.allConversations.filter(conversation => {
-      const isUnAssigned = !conversation.meta.assignee;
+      // OUTSIDER: com um robô ainda está esperando uma pessoa (é assim que o servidor conta a aba)
+      const isUnAssigned =
+        !conversation.meta.assignee ||
+        conversation.meta.assignee_type === 'AgentBot';
       const shouldFilter = applyPageFilters(conversation, activeFilters);
       return isUnAssigned && shouldFilter;
     });

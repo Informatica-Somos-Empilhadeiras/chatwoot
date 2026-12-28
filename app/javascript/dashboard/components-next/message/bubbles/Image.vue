@@ -9,6 +9,7 @@ import Icon from 'next/icon/Icon.vue';
 import { useSnakeCase } from 'dashboard/composables/useTransformKeys';
 import { useMessageContext } from '../provider.js';
 import { downloadFile } from '@chatwoot/utils';
+import { pictureUrl } from 'dashboard/helper/outsider/pictures'; // OUTSIDER
 
 import GalleryView from 'dashboard/components/widgets/conversation/components/GalleryView.vue';
 
@@ -27,7 +28,7 @@ const isDownloading = ref(false);
 
 onMounted(() => {
   if (attachment.value?.dataUrl) {
-    loadWithRetry(attachment.value.dataUrl);
+    loadWithRetry(pictureUrl(attachment.value.dataUrl)); // OUTSIDER: endereço que o navegador guarda
   }
 });
 
@@ -64,7 +65,7 @@ const handleImageError = () => {
       <!-- OUTSIDER: tamanho máximo estilo WhatsApp -->
       <img
         class="skip-context-menu max-w-xs max-h-96 w-auto h-auto object-contain"
-        :src="attachment.dataUrl"
+        :src="pictureUrl(attachment.dataUrl)"
         :width="attachment.width"
         :height="attachment.height"
       />

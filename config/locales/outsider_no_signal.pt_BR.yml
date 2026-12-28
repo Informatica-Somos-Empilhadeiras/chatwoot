@@ -1,0 +1,6 @@
+pt_BR:
+  # OUTSIDER: aviso de quando o painel não abre por falta de sinal (views/outsider/_no_signal)
+  outsider_no_signal:
+    title: "Sem sinal para abrir"
+    hint: "A internet está fraca ou caiu. Assim que voltar, abre sozinho."
+    retry: "Tentar agora"

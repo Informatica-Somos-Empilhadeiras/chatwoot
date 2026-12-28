@@ -1,6 +1,7 @@
 import types from '../../mutation-types';
 import getters, { getSelectedChatConversation } from './getters';
 import actions from './actions';
+import { conversationListActions } from 'dashboard/helper/outsider/conversationListLoader'; // OUTSIDER
 import { findPendingMessageIndex } from './helpers';
 import { MESSAGE_STATUS } from 'shared/constants/messages';
 import wootConstants from 'dashboard/constants/globals';
@@ -376,6 +377,6 @@ export const mutations = {
 export default {
   state,
   getters,
-  actions,
+  actions: { ...actions, ...conversationListActions }, // OUTSIDER: a lista carrega aba por aba
   mutations,
 };

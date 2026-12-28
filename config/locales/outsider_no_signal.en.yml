@@ -1,0 +1,6 @@
+en:
+  # OUTSIDER: notice shown when the panel cannot open for lack of signal (views/outsider/_no_signal)
+  outsider_no_signal:
+    title: "No signal to open"
+    hint: "The internet is weak or down. It opens by itself as soon as it is back."
+    retry: "Try now"

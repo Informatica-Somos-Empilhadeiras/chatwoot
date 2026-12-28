@@ -3,22 +3,12 @@
 // aparência da conta (favicon, título da aba, logo e papel de parede das conversas) e o acabamento
 // das conversas no estilo WhatsApp/Telegram e o ajuste para celular e tablet.
 import TransferNotices from './transfer/TransferNotices.vue';
-// visualizador de documentos (PDF, Word, Excel, PowerPoint) dentro do Chatwoot
-import FileViewer from 'dashboard/components-next/outsider/fileViewer/FileViewer.vue';
 // aviso novo (push): pede para ativar neste aparelho e abre a conversa ao clicar no aviso
 import PushBanner from './push/PushBanner.vue';
-// OUTSIDER (push no celular): os passos para liberar as notificações neste aparelho (abre quando a ativação falha)
-import PushHelp from './push/PushHelp.vue';
 // botão do telefone no canto inferior esquerdo (computador e tablet; no celular fica na barra de baixo)
 import PhoneFab from './voice/PhoneFab.vue';
-// Novidades: janela ao entrar, passo a passo com foco e o "Escolher na tela" do editor
-import NovidadesGlobal from './novidades/NovidadesGlobal.vue';
-// CRM: negócio ganho ou perdido com orçamento do ERP pergunta o que fazer com o orçamento (fechar, converter, perder)
-import ErpDealCloseDialog from './crm/components/ErpDealCloseDialog.vue';
-// Agenda: "Registrar este contato" (abre sozinho quando acaba uma ligação feita pela Agenda, pessoa ou negócio) e
-// "Avisar no WhatsApp" (mensagem pronta antes de ligar do número da central)
-import ContactLogDialog from './agenda/ContactLogDialog.vue';
-import WhatsappNoticeDialog from './agenda/WhatsappNoticeDialog.vue';
+// as janelas que abrem por cima de qualquer tela vêm num arquivo à parte, logo depois da primeira tela
+import { lazyPart } from 'dashboard/helper/outsider/parts';
 import { useAccountBranding } from './branding/useAccountBranding';
 // perfis de acesso: o que o perfil não abre volta para a tela inicial dele (técnico: Meu telefone)
 import { useAccessGuard } from './access/useAccessGuard';
@@ -38,6 +28,8 @@ import './responsive/responsive.css';
 // cores da identidade visual da Somos Empilhadeiras
 import './responsive/brand.css';
 
+const OutsiderWindows = lazyPart(() => import('./OutsiderWindows.vue'));
+
 useAccountBranding();
 useOutsiderResponsive();
 useAccessGuard();
@@ -50,12 +42,7 @@ watch(currentAccountId, id => id && loadErpStatus(id), { immediate: true });
 
 <template>
   <TransferNotices />
-  <FileViewer />
   <PushBanner />
-  <PushHelp />
   <PhoneFab />
-  <NovidadesGlobal />
-  <ErpDealCloseDialog />
-  <ContactLogDialog />
-  <WhatsappNoticeDialog />
+  <OutsiderWindows />
 </template>

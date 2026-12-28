@@ -10,6 +10,7 @@ import { useSnakeCase } from 'dashboard/composables/useTransformKeys';
 import { useMessageContext } from '../provider.js';
 import { ATTACHMENT_TYPES } from '../constants';
 import { splitSenderHeader } from 'dashboard/helper/outsider/mediaAlbum';
+import { pictureUrl } from 'dashboard/helper/outsider/pictures';
 import GalleryView from 'dashboard/components/widgets/conversation/components/GalleryView.vue';
 
 const VISIBLE_ITEMS = 4;
@@ -82,7 +83,7 @@ const viewerAttachments = computed(() => [
         />
         <img
           v-else
-          :src="attachment.thumbUrl || attachment.dataUrl"
+          :src="attachment.thumbUrl || pictureUrl(attachment.dataUrl)"
           class="skip-context-menu"
           :class="mediaClass"
           loading="lazy"

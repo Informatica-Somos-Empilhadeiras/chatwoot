@@ -4,6 +4,8 @@
 import ConversationSearchBar from './widgets/conversation/ConversationSearchBar.vue';
 import QuickSearchResults from './widgets/conversation/outsider/QuickSearchResults.vue';
 import { SHOW_WAITING_TAB_EVENT } from 'dashboard/routes/dashboard/outsider/waitingAlert/config';
+import { conversationTabState } from 'dashboard/helper/outsider/conversationListLoader';
+import { sortComparator } from 'dashboard/store/modules/conversations/helpers';
 // ======================
 
 import { ref, unref, provide, computed, watch, onMounted } from 'vue';
@@ -41,6 +43,7 @@ import { useConversationPins } from 'dashboard/composables/outsider/useConversat
 import { useConversationRequiredAttributes } from 'dashboard/composables/useConversationRequiredAttributes';
 
 import { emitter } from 'shared/helpers/mitt';
+import { BUS_EVENTS } from 'shared/constants/busEvents'; // OUTSIDER
 
 import wootConstants from 'dashboard/constants/globals';
 import advancedFilterOptions from './widgets/conversation/advancedFilterItems';
@@ -113,7 +116,6 @@ const mineChatsList = useMapGetter('getMineChats');
 const allChatList = useMapGetter('getAllStatusChats');
 const unAssignedChatsList = useMapGetter('getUnAssignedChats');
 const participatingChatsList = useMapGetter('getParticipatingChats');
-const chatListLoading = useMapGetter('getChatListLoadingStatus');
 const activeInbox = useMapGetter('getSelectedInbox');
 const conversationStats = useMapGetter('conversationStats/getStats');
 const appliedFilters = useMapGetter('getAppliedConversationFiltersV2');
@@ -231,6 +233,18 @@ const hasCurrentPageEndReached = useFunctionGetter(
   currentPageFilterKey
 );
 
+// OUTSIDER: cada aba tem a sua carga; até a primeira página chegar, a lista mostra o esqueleto (e não as conversas da
+// aba anterior que já estavam na memória)
+const tabState = computed(() =>
+  conversationTabState(currentPageFilterKey.value)
+);
+const isTabReady = computed(
+  () => tabState.value.ready || hasCurrentPageEndReached.value
+);
+const chatListLoading = computed(
+  () => tabState.value.loading || !(isTabReady.value || tabState.value.failed)
+);
+
 const conversationCustomAttributes = useFunctionGetter(
   'attributes/getAttributesByModel',
   'conversation_attribute'
@@ -335,6 +349,8 @@ function sortByUnreadStatus(conversations) {
 }
 
 const conversationList = computed(() => {
+  if (!isTabReady.value) return []; // OUTSIDER
+
   let localConversationList = [];
 
   if (!hasAppliedFiltersOrActiveFolders.value) {
@@ -368,6 +384,11 @@ const conversationList = computed(() => {
     activeSortBy.value === wootConstants.SORT_BY_TYPE.UNREAD
   ) {
     localConversationList = sortByUnreadStatus(localConversationList);
+  } else {
+    // OUTSIDER: já na ordem certa quando a página chega (antes a lista piscava fora de ordem)
+    localConversationList.sort((a, b) =>
+      sortComparator(a, b, activeSortBy.value)
+    );
   }
 
   localConversationList = sortPinnedFirst(localConversationList);
@@ -607,7 +628,7 @@ function resetAndFetchData() {
 }
 
 function loadMoreConversations() {
-  if (hasCurrentPageEndReached.value || chatListLoading.value) {
+  if (hasCurrentPageEndReached.value || tabState.value.loading) {
     return;
   }
 
@@ -626,11 +647,25 @@ function updateAssigneeTab(selectedTab) {
     resetBulkActions();
     emitter.emit('clearSearchInput');
     activeAssigneeTab.value = selectedTab;
-    if (!currentPage.value) {
+    if (!currentPage.value && !hasCurrentPageEndReached.value) {
       fetchConversations();
     }
   }
 }
+
+// OUTSIDER: o mouse ou o dedo chegou na aba: quando a pessoa clica, a lista já está a caminho
+function prefetchTab(tab) {
+  store.dispatch('prefetchConversationTab', {
+    ...conversationFilters.value,
+    assigneeType: tab,
+    page: 1,
+  });
+}
+
+// OUTSIDER: a internet voltou: a aba que tinha falhado carrega sozinha
+useEmitter(BUS_EVENTS.WEBSOCKET_RECONNECT_COMPLETED, () => {
+  if (tabState.value.failed) loadMoreConversations();
+});
 
 function onBasicFilterChange(value, type) {
   if (type === 'status') {
@@ -905,8 +940,9 @@ watch(activeFolder, (newVal, oldVal) => {
   resetAndFetchData();
 });
 
-watch(chatLists, () => {
-  chatsOnView.value = conversationList.value;
+// OUTSIDER: a lista da aba aberta (o original olhava a de todas, que não muda ao trocar de aba)
+watch(conversationList, list => {
+  chatsOnView.value = list;
 });
 
 watch(conversationFilters, (newVal, oldVal) => {
@@ -969,6 +1005,7 @@ watch(conversationFilters, (newVal, oldVal) => {
       :active-tab="activeAssigneeTab"
       is-compact
       @chat-tab-change="updateAssigneeTab"
+      @prefetch="prefetchTab"
     />
 
     <!-- OUTSIDER: resultados da busca (conversas, contatos e mensagens) no lugar da lista -->
@@ -982,7 +1019,12 @@ watch(conversationFilters, (newVal, oldVal) => {
     />
 
     <p
-      v-if="!chatListLoading && !conversationList.length && !isSearchActive"
+      v-if="
+        !chatListLoading &&
+        !tabState.failed &&
+        !conversationList.length &&
+        !isSearchActive
+      "
       class="flex overflow-auto justify-center items-center p-4"
     >
       {{ $t('CHAT_LIST.LIST.404') }}
@@ -999,8 +1041,11 @@ watch(conversationFilters, (newVal, oldVal) => {
     />
     <ConversationList
       v-show="!isSearchActive"
+      :key="currentPageFilterKey"
       :conversation-list="conversationList"
       :is-loading="chatListLoading"
+      :is-first-load="!isTabReady"
+      :has-failed="tabState.failed"
       :show-end-of-list-message="showEndOfListMessage"
       :label="label"
       :team-id="teamId"

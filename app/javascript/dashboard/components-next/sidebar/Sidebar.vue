@@ -30,6 +30,7 @@ import { novidadesSidebarItems } from 'dashboard/routes/dashboard/outsider/novid
 import { contactsChildren } from 'dashboard/routes/dashboard/outsider/contacts/sidebar'; // OUTSIDER: Contatos > Pessoas e Empresas
 import OutsiderMobileTabbar from 'dashboard/routes/dashboard/outsider/responsive/MobileTabbar.vue'; // OUTSIDER: barra de baixo no celular
 import OutsiderDesktopNav from 'dashboard/routes/dashboard/outsider/navigation/desktop/DesktopNav.vue'; // OUTSIDER: menu do computador
+import { keepSame } from 'dashboard/helper/outsider/keepSame'; // OUTSIDER: só redesenha o item que mudou
 import ComposeConversation from 'dashboard/components-next/NewConversation/ComposeConversation.vue';
 import {
   SIDEBAR_SORT_SECTIONS,
@@ -940,13 +941,14 @@ const menuItems = computed(() => {
     },
   ];
 });
+const steadyMenuItems = computed(before => keepSame(before, menuItems.value)); // OUTSIDER
 </script>
 
 <template>
   <!-- OUTSIDER: no computador e no tablet, o menu novo com os mesmos itens (menuItems) -->
   <OutsiderDesktopNav
     v-if="!isMobile"
-    :menu-items="menuItems"
+    :menu-items="steadyMenuItems"
     @open-key-shortcut-modal="emit('openKeyShortcutModal')"
     @show-create-account-modal="emit('showCreateAccountModal')"
   />
@@ -973,7 +975,9 @@ const menuItems = computed(() => {
     ]"
     :style="isMobile ? undefined : { width: `${sidebarWidth}px` }"
   >
+    <!-- OUTSIDER: no celular este menu fica fora da tela (quem navega é a barra de baixo); só é montado se for aberto -->
     <section
+      v-if="isMobileSidebarOpen"
       class="grid"
       :class="isEffectivelyCollapsed ? 'mt-3 mb-6 gap-4' : 'mt-1 mb-4 gap-2'"
     >
@@ -1047,6 +1051,7 @@ const menuItems = computed(() => {
       </div>
     </section>
     <nav
+      v-if="isMobileSidebarOpen"
       class="grid overflow-y-scroll flex-grow gap-2 pb-5 no-scrollbar min-w-0"
       :class="isEffectivelyCollapsed ? 'px-1' : 'px-2'"
     >
@@ -1062,6 +1067,7 @@ const menuItems = computed(() => {
       </ul>
     </nav>
     <section
+      v-if="isMobileSidebarOpen"
       class="flex relative flex-col flex-shrink-0 gap-1 justify-between items-center"
     >
       <div
@@ -1094,7 +1100,7 @@ const menuItems = computed(() => {
       </div>
     </section>
     <!-- OUTSIDER: no celular, os mesmos itens do menu numa barra embaixo da tela -->
-    <OutsiderMobileTabbar :menu-items="menuItems" />
+    <OutsiderMobileTabbar :menu-items="steadyMenuItems" />
     <!-- Resize Handle (desktop only) -->
     <div
       class="hidden md:block absolute top-0 h-full w-1 cursor-col-resize z-40 ltr:right-0 rtl:left-0 group"

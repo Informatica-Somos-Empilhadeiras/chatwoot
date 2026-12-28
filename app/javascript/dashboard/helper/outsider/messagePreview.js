@@ -29,3 +29,28 @@ export const outsiderPreview = message => {
   const [first, ...others] = contacts.cards;
   return `👤 ${first.name}${others.length ? ` +${others.length}` : ''}`;
 };
+
+// as marcas de formatação do texto
+const FENCE = /```[\w-]*/g;
+const IMAGE = /!\[[^\]]*\]\([^)]*\)/g;
+const LINK = /\[([^\]]+)\]\([^)\s]*\)/g;
+const LINE_START = /^[ \t]*(?:#{1,6}|>|[-*+])[ \t]+/gm;
+const CODE = /`([^`\n]+)`/g;
+const EMPHASIS =
+  /(^|[^\p{L}\p{N}*_~\\])([*_~]{1,2})(\S(?:[^\n]*?\S)?)\2(?![\p{L}\p{N}*_~])/gu;
+const ESCAPED = /\\([\\`*_{}[\]()#+\-.!~>])/g;
+
+// o texto da mensagem numa linha só, sem negrito, itálico, links e listas. É feito para cada linha da lista de conversas:
+// não usa o leitor de markdown do balão, que pesa 280 KB e é lento para isso
+export const plainPreview = text =>
+  String(text || '')
+    .replace(FENCE, '')
+    .replace(IMAGE, '')
+    .replace(LINK, '$1')
+    .replace(LINE_START, '')
+    .replace(CODE, '$1')
+    .replace(EMPHASIS, '$1$3')
+    .replace(EMPHASIS, '$1$3') // negrito com itálico dentro
+    .replace(ESCAPED, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();

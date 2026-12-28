@@ -6,12 +6,16 @@ import { useChatListKeyboardEvents } from 'dashboard/composables/chatlist/useCha
 import ConversationItem from './ConversationItem.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import IntersectionObserver from 'dashboard/components/IntersectionObserver.vue';
+import ListPlaceholder from 'dashboard/components-next/outsider/whatsappLook/ListPlaceholder.vue'; // OUTSIDER
 
 import wootConstants from 'dashboard/constants/globals';
 
 const props = defineProps({
   conversationList: { type: Array, default: () => [] },
   isLoading: { type: Boolean, default: false },
+  // OUTSIDER: a primeira página da aba ainda não chegou, ou a carga falhou
+  isFirstLoad: { type: Boolean, default: false },
+  hasFailed: { type: Boolean, default: false },
   showEndOfListMessage: { type: Boolean, default: false },
   label: { type: String, default: '' },
   teamId: { type: [String, Number], default: 0 },
@@ -63,6 +67,7 @@ defineExpose({ conversationListRef });
     class="flex-1 min-h-0 overflow-y-auto conversations-list"
     :class="{ '!overflow-hidden': isContextMenuOpen }"
   >
+    <!-- OUTSIDER: com :key, a linha é da conversa e não da posição (senão a foto de uma ficava na outra) -->
     <Virtualizer
       ref="virtualListRef"
       v-slot="{ item }"
@@ -70,6 +75,7 @@ defineExpose({ conversationListRef });
       class="[&>div:has(+_div_.active)>*]:!border-n-surface-1 [&>div:has(+_div_.selected)>*]:!border-n-surface-1"
     >
       <ConversationItem
+        :key="item.id"
         :source="item"
         :label="label"
         :team-id="teamId"
@@ -79,7 +85,12 @@ defineExpose({ conversationListRef });
         :show-expanded="showExpandedCards"
       />
     </Virtualizer>
-    <div v-if="isLoading" class="flex justify-center my-4">
+    <ListPlaceholder
+      v-if="isFirstLoad || hasFailed"
+      :has-failed="hasFailed"
+      @retry="loadMoreConversations"
+    />
+    <div v-else-if="isLoading" class="flex justify-center my-4">
       <Spinner class="text-n-brand" />
     </div>
     <p v-else-if="showEndOfListMessage" class="p-4 text-center text-n-slate-11">

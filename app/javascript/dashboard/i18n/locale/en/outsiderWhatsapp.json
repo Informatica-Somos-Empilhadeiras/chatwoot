@@ -428,6 +428,11 @@
         "invalid_name": "Give the pack a name (up to 40 characters).",
         "no_file": "Choose an image."
       }
+    },
+    "LIST": {
+      "LOADING": "Loading conversations",
+      "FAILED": "Conversations could not be loaded.",
+      "RETRY": "Try again"
     }
   },
   "OUTSIDER_MAPS": {

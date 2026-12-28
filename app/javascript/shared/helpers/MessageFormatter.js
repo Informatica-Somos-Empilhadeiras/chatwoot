@@ -63,6 +63,13 @@ const createMarkdownInstance = (linkify = true) => {
     });
 };
 
+// OUTSIDER: montar o markdown-it a cada mensagem custava 12 vezes mais do que ler o texto; o mesmo serve para todas
+const readers = {};
+const sharedReader = linkify => {
+  readers[linkify] ||= createMarkdownInstance(linkify);
+  return readers[linkify];
+};
+
 // Help center article tables persist column widths as an internal
 // `<!--cw-colwidths:...-->` comment before the table. It exists only for the
 // editor's markdown round-trip and must never surface as text — markdown-it runs
@@ -89,7 +96,7 @@ class MessageFormatter {
     this.isAPrivateNote = isAPrivateNote;
     this.isATweet = isATweet;
     this.linkify = linkify;
-    this.md = createMarkdownInstance(linkify);
+    this.md = sharedReader(linkify); // OUTSIDER
   }
 
   formatMessage() {
@@ -108,6 +115,7 @@ class MessageFormatter {
   }
 
   disableImageRendering() {
+    this.md = createMarkdownInstance(this.linkify); // OUTSIDER: só esta fica sem imagens
     this.md.disable(['add-image-sizing']);
     this.md.renderer.rules.image = () => '';
   }

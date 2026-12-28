@@ -1,7 +1,11 @@
 import { createApp } from 'vue';
 import { createI18n } from 'vue-i18n';
 
-import i18nMessages from 'dashboard/i18n';
+// OUTSIDER: só o português no arquivo principal (era 'dashboard/i18n', com os 42 idiomas)
+import i18nMessages, {
+  startingLanguage,
+  loadLanguagesOnDemand,
+} from 'dashboard/helper/outsider/languages';
 import * as Sentry from '@sentry/vue';
 import {
   initializeAnalyticsEvents,
@@ -19,9 +23,10 @@ import FluentIcon from 'shared/components/FluentIcon/DashboardIcon.vue';
 
 const i18n = createI18n({
   legacy: false, // https://github.com/intlify/vue-i18n/issues/1902
-  locale: 'en',
+  locale: startingLanguage(), // OUTSIDER
   messages: i18nMessages,
 });
+loadLanguagesOnDemand(i18n); // OUTSIDER
 
 const app = createApp(App);
 app.use(i18n);
@@ -61,6 +66,5 @@ initializeChatwootEvents();
 initializeAnalyticsEvents();
 initalizeRouter();
 
-window.onload = () => {
-  app.mount('#app');
-};
+// OUTSIDER: sem esperar o "load" da página, que só vem depois de todos os arquivos e ícones
+app.mount('#app');

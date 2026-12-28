@@ -13,7 +13,7 @@
 import { watch, onBeforeUnmount } from 'vue';
 import { useRoute } from 'vue-router';
 import { useUISettings } from 'dashboard/composables/useUISettings';
-import { isTouch, SMALL_SCREEN, viewportState } from './screen';
+import { isTouch, useScreen, viewportState } from './screen';
 
 // --- 1. altura visível -------------------------------------------------------------------
 const setViewportMeta = () => {
@@ -24,15 +24,26 @@ const setViewportMeta = () => {
   }
 };
 
+const visibleHeight = () =>
+  Math.round(window.visualViewport?.height ?? window.innerHeight);
+// medida antes de a tela ser montada: no meio da montagem, a pergunta obriga o navegador a calcular a página inteira
+const heightAtStart = visibleHeight();
+
 const startViewportHeight = () => {
   const root = document.documentElement;
   const viewport = window.visualViewport;
   let frame = 0;
+  let shown = 0;
 
+  // mudar a variável redesenha a página, então só quando a altura mudou mesmo
+  const show = height => {
+    if (height === shown) return;
+    shown = height;
+    root.style.setProperty('--outsider-app-height', `${height}px`);
+  };
   const apply = () => {
     frame = 0;
-    const height = Math.round(viewport ? viewport.height : window.innerHeight);
-    root.style.setProperty('--outsider-app-height', `${height}px`);
+    show(visibleHeight());
     const keyboardOpen = viewport && window.innerHeight - viewport.height > 120;
     root.classList.toggle('outsider-keyboard-open', !!keyboardOpen);
     viewportState.keyboardOpen = !!keyboardOpen;
@@ -46,7 +57,8 @@ const startViewportHeight = () => {
     if (!frame) frame = requestAnimationFrame(apply);
   };
 
-  apply();
+  show(heightAtStart);
+  schedule();
   viewport?.addEventListener('resize', schedule);
   viewport?.addEventListener('scroll', schedule);
   window.addEventListener('resize', schedule);
@@ -86,6 +98,7 @@ const startTouchDragGuard = () => {
 export const useOutsiderResponsive = () => {
   const route = useRoute();
   const { uiSettings, updateUISettings } = useUISettings();
+  const { isSmallScreen } = useScreen();
 
   setViewportMeta();
   document.documentElement.classList.toggle('outsider-touch', isTouch());
@@ -98,7 +111,7 @@ export const useOutsiderResponsive = () => {
 
   // --- 2. painel do contato fechado ao entrar numa conversa pelo celular ----------------
   const closeContactPanelOnPhone = () => {
-    if (window.innerWidth >= SMALL_SCREEN) return;
+    if (!isSmallScreen.value) return;
     if (!uiSettings.value?.is_contact_sidebar_open) return;
     updateUISettings({
       is_contact_sidebar_open: false,
