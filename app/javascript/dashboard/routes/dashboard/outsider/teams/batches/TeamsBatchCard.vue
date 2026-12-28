@@ -47,6 +47,9 @@ const status = computed(() => {
     : t(`${T}.UPLOADING`, { count: uploaded, total });
 });
 const notice = computed(() => {
+  if (props.batch.needsLogin) return t(`${T}.LOGIN`);
+  if (props.batch.appKey)
+    return t(`${T}.${props.batch.offline ? 'APP_OFFLINE' : 'APP_SENDS'}`);
   if (props.batch.offline) return t(`${T}.OFFLINE`);
   if (props.batch.unstable) return t(`${T}.UNSTABLE`);
   if (phase.value === 'sending') return t(`${T}.SAFE`);

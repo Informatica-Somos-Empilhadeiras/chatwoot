@@ -2,12 +2,14 @@
 // de conversa ou de tela). As fotos sobem para o Chatwoot 3 ao mesmo tempo, um envio por vez; sem sinal, espera e continua.
 // Depois o servidor manda ao Teams de 10 em 10 (Outsider::Teams::Batches) e o andamento chega por aviso ao vivo.
 // O que ainda não subiu fica guardado no aparelho (photoShelf): se o app for fechado no meio, continua quando abrir.
+// No app Somos Chat, quem sobe as fotos é o próprio app, até fechado (appQueue): aqui só aparece o andamento.
 import { computed, reactive, watch } from 'vue';
 import { emitter } from 'shared/helpers/mitt';
 import getUuid from 'widget/helpers/uuid';
 import TeamsGraphAPI from 'dashboard/api/outsider/teamsGraph';
 import { reportUpload } from '../../app/nativeApp';
 import { TEAMS_NOTICE } from '../teamsStore';
+import * as appQueue from './appQueue';
 import * as shelf from './photoShelf';
 
 const PARALLEL = 3;
@@ -16,6 +18,7 @@ const WAITS = [2, 4, 8, 15, 30];
 // o servidor responde, mas o pedido não passa: depois disto a foto fica para "Tentar de novo", sem segurar as outras
 const MAX_BLOCKED = 3;
 const POLL = 8 * 1000;
+const APP_POLL = 1000;
 const KEEP = 7 * 24 * 3600 * 1000;
 const LOCK = 'outsider-teams-fotos';
 
@@ -61,6 +64,10 @@ const addCard = fields => {
     unstable: false,
     // fotos que o aparelho não deixou ler
     unreadable: 0,
+    // a chave do envio que está com o app (appQueue)
+    appKey: null,
+    // o app espera a pessoa entrar de novo
+    needsLogin: false,
     busy: false,
     createdAt: new Date().toISOString(),
     updatedAt: '',
@@ -72,8 +79,8 @@ const addCard = fields => {
 
 // no app do celular, o que ainda está saindo do aparelho segura o envio com a tela bloqueada
 const leaving = computed(() =>
-  batchState.list.filter(card =>
-    ['preparing', 'uploading'].includes(card.status)
+  batchState.list.filter(
+    card => !card.appKey && ['preparing', 'uploading'].includes(card.status)
   )
 );
 const sumOf = field =>
@@ -370,6 +377,77 @@ const start = (card, job) => {
   });
 };
 
+// ---------- as fotos que estão com o app ----------
+let appPoll = null;
+const showFromApp = (card, entry) => {
+  Object.assign(card, {
+    key: entry.client_key,
+    offline:
+      entry.state === 'no_signal' ||
+      (entry.state === 'queued' && !navigator.onLine),
+    needsLogin: entry.state === 'login',
+  });
+  if (entry.batch) apply(card, entry.batch);
+  // o servidor pode estar mandando as que chegaram, mas ainda há foto saindo do celular
+  if (entry.state === 'failed')
+    Object.assign(card, {
+      status: 'failed',
+      error: entry.error,
+      failed: entry.left,
+      canRetry: true,
+    });
+  else
+    Object.assign(card, {
+      status: 'uploading',
+      uploaded: entry.total - entry.left,
+    });
+};
+// a última foto saiu do celular: dali em diante o andamento é o do servidor
+const leftApp = async card => {
+  Object.assign(card, {
+    appKey: null,
+    offline: false,
+    needsLogin: false,
+    status: 'sending',
+  });
+  watchSending();
+  if (card.id) await refresh(card);
+  // eslint-disable-next-line no-use-before-define
+  else await loadBatches(card.threadId);
+};
+const watchApp = () => {
+  if (appPoll) return;
+  appPoll = setInterval(() => {
+    const cards = batchState.list.filter(card => card.appKey);
+    if (!cards.length) {
+      clearInterval(appPoll);
+      appPoll = null;
+      return;
+    }
+    const entries = appQueue.appBatches();
+    cards.forEach(card => {
+      const entry = entries.find(item => item.key === card.appKey);
+      if (entry) showFromApp(card, entry);
+      else leftApp(card);
+    });
+  }, APP_POLL);
+};
+const giveToApp = async (card, job) => {
+  await job.prepared;
+  const { key, payload, ...who } = job.meta;
+  const given = await appQueue.giveToApp({
+    key,
+    photos: job.photos,
+    meta: { ...who, payload },
+    signal: job.signal,
+  });
+  if (!given) return false;
+  jobs.delete(card.key);
+  Object.assign(card, { appKey: key, status: 'uploading' });
+  watchApp();
+  return true;
+};
+
 // ---------- o que a tela chama ----------
 
 // photos: [{ ready: Promise<{ file, thumb }> }], na ordem escolhida
@@ -409,14 +487,26 @@ export const sendPhotos = ({
         files,
       },
     };
-    keepOnDevice(job);
+    if (!appQueue.hasAppQueue()) keepOnDevice(job);
   });
-  start(card, job);
+  if (!appQueue.hasAppQueue()) start(card, job);
+  else
+    giveToApp(card, job).then(given => {
+      if (given || job.signal.aborted) return;
+      // sem espaço no celular, por exemplo: vai pela página
+      keepOnDevice(job);
+      start(card, job);
+    });
   return card;
 };
 
 // "Tentar de novo": sobe as que ficaram neste aparelho e devolve todas as que falharam para a fila do servidor
 export const resend = card => {
+  if (card.appKey) {
+    card.status = 'uploading';
+    appQueue.retryInApp(card.appKey);
+    return Promise.resolve();
+  }
   if (!jobs.has(card.key)) jobs.set(card.key, newJob());
   const job = jobs.get(card.key);
   job.refused.clear();
@@ -449,6 +539,16 @@ export const resend = card => {
 // sem sinal, avisa quando voltar, mesmo que o app seja fechado
 export const discardBatch = async card => {
   const job = jobs.get(card.key);
+  if (card.appKey) {
+    // o app apaga as fotos na hora e avisa o servidor quando houver sinal
+    appQueue.cancelInApp(card.appKey);
+    card.appKey = null;
+    if (!card.id || card.offline) {
+      card.status = 'cancelled';
+      settle(card);
+      return;
+    }
+  }
   job?.controller.abort();
   card.busy = true;
   if (job?.meta) shelf.saveBatch({ ...job.meta, id: card.id, cancelled: true });
@@ -475,10 +575,13 @@ export const discardBatch = async card => {
 const known = new Set();
 const addFromServer = data => {
   if (data.status === 'cancelled') return;
+  const shown = batchState.list.find(
+    item => item.key === data.client_key || item.id === data.id
+  );
+  // com foto ainda no app, quem conta é ele (watchApp)
+  if (shown?.appKey) return;
   const card =
-    batchState.list.find(
-      item => item.key === data.client_key || item.id === data.id
-    ) ||
+    shown ||
     addCard({
       key: data.client_key,
       threadId: data.thread_id,
@@ -500,7 +603,9 @@ export const loadBatches = async threadId => {
 emitter.on(TEAMS_NOTICE, data => {
   if (data?.kind !== 'teams' || data.action !== 'batch' || !data.batch) return;
   const { batch } = data;
-  if (cardOf(batch.client_key)) apply(cardOf(batch.client_key), batch);
+  const card = cardOf(batch.client_key);
+  if (card?.appKey) return;
+  if (card) apply(card, batch);
   else if (known.has(batch.thread_id)) addFromServer(batch);
 });
 
@@ -539,7 +644,27 @@ const resumeOne = async meta => {
 };
 
 let owner = false;
+const resumeInApp = ({ accountId, userId }) => {
+  appQueue
+    .appBatches()
+    .filter(item => item.account_id === accountId && item.user_id === userId)
+    .forEach(item => {
+      const card =
+        cardOf(item.client_key) ||
+        addCard({
+          key: item.client_key,
+          threadId: item.thread_id,
+          caption: item.caption || '',
+          total: item.total,
+          createdAt: new Date(item.created_at).toISOString(),
+        });
+      card.appKey = item.key;
+      showFromApp(card, item);
+    });
+  watchApp();
+};
 export const resumeBatches = async ({ accountId, userId }) => {
+  if (appQueue.hasAppQueue()) resumeInApp({ accountId, userId });
   const resume = async () => {
     const saved = await shelf.savedBatches();
     await Promise.all(
