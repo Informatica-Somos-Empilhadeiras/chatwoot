@@ -270,6 +270,7 @@
       "CANCELLING": "Cancelando…",
       "LOT": "{from} a {to}",
       "OFFLINE": "Sem sinal. O envio continua sozinho quando ele voltar.",
+      "UNSTABLE": "A conexão falhou. Tentando de novo…",
       "RESUMES": "Pode sair desta conversa. Se o app for fechado, o envio continua quando ele abrir de novo.",
       "SAFE": "As fotos já chegaram ao servidor. Pode fechar o app ou perder o sinal, o envio continua.",
       "SENT": "{count} foto no Teams ✓ | {count} fotos no Teams ✓",
@@ -286,7 +287,8 @@
         "TOO_MANY_BATCHES": "Há fotos demais esperando em outros envios. Tente de novo ou descarte aqueles primeiro.",
         "TOO_BIG": "Juntas as fotos passam de 400 MB. Mande em duas vezes.",
         "FILE_TOO_BIG": "Uma delas passa de 25 MB. Mande de novo sem ela.",
-        "NOT_UPLOADED": "O sinal caiu ou o app foi fechado antes de todas subirem."
+        "NOT_UPLOADED": "O sinal caiu ou o app foi fechado antes de todas subirem.",
+        "UNREADABLE": "O celular não deixou ler as fotos que faltam. Descarte e escolha essas de novo."
       }
     }
   },

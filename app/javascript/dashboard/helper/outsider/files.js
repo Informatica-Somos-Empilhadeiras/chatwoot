@@ -7,18 +7,21 @@ const FIRST_WAIT = 700;
 const LONGEST_WAIT = 30000;
 const RELOAD_KEY = 'outsider:recarga';
 const RELOAD_GAP = 30000;
+const PANEL_FILE = /^https?:\/\/[^/]+\/vite/;
 
 export const isMissingFile = error =>
   /dynamically imported module|importing a module script failed|unable to preload/i.test(
     String(error?.message)
   );
 
-// o Vite não pede de novo o CSS que falhou, e a tela apareceria sem estilo
+// o Vite não pede de novo o CSS que falhou, e a tela apareceria sem estilo. Só vale o CSS do painel: o de fora (uma extensão
+// do navegador, por exemplo) pode estar bloqueado para sempre
 const failedStyles = new Set();
 document.addEventListener(
   'error',
   ({ target }) => {
-    if (target.rel === 'stylesheet') failedStyles.add(target);
+    if (target.rel === 'stylesheet' && PANEL_FILE.test(target.href))
+      failedStyles.add(target);
   },
   true
 );

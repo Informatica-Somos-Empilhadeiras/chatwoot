@@ -55,6 +55,17 @@ describe('insist', () => {
     again.dispatchEvent(new Event('load'));
     expect(await result).toBe('tela');
   });
+
+  it('não espera por um estilo de fora, que um bloqueador pode ter barrado', async () => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = 'https://extensao.exemplo/tema.css';
+    document.head.append(link);
+    link.dispatchEvent(new Event('error'));
+
+    expect(await insist(vi.fn().mockResolvedValue('tela'))).toBe('tela');
+    expect(document.querySelector('link')).toBe(link);
+  });
 });
 
 describe('tryLater', () => {

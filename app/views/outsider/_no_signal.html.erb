@@ -35,8 +35,12 @@
       setTimeout(reload, EVERY);
     };
 
+    // só os arquivos do painel: o Cloudflare põe na página um arquivo de estatística, que o Brave e os bloqueadores barram
     window.addEventListener('error', function (event) {
-      if (event.target.tagName === 'SCRIPT' && event.target.type === 'module') window.outsiderNoSignal();
+      var file = event.target;
+      if (file.tagName === 'SCRIPT' && file.type === 'module' && /^https?:\/\/[^/]+\/vite/.test(file.src)) {
+        window.outsiderNoSignal();
+      }
     }, true);
   })();
 </script>

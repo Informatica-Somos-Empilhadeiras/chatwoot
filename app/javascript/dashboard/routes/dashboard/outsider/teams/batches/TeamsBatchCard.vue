@@ -48,6 +48,7 @@ const status = computed(() => {
 });
 const notice = computed(() => {
   if (props.batch.offline) return t(`${T}.OFFLINE`);
+  if (props.batch.unstable) return t(`${T}.UNSTABLE`);
   if (phase.value === 'sending') return t(`${T}.SAFE`);
   return phase.value === 'uploading' ? t(`${T}.RESUMES`) : '';
 });
@@ -61,20 +62,23 @@ const KNOWN_ERRORS = [
   'file_too_big',
   'not_uploaded',
 ];
+const reasonOf = ({ unreadable, error }) => {
+  if (unreadable) return t(`${T}.ERRORS.UNREADABLE`);
+  return KNOWN_ERRORS.includes(error)
+    ? t(`${T}.ERRORS.${error.toUpperCase()}`)
+    : '';
+};
 const failure = computed(() => {
-  const { failed: count, sent, total, canRetry, error } = props.batch;
+  const { failed: count, sent, total, canRetry, unreadable } = props.batch;
+  const where = canRetry ? 'KEPT' : 'NOT_HERE';
   const text = [
     sent ? t(`${T}.OTHERS_SENT`, { count: sent }, sent) : '',
-    canRetry
-      ? t(`${T}.KEPT`, { count }, count)
-      : t(`${T}.NOT_HERE`, { count }, count),
+    unreadable ? '' : t(`${T}.${where}`, { count }, count),
   ];
   return {
     title: t(`${T}.NOT_SENT`, { count, total }, count),
     text: text.filter(Boolean).join(' '),
-    reason: KNOWN_ERRORS.includes(error)
-      ? t(`${T}.ERRORS.${error.toUpperCase()}`)
-      : '',
+    reason: reasonOf(props.batch),
   };
 });
 

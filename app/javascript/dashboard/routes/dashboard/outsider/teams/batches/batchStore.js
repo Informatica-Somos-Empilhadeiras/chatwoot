@@ -13,6 +13,8 @@ import * as shelf from './photoShelf';
 const PARALLEL = 3;
 // espera entre uma tentativa e outra (segundos)
 const WAITS = [2, 4, 8, 15, 30];
+// o servidor responde, mas o pedido não passa: depois disto a foto fica para "Tentar de novo", sem segurar as outras
+const MAX_BLOCKED = 3;
 const POLL = 8 * 1000;
 const KEEP = 7 * 24 * 3600 * 1000;
 const LOCK = 'outsider-teams-fotos';
@@ -55,6 +57,10 @@ const addCard = fields => {
     // outro envio está na frente
     waiting: false,
     offline: false,
+    // falhou mais de uma vez seguida, com sinal
+    unstable: false,
+    // fotos que o aparelho não deixou ler
+    unreadable: 0,
     busy: false,
     createdAt: new Date().toISOString(),
     updatedAt: '',
@@ -86,11 +92,21 @@ const enqueue = action => {
 };
 
 // ---------- rede ----------
-const isOffline = error => !error.response;
+const hasNoAnswer = error => !error.response;
 const isTemporary = error =>
-  isOffline(error) ||
+  hasNoAnswer(error) ||
   [408, 429].includes(error.response.status) ||
   error.response.status >= 500;
+
+// sem resposta pode ser falta de sinal ou um problema só daquele pedido: pergunta algo pequeno ao servidor para saber
+const isServerThere = async () => {
+  if (!navigator.onLine) return false;
+  try {
+    return (await fetch('/health', { cache: 'no-store' })).ok;
+  } catch {
+    return false;
+  }
+};
 
 // acorda antes da hora quando o sinal volta ou quando a pessoa cancela
 const pause = (seconds, signal) =>
@@ -111,21 +127,32 @@ const checkStopped = signal => {
   if (signal.aborted) throw new DOMException('stopped', 'AbortError');
 };
 
-// sem sinal, tenta até voltar; erro do servidor, só algumas vezes
-const insist = async (card, signal, action, { tries = 0, errors = 0 } = {}) => {
+// sem sinal, tenta até voltar; erro do servidor ou pedido que não passa, só algumas vezes
+const insist = async (
+  card,
+  signal,
+  action,
+  { tries = 0, errors = 0, blocked = 0 } = {}
+) => {
   checkStopped(signal);
   try {
     const { data } = await action();
-    card.offline = false;
+    Object.assign(card, { offline: false, unstable: false });
     return data;
   } catch (error) {
     checkStopped(signal);
     if (!isTemporary(error) || errors >= WAITS.length) throw error;
-    card.offline = isOffline(error);
+    const noAnswer = hasNoAnswer(error);
+    const noSignal = noAnswer && !(await isServerThere());
+    checkStopped(signal);
+    const refusals = noAnswer && !noSignal ? blocked + 1 : blocked;
+    if (refusals >= MAX_BLOCKED) throw error;
+    Object.assign(card, { offline: noSignal, unstable: tries > 0 });
     await pause(WAITS[Math.min(tries, WAITS.length - 1)], signal);
     return insist(card, signal, action, {
       tries: tries + 1,
-      errors: card.offline ? errors : errors + 1,
+      errors: noAnswer ? errors : errors + 1,
+      blocked: refusals,
     });
   }
 };
@@ -236,11 +263,26 @@ const apply = (card, data) => {
 };
 
 // ---------- subir as fotos ----------
+const isReadable = async file => {
+  try {
+    await file.slice(0, 1).arrayBuffer();
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 const uploadPhotos = async (card, job, numbers) => {
   const waiting = [...numbers];
   const next = async () => {
     const number = waiting.shift();
     if (number === undefined || job.signal.aborted) return;
+    if (!(await isReadable(job.photos.get(number)))) {
+      card.unreadable += 1;
+      job.refused.add(number);
+      await next();
+      return;
+    }
     try {
       const data = await insist(card, job.signal, () =>
         TeamsGraphAPI.sendBatchFile(card.id, number, job.photos.get(number), {
@@ -266,7 +308,9 @@ const fail = (card, job, error) => {
     status: 'failed',
     error: codeOf(error),
     failed: card.failed || card.total - card.sent,
+    canRetry: card.unreadable < card.total,
     offline: false,
+    unstable: false,
   });
 };
 
@@ -301,6 +345,8 @@ const run = async (card, job) => {
   apply(card, data);
   if (data.status === 'uploading') {
     await uploadPhotos(card, job, [...job.photos.keys()]);
+    // nenhuma passou: não há o que mandar ao Teams, fica para "Tentar de novo"
+    if (job.refused.size && !card.uploaded) throw new Error('nothing_sent');
     data = await insist(card, job.signal, () =>
       TeamsGraphAPI.finishBatch(card.id)
     );
@@ -374,6 +420,7 @@ export const resend = card => {
   if (!jobs.has(card.key)) jobs.set(card.key, newJob());
   const job = jobs.get(card.key);
   job.refused.clear();
+  card.unreadable = 0;
   card.busy = true;
   return enqueue(async () => {
     try {

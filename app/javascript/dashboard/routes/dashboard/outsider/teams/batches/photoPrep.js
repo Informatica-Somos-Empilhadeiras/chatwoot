@@ -1,6 +1,8 @@
 // OUTSIDER (fotos em lote): prepara cada foto escolhida, uma por vez para não encher a memória do celular: a miniatura da
 // grade e, no celular, uma cópia mais leve (lado maior até 2560 px), para dezenas de fotos subirem rápido no 4G. A foto que
 // o aparelho não consegue abrir (HEIC, por exemplo), a animada e a que já é leve vão como estão.
+// O que vai é sempre uma cópia: o arquivo da galeria do Android pode mudar ou deixar de abrir depois de escolhido, e aí o
+// navegador recusa o envio como se fosse falta de sinal.
 const MAX_SIDE = 2560;
 const THUMB_SIDE = 360;
 const LIGHT = 1024 * 1024;
@@ -24,6 +26,18 @@ const toJpeg = async (source, side, quality) => {
   return blob;
 };
 
+// o que nem dá para ler segue como veio, e o envio avisa (batchStore)
+const copyOf = async file => {
+  try {
+    return new File([await file.arrayBuffer()], file.name, {
+      type: file.type,
+      lastModified: file.lastModified,
+    });
+  } catch {
+    return file;
+  }
+};
+
 const jpegName = name => `${name.replace(/\.[^.]+$/, '') || 'foto'}.jpg`;
 
 const lighter = async (file, bitmap) => {
@@ -39,7 +53,8 @@ const lighter = async (file, bitmap) => {
 };
 
 // { file, thumb }: o arquivo que vai ser mandado e o endereço da miniatura ('' quando não dá para mostrar)
-export const preparePhoto = async (file, { shrink = false } = {}) => {
+export const preparePhoto = async (original, { shrink = false } = {}) => {
+  const file = await copyOf(original);
   if (!file.type.startsWith('image/')) return { file, thumb: '' };
   let bitmap = null;
   try {
