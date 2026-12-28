@@ -1,7 +1,8 @@
 // OUTSIDER: visualizador de documentos dentro do Chatwoot, só para ler (FileViewer.vue, montado uma vez no
 // OutsiderGlobal.vue). openFileViewer recebe o arquivo pronto (Teams já traz o endereço da Microsoft);
 // openAttachmentInViewer pede ao servidor o endereço temporário de um anexo de conversa.
-// file: { name, extension, size, kind: pdf|office|text|image|video|none, reason, viewUrl, downloadUrl, editUrl }
+// file: { name, extension, size, kind: pdf|office|text|image|video|none, reason, viewUrl, downloadUrl, editUrl, pdfUrl }
+// pdfUrl: o PDF entregue pelo próprio Chatwoot, para o leitor do celular (PdfReader) quando viewUrl não é o arquivo
 import { reactive } from 'vue';
 import FileViewsAPI from 'dashboard/api/outsider/fileViews';
 import {

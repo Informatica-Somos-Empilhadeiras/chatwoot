@@ -7,6 +7,7 @@ const memory = new Map();
 const waiting = [];
 let running = 0;
 let library = null;
+let PdfWorker = null;
 
 // o pdf.js e o worker dele, carregados uma vez (miniaturas e a prévia de PDF do ERP, ErpPdfPages)
 export const loadPdfLibrary = () => {
@@ -16,7 +17,7 @@ export const loadPdfLibrary = () => {
       import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?worker'),
     ]).then(([lib, worker]) => {
       // um worker só para todas as miniaturas (o Vite empacota o worker do pdf.js junto)
-      const PdfWorker = worker.default;
+      PdfWorker = worker.default;
       lib.GlobalWorkerOptions.workerPort = new PdfWorker();
       return lib;
     });
@@ -25,6 +26,25 @@ export const loadPdfLibrary = () => {
     });
   }
   return library;
+};
+
+// um PDF aberto para ler (PdfReader), com um worker só dele: no worker das miniaturas, fechar uma delas derrubaria o
+// documento aberto. close solta a memória na hora.
+export const openPdf = async (url, onProgress) => {
+  const lib = await loadPdfLibrary();
+  const port = new PdfWorker();
+  const worker = new lib.PDFWorker({ port });
+  const task = lib.getDocument({ url, worker, isEvalSupported: false });
+  task.onProgress = onProgress;
+  const close = () =>
+    task
+      .destroy()
+      .catch(() => {})
+      .finally(() => {
+        worker.destroy();
+        port.terminate();
+      });
+  return { ready: task.promise, close };
 };
 
 const queued = task =>

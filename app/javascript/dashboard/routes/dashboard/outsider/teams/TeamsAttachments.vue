@@ -14,7 +14,11 @@ import TeamsGraphAPI from 'dashboard/api/outsider/teamsGraph';
 import TranscriptionsAPI from 'dashboard/api/outsider/transcriptions';
 import { formatSize } from 'dashboard/components-next/outsider/mediaViewer/mediaHelpers';
 import { docColor } from 'dashboard/helper/outsider/documentFile';
-import { openFileViewerWith } from 'dashboard/components-next/outsider/fileViewer/fileViewerStore';
+import {
+  openFileViewer,
+  openFileViewerWith,
+} from 'dashboard/components-next/outsider/fileViewer/fileViewerStore';
+import { needsPdfReader } from 'dashboard/components-next/outsider/fileViewer/pdfReading';
 import VoicePlayer from 'dashboard/components-next/message/outsider/VoicePlayer.vue';
 import { ORIENTATION } from 'dashboard/components-next/message/constants';
 import { useAlert } from 'dashboard/composables';
@@ -183,6 +187,15 @@ const open = item => {
     downloadUrl: item.download_url,
     editUrl: item.edit_url,
   };
+  // celular: o PDF vem pelo Chatwoot e abre no leitor daqui, sem esperar a página de visualização da Microsoft
+  if (
+    String(item.extension).toLowerCase() === 'pdf' &&
+    item.download_url &&
+    needsPdfReader()
+  ) {
+    openFileViewer({ ...base, pdfUrl: item.download_url });
+    return;
+  }
   openFileViewerWith(base, async () => {
     const { data } = await TeamsGraphAPI.preview(
       props.message.thread_id,

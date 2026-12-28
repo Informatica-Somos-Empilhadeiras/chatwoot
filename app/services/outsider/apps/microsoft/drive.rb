@@ -46,7 +46,8 @@ class Outsider::Apps::Microsoft::Drive
     Outsider::Teams::Graph::Files.microsoft_url?(url) ? url : raise(Outsider::Teams::Graph::Client::Error.new('no_download_url', 404))
   end
 
-  # prévia para o visualizador do Chatwoot: { kind, view_url, download_url, edit_url }
+  # prévia para o visualizador do Chatwoot: { kind, view_url, download_url, edit_url }; PDF leva também pdf_url, o arquivo
+  # pelo Chatwoot, porque a página da Microsoft não serve no celular
   def preview(drive_id, id)
     info = item(drive_id, id)
     ext = File.extname(info[:name].to_s).delete('.').downcase
@@ -60,7 +61,8 @@ class Outsider::Apps::Microsoft::Drive
     view = if view.start_with?('https://')
              "#{view}#{view.include?('?') ? '&' : '?'}nb=true"
            end
-    info.merge(kind: view ? 'office' : 'none', reason: view ? nil : 'preview', view_url: view, edit_url: info[:web_url])
+    pdf = Outsider::Apps::FileToken.url(@link, kind: 'ms_file', drive_id: drive_id, file_id: id) if ext == 'pdf'
+    info.merge(kind: view ? 'office' : 'none', reason: view ? nil : 'preview', view_url: view, edit_url: info[:web_url], pdf_url: pdf)
   end
 
   def create_folder(drive_id, parent_id, name)

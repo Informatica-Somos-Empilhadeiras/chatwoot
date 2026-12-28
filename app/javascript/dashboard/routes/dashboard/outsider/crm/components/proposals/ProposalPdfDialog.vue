@@ -7,6 +7,8 @@ import { useAlert } from 'dashboard/composables';
 import CrmAPI from 'dashboard/api/outsider/crm';
 import Button from 'dashboard/components-next/button/Button.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
+import PdfReader from 'dashboard/components-next/outsider/fileViewer/PdfReader.vue';
+import { needsPdfReader } from 'dashboard/components-next/outsider/fileViewer/pdfReading';
 import { errorMessage } from '../../helpers';
 import { pdfFilename } from './proposalHelpers';
 
@@ -17,6 +19,8 @@ const isLoading = ref(false);
 const url = ref('');
 const filename = ref('');
 const title = ref('');
+// celular: o navegador não mostra PDF dentro da página
+const inReader = ref(false);
 
 const release = () => {
   if (url.value) URL.revokeObjectURL(url.value);
@@ -32,6 +36,7 @@ const open = async proposal => {
   release();
   title.value = proposal.code || '';
   filename.value = `${proposal.code || 'proposta'}.pdf`;
+  inReader.value = needsPdfReader();
   isOpen.value = true;
   isLoading.value = true;
   try {
@@ -115,8 +120,15 @@ defineExpose({ open });
           >
             <Spinner class="text-n-slate-10" />
           </div>
+          <PdfReader
+            v-if="url && inReader"
+            :key="url"
+            :url="url"
+            class="text-white bg-[#0b141a]"
+            @failed="inReader = false"
+          />
           <iframe
-            v-if="url"
+            v-else-if="url"
             :src="url"
             :title="title"
             class="w-full h-full border-0"

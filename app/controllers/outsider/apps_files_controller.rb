@@ -1,6 +1,6 @@
 # OUTSIDER: abre ou baixa um arquivo dos aplicativos pelo endereço assinado (Outsider::Apps::FileToken), sem sessão, para
-# servir em <img>, no visualizador e em Baixar: anexo de e-mail do Outlook ou do Gmail, arquivo, exportação (Documentos do
-# Google em PDF/Word/Excel/PowerPoint) e miniatura do Google Drive. O Chatwoot lê da Microsoft/Google com o token do dono
+# servir em <img>, no visualizador e em Baixar: anexo de e-mail do Outlook ou do Gmail, PDF do OneDrive, arquivo, exportação
+# (Documentos do Google em PDF/Word/Excel/PowerPoint) e miniatura do Google Drive. O Chatwoot lê da Microsoft/Google com o token do dono
 # e repassa aos pedaços; nada fica gravado. Imagem e PDF abrem na tela (inline); o resto vem como download. Falha vira uma
 # página curta dizendo o motivo.
 class Outsider::AppsFilesController < ActionController::API
@@ -22,7 +22,7 @@ class Outsider::AppsFilesController < ActionController::API
     data = Outsider::Apps::FileToken.read(params[:t])
     return fail_with('token') unless data
     return google(data) if GOOGLE.include?(data['k'])
-    return fail_with('token') unless data['k'] == 'ms_attachment'
+    return fail_with('token') unless %w[ms_attachment ms_file].include?(data['k'])
 
     microsoft(data)
   rescue ActionController::Live::ClientDisconnected, IOError
@@ -35,6 +35,7 @@ class Outsider::AppsFilesController < ActionController::API
 
   def microsoft(data)
     link = Outsider::TeamsLink.find_by(id: data['l'])
+    return onedrive(link, data) if data['k'] == 'ms_file' && link&.status == 'active'
     return fail_with('link') unless Outsider::Teams::Graph::Login.allows?(link, :mail)
 
     mail = Outsider::Apps::Microsoft::Mail.new(link)
@@ -44,6 +45,14 @@ class Outsider::AppsFilesController < ActionController::API
   rescue Outsider::Teams::Graph::Client::Error => e
     Rails.logger.warn("[outsider_apps_file] #{e.message}")
     fail_with(e.is_a?(Outsider::Teams::Graph::Client::Reconnect) ? 'link' : 'graph') unless response.committed?
+  end
+
+  def onedrive(link, data)
+    drive = Outsider::Apps::Microsoft::Drive.new(link)
+    info = drive.item(data['drive_id'], data['file_id'])
+    url = drive.download_url(data['drive_id'], data['file_id'])
+    start_file(name: info[:name], content_type: info[:mime])
+    Outsider::Teams::Graph::Files.stream(url) { |chunk| response.stream.write(chunk) }
   end
 
   def google(data)

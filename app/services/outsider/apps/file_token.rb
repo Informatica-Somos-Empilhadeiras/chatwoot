@@ -12,7 +12,7 @@ module Outsider::Apps::FileToken
     Rails.application.message_verifier(PURPOSE)
   end
 
-  # kind: 'ms_attachment' (Outlook) | 'g_attachment' (Gmail)
+  # kind: 'ms_attachment' (Outlook) | 'ms_file' (PDF do OneDrive) | 'g_attachment' (Gmail)
   def url(link, kind:, **data)
     token = verifier.generate({ 'l' => link.id, 'k' => kind }.merge(data.transform_keys(&:to_s)), expires_in: EXPIRES)
     "#{PATH}?#{{ t: token }.to_query}"

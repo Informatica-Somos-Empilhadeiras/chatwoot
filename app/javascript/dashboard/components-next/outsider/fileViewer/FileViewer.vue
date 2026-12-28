@@ -3,37 +3,59 @@
 // e PowerPoint pelo visualizador do Office na web (anexos das conversas) ou pela visualização do OneDrive/SharePoint
 // (arquivos do Teams). Para editar, "Editar no Office" abre o arquivo em outra aba (editLabel troca o texto, ex.:
 // "Abrir no Google Drive"). Esc ou clique fora fecha.
-// No celular o PDF abre no visualizador do aparelho (o navegador do celular não mostra PDF dentro da página).
+// No celular e no app Somos Chat, que não mostram PDF dentro da página, o PDF abre no PdfReader (páginas desenhadas aqui, com
+// zoom nos dedos). file.pdfUrl: endereço do PDF no próprio Chatwoot, quando viewUrl é a página de visualização da Microsoft.
 import { computed, ref, watch, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useAlert } from 'dashboard/composables';
 import TeleportWithDirection from 'dashboard/components-next/TeleportWithDirection.vue';
 import { formatSize } from 'dashboard/components-next/outsider/mediaViewer/mediaHelpers';
 import { docColor } from 'dashboard/helper/outsider/documentFile';
+import { onAppBack } from 'dashboard/routes/dashboard/outsider/app/nativeApp';
+import { canShareFile, shareFile } from '../mediaViewer/shareFile';
 import { fileViewer, closeFileViewer } from './fileViewerStore';
+import { needsPdfReader } from './pdfReading';
+import PdfReader from './PdfReader.vue';
 
 const { t } = useI18n();
 
 const file = computed(() => fileViewer.file || {});
 const ext = computed(() => String(file.value.extension || '').toLowerCase());
 const meta = computed(() =>
-  [ext.value.toUpperCase(), formatSize(file.value.size)].filter(Boolean).join(' · ')
+  [ext.value.toUpperCase(), formatSize(file.value.size)]
+    .filter(Boolean)
+    .join(' · ')
 );
 
-const touch =
-  typeof window !== 'undefined' &&
-  window.matchMedia?.('(pointer: coarse)').matches &&
-  window.innerWidth < 1024;
+// celular: o endereço do PDF que o PdfReader abre
+const readFailed = ref('');
+const pdfUrl = computed(() => {
+  if (!fileViewer.open || !needsPdfReader()) return '';
+  return (
+    file.value.pdfUrl ||
+    (file.value.kind === 'pdf' ? file.value.viewUrl : '') ||
+    ''
+  );
+});
+const reading = computed(() => !!pdfUrl.value && !readFailed.value);
 
 const framed = computed(
   () =>
     ['pdf', 'office', 'text', 'preview'].includes(file.value.kind) &&
     !!file.value.viewUrl &&
-    !(touch && file.value.kind === 'pdf')
+    !pdfUrl.value
 );
-const isImage = computed(() => file.value.kind === 'image' && !!file.value.viewUrl);
-const isVideo = computed(() => file.value.kind === 'video' && !!file.value.viewUrl);
+const isImage = computed(
+  () => file.value.kind === 'image' && !!file.value.viewUrl
+);
+const isVideo = computed(
+  () => file.value.kind === 'video' && !!file.value.viewUrl
+);
 const canOpenTab = computed(
-  () => ['pdf', 'text'].includes(file.value.kind) && !!file.value.viewUrl
+  () =>
+    ['pdf', 'text'].includes(file.value.kind) &&
+    !!file.value.viewUrl &&
+    !pdfUrl.value
 );
 
 const frameLoading = ref(true);
@@ -46,15 +68,34 @@ watch(
 
 const reasonText = computed(() => {
   if (fileViewer.error) return t('OUTSIDER_WHATSAPP.FILE_VIEWER.REASONS.LOAD');
-  if (touch && file.value.kind === 'pdf') return t('OUTSIDER_WHATSAPP.FILE_VIEWER.MOBILE_PDF');
-  const reason = String(file.value.reason || 'unsupported').toUpperCase();
+  const reason = String(
+    readFailed.value || file.value.reason || 'unsupported'
+  ).toUpperCase();
   const key = `OUTSIDER_WHATSAPP.FILE_VIEWER.REASONS.${reason}`;
   const text = t(key);
-  return text === key ? t('OUTSIDER_WHATSAPP.FILE_VIEWER.REASONS.UNSUPPORTED') : text;
+  return text === key
+    ? t('OUTSIDER_WHATSAPP.FILE_VIEWER.REASONS.UNSUPPORTED')
+    : text;
 });
 
 const openTab = () => {
-  if (file.value.viewUrl) window.open(file.value.viewUrl, '_blank', 'noopener,noreferrer');
+  if (file.value.viewUrl)
+    window.open(file.value.viewUrl, '_blank', 'noopener,noreferrer');
+};
+
+// "Compartilhar": pelo app ou pelo navegador do celular, com o arquivo que o Chatwoot entrega
+const canShare = computed(() => !!pdfUrl.value && canShareFile());
+const sharing = ref(false);
+const share = async () => {
+  if (sharing.value) return;
+  sharing.value = true;
+  try {
+    await shareFile({ url: pdfUrl.value, name: file.value.name });
+  } catch (error) {
+    useAlert(t('OUTSIDER_WHATSAPP.FILE_VIEWER.SHARE_ERROR'));
+  } finally {
+    sharing.value = false;
+  }
 };
 
 const onKey = event => {
@@ -63,21 +104,30 @@ const onKey = event => {
     closeFileViewer();
   }
 };
+// Voltar do Android fecha o documento em vez de sair da conversa
+let stopBack = null;
+const release = () => {
+  window.removeEventListener('keydown', onKey, true);
+  stopBack?.();
+  stopBack = null;
+};
 watch(
   () => fileViewer.open,
   open => {
-    if (open) window.addEventListener('keydown', onKey, true);
-    else window.removeEventListener('keydown', onKey, true);
+    release();
+    readFailed.value = '';
+    if (!open) return;
+    window.addEventListener('keydown', onKey, true);
+    stopBack = onAppBack(closeFileViewer);
   }
 );
-onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true));
+onBeforeUnmount(release);
 </script>
 
 <template>
   <TeleportWithDirection v-if="fileViewer.open">
     <div
-      class="fixed inset-0 z-[9999] flex flex-col text-white"
-      style="background: #0b141a"
+      class="fixed inset-0 z-[9999] flex flex-col text-white bg-[#0b141a]"
       data-outsider-file-viewer
       @click.self="closeFileViewer"
     >
@@ -104,8 +154,26 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true));
           >
             <span class="i-lucide-external-link size-5" />
           </button>
+          <button
+            v-if="canShare"
+            type="button"
+            class="file-viewer-btn"
+            :aria-label="t('OUTSIDER_WHATSAPP.FILE_VIEWER.SHARE')"
+            data-file-viewer-share
+            :disabled="sharing"
+            @click="share"
+          >
+            <span
+              class="size-5"
+              :class="
+                sharing
+                  ? 'i-lucide-loader-circle animate-spin'
+                  : 'i-lucide-share-2'
+              "
+            />
+          </button>
           <a
-            v-if="file.editUrl"
+            v-if="file.editUrl && !reading"
             :href="file.editUrl"
             target="_blank"
             rel="noopener noreferrer"
@@ -139,15 +207,24 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true));
       </header>
 
       <main
-        class="relative flex items-center justify-center flex-1 min-h-0 px-2 pb-3 sm:px-6"
+        class="relative flex items-center justify-center flex-1 min-h-0"
+        :class="{ 'px-2 pb-3 sm:px-6': !reading }"
         @click.self="closeFileViewer"
       >
+        <PdfReader
+          v-if="reading"
+          :key="pdfUrl"
+          :url="pdfUrl"
+          @failed="readFailed = $event"
+        />
         <div
-          v-if="fileViewer.loading"
+          v-else-if="fileViewer.loading"
           class="flex flex-col items-center gap-3 text-white/70"
         >
           <span class="i-lucide-loader-circle animate-spin size-8" />
-          <span class="text-sm">{{ t('OUTSIDER_WHATSAPP.FILE_VIEWER.LOADING') }}</span>
+          <span class="text-sm">{{
+            t('OUTSIDER_WHATSAPP.FILE_VIEWER.LOADING')
+          }}</span>
         </div>
 
         <template v-else-if="!fileViewer.error && framed">
@@ -156,7 +233,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true));
             class="absolute inset-0 flex flex-col items-center justify-center gap-3 pointer-events-none text-white/70"
           >
             <span class="i-lucide-loader-circle animate-spin size-8" />
-            <span class="text-sm">{{ t('OUTSIDER_WHATSAPP.FILE_VIEWER.LOADING') }}</span>
+            <span class="text-sm">{{
+              t('OUTSIDER_WHATSAPP.FILE_VIEWER.LOADING')
+            }}</span>
           </div>
           <iframe
             :key="file.viewUrl"
@@ -195,15 +274,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true));
           </span>
           <p class="text-sm leading-relaxed text-white/80">{{ reasonText }}</p>
           <div class="flex flex-wrap justify-center gap-2">
-            <button
-              v-if="touch && file.kind === 'pdf' && file.viewUrl"
-              type="button"
-              class="flex items-center gap-2 px-4 h-10 rounded-full text-sm font-medium bg-white text-black"
-              @click="openTab"
-            >
-              <span class="i-lucide-external-link size-4" />
-              {{ t('OUTSIDER_WHATSAPP.FILE_VIEWER.OPEN') }}
-            </button>
             <a
               v-if="file.editUrl"
               :href="file.editUrl"

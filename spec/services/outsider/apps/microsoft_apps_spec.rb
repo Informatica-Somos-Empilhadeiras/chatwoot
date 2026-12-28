@@ -156,6 +156,30 @@ RSpec.describe 'Outsider Aplicativos Microsoft (Outlook e OneDrive)', type: :req
     end
   end
 
+  it 'entrega o PDF do OneDrive pelo Chatwoot, para o leitor do celular' do
+    stub_request(:get, %r{#{graph}/drives/DR/items/I2\?}).to_return(
+      graph_json(id: 'I2', name: 'Manual CPCD85.pdf', size: 8, webUrl: 'https://x-my.sharepoint.com/manual.pdf',
+                 file: { mimeType: 'application/pdf' }, parentReference: { driveId: 'DR' })
+    )
+    stub_request(:post, "#{graph}/drives/DR/items/I2/preview").to_return(graph_json(getUrl: 'https://x-my.sharepoint.com/embed?x=1'))
+    stub_request(:get, "#{graph}/drives/DR/items/I2/content").to_return(status: 302,
+                                                                        headers: { 'Location' => 'https://x-my.sharepoint.com/download.aspx?t=1' })
+    stub_request(:get, 'https://x-my.sharepoint.com/download.aspx?t=1').to_return(status: 200, body: '%PDF-1.7')
+
+    get "#{base}/drive/items/I2/preview", params: { drive_id: 'DR' }, headers: auth
+    address = response.parsed_body['pdf_url']
+    expect(address).to start_with('/outsider/apps/file?t=')
+
+    get address
+    expect(response.headers['Content-Type']).to include('application/pdf')
+    expect(response.headers['Content-Disposition']).to start_with('inline')
+    expect(response.body).to eq('%PDF-1.7')
+
+    link.update!(status: 'reconnect')
+    get address
+    expect(response).to have_http_status(:bad_gateway)
+  end
+
   it 'gives the Microsoft download address, uploads to a folder and creates a share link' do
     stub_request(:get, "#{graph}/drives/DR/items/I2/content").to_return(status: 302,
                                                                         headers: { 'Location' => 'https://x-my.sharepoint.com/download.aspx?t=1' })

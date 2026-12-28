@@ -341,14 +341,16 @@
       "EDIT": "Editar no Office",
       "DOWNLOAD": "Baixar",
       "CLOSE": "Fechar (Esc)",
-      "OPEN": "Abrir",
-      "MOBILE_PDF": "No celular, o PDF abre no visualizador do próprio aparelho.",
+      "SHARE": "Compartilhar",
+      "SHARE_ERROR": "Não foi possível compartilhar agora. Tente de novo.",
+      "PAGE": "{page} de {total}",
       "REASONS": {
         "UNSUPPORTED": "Este tipo de arquivo não pode ser visualizado aqui. Use Baixar.",
         "TOO_BIG": "Arquivo grande demais para visualizar aqui (Excel até 5 MB; Word e PowerPoint até 10 MB). Use Baixar.",
         "NOT_PUBLIC": "Word, Excel e PowerPoint só abrem aqui no endereço oficial do Chatwoot. No ambiente de testes, use Baixar.",
         "MISSING": "O arquivo não está mais disponível.",
         "NO_ACCESS": "Você não tem acesso a este arquivo na Microsoft.",
+        "PASSWORD": "Este PDF tem senha e não abre aqui. Use Baixar e abra em um leitor de PDF.",
         "LOAD": "Não foi possível abrir o arquivo agora. Tente de novo ou use Baixar."
       }
     },

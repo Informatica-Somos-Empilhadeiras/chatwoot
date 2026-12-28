@@ -168,6 +168,7 @@ const open = item => {
         kind: data.kind,
         reason: data.reason,
         viewUrl: data.view_url,
+        pdfUrl: data.pdf_url,
         downloadUrl: data.download_url,
         editUrl: data.edit_url || item.web_url,
       };
