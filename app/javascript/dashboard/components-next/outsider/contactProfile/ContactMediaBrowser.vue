@@ -203,7 +203,7 @@ const docDate = item =>
                   class="object-cover pointer-events-none size-full"
                 />
                 <span
-                  class="absolute grid rounded-full bottom-1 left-1 size-6 place-items-center bg-black/50 text-white"
+                  class="absolute grid rounded-full bottom-1 left-1 size-6 place-items-center bg-n-black/50 text-white"
                 >
                   <span class="i-lucide-play size-3.5" />
                 </span>

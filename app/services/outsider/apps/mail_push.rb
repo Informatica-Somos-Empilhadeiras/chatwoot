@@ -23,7 +23,8 @@ class Outsider::Apps::MailPush
            end
     url = "#{Outsider::Push.site}/app/accounts/#{@account.id}/apps/#{@provider}/#{path}?message=#{ERB::Util.url_encode(@item[:id])}"
     payload = Outsider::Push.payload(kind: 'mail', title: "#{sender} · #{name}", body: text.presence || 'E-mail novo', url: url,
-                                     tag: "mail-#{@provider}", person: sender, open_label: 'Abrir e-mail')
+                                     tag: "mail-#{@provider}", person: sender, person_id: "mail:#{@item.dig(:from, :email)}",
+                                     origin: name, open_label: 'Abrir e-mail')
     Outsider::Push::Sender.new(@user).deliver(payload)
   end
 end

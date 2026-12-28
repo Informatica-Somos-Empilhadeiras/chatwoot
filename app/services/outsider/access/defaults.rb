@@ -6,7 +6,7 @@ class Outsider::Access::Defaults
   DESCRIPTIONS = {
     'administrator' => 'Tudo liberado. Vale para quem é administrador da conta.',
     'agent' => 'Atende conversas, CRM e telefone.',
-    'technician' => 'Mecânicos internos e externos e colaboradores de outras unidades: só o telefone.'
+    'technician' => 'Mecânicos internos e externos: ligações entre ramais e Teams para conversar e enviar fotos.'
   }.freeze
   DEFAULT_FOR = { 'agent' => 'agent', 'technician' => 'technician' }.freeze
 

@@ -63,6 +63,35 @@ export const groupByMonth = (
   return [...groups.values()];
 };
 
+// "Hoje", "Ontem" ou "27/12/2026" e a hora, para o alto do visualizador (createdAt em segundos)
+export const photoTime = (
+  createdAt,
+  {
+    locale = 'pt-BR',
+    today = 'Hoje',
+    yesterday = 'Ontem',
+    now = new Date(),
+  } = {}
+) => {
+  const lang = String(locale).replace('_', '-');
+  const date = new Date(createdAt * 1000);
+  const dayOf = value =>
+    new Date(value.getFullYear(), value.getMonth(), value.getDate());
+  const days = Math.round((dayOf(now) - dayOf(date)) / (24 * 3600 * 1000));
+  const day =
+    { 0: today, 1: yesterday }[days] ||
+    date.toLocaleDateString(lang, {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    });
+  const time = date.toLocaleTimeString(lang, {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  return { day, time };
+};
+
 const URL_REGEX = /\bhttps?:\/\/[^\s<>"'`)\]]+/gi;
 
 // links que aparecem nas mensagens (mais novos primeiro, sem repetir)

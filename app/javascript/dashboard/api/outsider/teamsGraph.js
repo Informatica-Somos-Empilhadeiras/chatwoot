@@ -102,6 +102,49 @@ class TeamsGraphAPI extends ApiClient {
     return axios.post(`${this.url}/teams_threads/${id}/read`);
   }
 
+  // até quando cada participante leu o chat: { people: [{ id, name, photo, read_at }], unknown: [{ id, name }] }
+  seen(id) {
+    return axios.get(`${this.url}/teams_threads/${id}/seen`);
+  }
+
+  // ---------- fotos em lote (Outsider::Teams::Batches) ----------
+  batches(threadId) {
+    return axios.get(`${this.url}/teams_threads/${threadId}/batches`);
+  }
+
+  batch(id) {
+    return axios.get(`${this.url}/teams_batches/${id}`);
+  }
+
+  // { client_key, caption, reply_to_graph_id, quote_id, files: [{ name, size, type }] }
+  createBatch(threadId, data) {
+    return axios.post(`${this.url}/teams_threads/${threadId}/batches`, data, {
+      timeout: 60 * 1000,
+    });
+  }
+
+  sendBatchFile(id, number, file, { signal } = {}) {
+    const data = new FormData();
+    data.append('number', number);
+    data.append('file', file, file.name);
+    return axios.post(`${this.url}/teams_batches/${id}/files`, data, {
+      signal,
+      timeout: 180 * 1000,
+    });
+  }
+
+  finishBatch(id) {
+    return axios.post(`${this.url}/teams_batches/${id}/finish`);
+  }
+
+  retryBatch(id) {
+    return axios.post(`${this.url}/teams_batches/${id}/retry`);
+  }
+
+  discardBatch(id) {
+    return axios.delete(`${this.url}/teams_batches/${id}`);
+  }
+
   // reage (on true) ou tira a reação (on false) com o emoji; devolve a mensagem com as reações novas
   react(id, messageId, emoji, on) {
     return axios.post(

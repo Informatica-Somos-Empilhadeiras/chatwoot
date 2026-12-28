@@ -14,6 +14,16 @@ export const openAppPermissions = () => {
   }
 };
 
+// fotos subindo para o Chatwoot: com o aviso "Enviando fotos", o Android deixa terminar com a tela bloqueada (app 1.4);
+// sent de total já chegaram, e 0 de 0 quando não há mais nada subindo
+export const reportUpload = (sent, total) => {
+  try {
+    window.SomosApp?.uploading?.(sent, total);
+  } catch {
+    // app antigo: o envio segue com o app aberto
+  }
+};
+
 // pilha de "voltar": a última tela aberta fecha primeiro; devolve como tirar da pilha
 const backStack = [];
 

@@ -2,7 +2,7 @@
 // OUTSIDER: a área Teams do menu (Chats e Canais do "Conectar meu Teams"). Fica fora de Conversas:
 // nada daqui entra em Minhas, Esperando, Grupos ou Todas as conversas. Cada pessoa vê só o próprio
 // Teams. À esquerda a lista (abas Chats e Canais); à direita o chat ou o canal aberto. No celular
-// aparece uma coisa de cada vez. O canal abre no modo que a pessoa escolheu (Conversa, o padrão, ou
+// aparece uma coisa de cada vez, com o jeito do WhatsApp (phone/): topo verde, equipes em blocos e balões. O canal abre no modo que a pessoa escolheu (Conversa, o padrão, ou
 // Publicações); a escolha fica guardada na conexão dela. A Agenda saiu do Teams: agora é um aplicativo do bloco
 // Microsoft (apps/calendar), e o endereço antigo /teams/calendar leva para lá.
 import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue';
@@ -18,16 +18,23 @@ import TeamsLogo from './TeamsLogo.vue';
 import TeamsList from './TeamsList.vue';
 import TeamsChatView from './TeamsChatView.vue';
 import TeamsChannelView from './TeamsChannelView.vue';
+import TeamsPhoneChat from './phone/TeamsPhoneChat.vue';
+import TeamsPhoneList from './phone/TeamsPhoneList.vue';
 import { teamsState, TEAMS_NOTICE, TEAMS_ROUTE } from './teamsStore';
 import { CALENDAR_ROUTE } from '../apps/appsStore';
+import { useScreen } from '../responsive/screen';
 import { errorText } from './helpers';
 import './teams.css';
+import './phone/teamsPhone.css';
 
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 
+const { isSmallScreen: isPhone } = useScreen();
 const threads = ref([]);
+// { id da equipe: quantas pessoas }
+const teamSizes = ref({});
 const isLoading = ref(true);
 
 const routeKind = computed(() =>
@@ -73,6 +80,7 @@ const load = async () => {
   try {
     const { data } = await TeamsGraphAPI.threads(kind.value);
     threads.value = sortThreads(data.payload);
+    teamSizes.value = data.teams || {};
   } catch (error) {
     useAlert(errorText(error, t));
   } finally {
@@ -151,7 +159,10 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="tms flex w-full h-full overflow-hidden bg-n-surface-1">
+  <section
+    class="flex w-full h-full overflow-hidden tms bg-n-surface-1"
+    :class="{ 'is-phone': isPhone }"
+  >
     <div
       v-if="showConnect"
       class="flex flex-col items-center justify-center flex-1 gap-3 p-8 text-center"
@@ -176,6 +187,37 @@ onBeforeUnmount(() => {
       </button>
     </div>
 
+    <template v-else-if="isPhone">
+      <TeamsPhoneChat
+        v-if="selected"
+        :key="`${selected.kind}-${selected.id}`"
+        :thread="selected"
+        :can-write="canWrite"
+        :channel-mode="selected.kind === 'channel'"
+        @back="back"
+      />
+      <div
+        v-else-if="isOpen"
+        class="flex items-center justify-center flex-1 tms-bg"
+      >
+        <Spinner :size="20" />
+      </div>
+      <TeamsPhoneList
+        v-else
+        class="flex-1 min-w-0"
+        :threads="threads"
+        :kind="kind"
+        :route-kind="routeKind"
+        :is-loading="isLoading"
+        :status="teamsState.status"
+        :unread-chats="teamsState.unreadChats"
+        :unread-channels="teamsState.unreadChannels"
+        :team-sizes="teamSizes"
+        @open="open"
+        @settings="goSettings"
+      />
+    </template>
+
     <template v-else>
       <TeamsList
         :threads="threads"
@@ -186,12 +228,11 @@ onBeforeUnmount(() => {
         :status="teamsState.status"
         :unread-chats="teamsState.unreadChats"
         :unread-channels="teamsState.unreadChannels"
-        class="w-full md:w-[340px] shrink-0 border-r border-n-weak"
-        :class="isOpen ? 'hidden md:flex' : 'flex'"
+        class="flex w-[340px] shrink-0 border-r border-n-weak"
         @open="open"
         @settings="goSettings"
       />
-      <div class="flex-1 min-w-0" :class="isOpen ? 'flex' : 'hidden md:flex'">
+      <div class="flex flex-1 min-w-0">
         <TeamsChannelView
           v-if="
             selected &&

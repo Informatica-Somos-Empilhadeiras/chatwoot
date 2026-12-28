@@ -1,0 +1,515 @@
+// OUTSIDER (fotos em lote): os envios de fotos da pessoa para o Teams, vivos enquanto o painel estiver aberto (dá para trocar
+// de conversa ou de tela). As fotos sobem para o Chatwoot 3 ao mesmo tempo, um envio por vez; sem sinal, espera e continua.
+// Depois o servidor manda ao Teams de 10 em 10 (Outsider::Teams::Batches) e o andamento chega por aviso ao vivo.
+// O que ainda não subiu fica guardado no aparelho (photoShelf): se o app for fechado no meio, continua quando abrir.
+import { computed, reactive, watch } from 'vue';
+import { emitter } from 'shared/helpers/mitt';
+import getUuid from 'widget/helpers/uuid';
+import TeamsGraphAPI from 'dashboard/api/outsider/teamsGraph';
+import { reportUpload } from '../../app/nativeApp';
+import { TEAMS_NOTICE } from '../teamsStore';
+import * as shelf from './photoShelf';
+
+const PARALLEL = 3;
+// espera entre uma tentativa e outra (segundos)
+const WAITS = [2, 4, 8, 15, 30];
+const POLL = 8 * 1000;
+const KEEP = 7 * 24 * 3600 * 1000;
+const LOCK = 'outsider-teams-fotos';
+
+// cada envio na tela. status: preparing (deixando as fotos leves), uploading (do celular para o Chatwoot), sending (do
+// Chatwoot para o Teams), failed, done e cancelled
+export const batchState = reactive({ list: [] });
+
+// o que só este aparelho tem de cada envio: as fotos que faltam subir (número -> arquivo) e como parar
+const jobs = new Map();
+const newJob = extra => {
+  const controller = new AbortController();
+  return {
+    photos: new Map(),
+    refused: new Set(),
+    meta: null,
+    prepared: null,
+    controller,
+    signal: controller.signal,
+    ...extra,
+  };
+};
+
+const cardOf = key => batchState.list.find(card => card.key === key);
+const addCard = fields => {
+  batchState.list.push({
+    id: null,
+    status: 'preparing',
+    caption: '',
+    ready: 0,
+    uploaded: 0,
+    sent: 0,
+    failed: 0,
+    lots: [],
+    thumbs: [],
+    messageIds: [],
+    failedItems: [],
+    canRetry: true,
+    error: null,
+    // outro envio está na frente
+    waiting: false,
+    offline: false,
+    busy: false,
+    createdAt: new Date().toISOString(),
+    updatedAt: '',
+    heardAt: Date.now(),
+    ...fields,
+  });
+  return batchState.list[batchState.list.length - 1];
+};
+
+// no app do celular, o que ainda está saindo do aparelho segura o envio com a tela bloqueada
+const leaving = computed(() =>
+  batchState.list.filter(card =>
+    ['preparing', 'uploading'].includes(card.status)
+  )
+);
+const sumOf = field =>
+  leaving.value.reduce((total, card) => total + card[field], 0);
+watch([() => sumOf('uploaded'), () => sumOf('total')], ([uploaded, total]) =>
+  reportUpload(uploaded, total)
+);
+
+const codeOf = error => error?.response?.data?.error || 'generic';
+
+// ---------- um envio por vez ----------
+let line = Promise.resolve();
+const enqueue = action => {
+  line = line.then(action).catch(() => {});
+  return line;
+};
+
+// ---------- rede ----------
+const isOffline = error => !error.response;
+const isTemporary = error =>
+  isOffline(error) ||
+  [408, 429].includes(error.response.status) ||
+  error.response.status >= 500;
+
+// acorda antes da hora quando o sinal volta ou quando a pessoa cancela
+const pause = (seconds, signal) =>
+  new Promise(resolve => {
+    let timer = null;
+    const wake = () => {
+      clearTimeout(timer);
+      window.removeEventListener('online', wake);
+      signal.removeEventListener('abort', wake);
+      resolve();
+    };
+    timer = setTimeout(wake, seconds * 1000);
+    window.addEventListener('online', wake);
+    signal.addEventListener('abort', wake);
+  });
+
+const checkStopped = signal => {
+  if (signal.aborted) throw new DOMException('stopped', 'AbortError');
+};
+
+// sem sinal, tenta até voltar; erro do servidor, só algumas vezes
+const insist = async (card, signal, action, { tries = 0, errors = 0 } = {}) => {
+  checkStopped(signal);
+  try {
+    const { data } = await action();
+    card.offline = false;
+    return data;
+  } catch (error) {
+    checkStopped(signal);
+    if (!isTemporary(error) || errors >= WAITS.length) throw error;
+    card.offline = isOffline(error);
+    await pause(WAITS[Math.min(tries, WAITS.length - 1)], signal);
+    return insist(card, signal, action, {
+      tries: tries + 1,
+      errors: card.offline ? errors : errors + 1,
+    });
+  }
+};
+
+// ---------- o que ficou guardado no aparelho ----------
+const keepOnDevice = async job => {
+  const { meta } = job;
+  await shelf.saveBatch(meta);
+  await [...job.photos.keys()].reduce(async (before, number) => {
+    await before;
+    if (job.photos.has(number))
+      await shelf.savePhoto(meta.key, number, job.photos.get(number));
+    // subiu enquanto era guardada
+    if (!job.photos.has(number)) await shelf.dropPhoto(meta.key, number);
+  }, Promise.resolve());
+  if (jobs.get(meta.key) !== job || !job.meta) shelf.dropBatch(meta.key);
+};
+
+const forget = key => {
+  const job = jobs.get(key);
+  job?.controller.abort();
+  jobs.delete(key);
+  shelf.dropBatch(key);
+};
+
+// ---------- andamento ----------
+let poll = null;
+const refresh = async card => {
+  try {
+    const { data } = await TeamsGraphAPI.batch(card.id);
+    // eslint-disable-next-line no-use-before-define
+    apply(card, data);
+  } catch {
+    // o próximo aviso ou a próxima volta traz
+  }
+};
+// o andamento vem por aviso; se ele não chegar (conexão ao vivo caiu), pergunta
+const watchSending = () => {
+  if (poll) return;
+  poll = setInterval(() => {
+    const sending = batchState.list.filter(card => card.status === 'sending');
+    if (!sending.length) {
+      clearInterval(poll);
+      poll = null;
+    }
+    sending
+      .filter(card => Date.now() - card.heardAt > POLL)
+      .forEach(card => refresh(card));
+  }, POLL);
+};
+
+// fotos que falharam no servidor por não terem saído deste aparelho (app fechado ou sem sinal por mais de 10 minutos)
+const leftBehind = card => {
+  const job = jobs.get(card.key);
+  if (!job) return [];
+  return card.failedItems.filter(
+    number => job.photos.has(number) && !job.refused.has(number)
+  );
+};
+
+// o servidor desistiu de um envio em que nada chegou por 10 minutos (sem sinal), mas as fotos ainda estão aqui
+const gaveUp = (card, data) =>
+  data.status === 'cancelled' &&
+  data.total > 0 &&
+  jobs.get(card.key)?.photos.size > 0;
+
+const settle = card => {
+  const job = jobs.get(card.key);
+  if (['done', 'cancelled'].includes(card.status)) {
+    forget(card.key);
+    card.thumbs.forEach(({ url }) => {
+      if (url?.startsWith('blob:')) URL.revokeObjectURL(url);
+    });
+    card.thumbs = [];
+    return;
+  }
+  if (card.status === 'sending') {
+    watchSending();
+    // está tudo no servidor
+    if (job && !job.photos.size) shelf.dropBatch(card.key);
+  }
+  // eslint-disable-next-line no-use-before-define
+  if (leftBehind(card).length && !card.busy) resend(card);
+};
+
+const apply = (card, data) => {
+  // aviso atrasado não volta o andamento; envio de que o servidor desistiu começa de novo (run)
+  if (data.updated_at < card.updatedAt || gaveUp(card, data)) return;
+  Object.assign(card, {
+    id: data.id,
+    status: data.status,
+    caption: data.caption || '',
+    total: data.total,
+    uploaded: data.stored,
+    sent: data.sent,
+    failed: data.failed,
+    lots: data.lots,
+    messageIds: data.message_ids,
+    failedItems: data.failed_items,
+    canRetry: data.can_retry || leftBehind(card).length > 0,
+    error: data.error,
+    updatedAt: data.updated_at,
+    heardAt: Date.now(),
+  });
+  if (!card.thumbs.length)
+    card.thumbs = data.thumbs.map(({ url }) => ({ url }));
+  settle(card);
+};
+
+// ---------- subir as fotos ----------
+const uploadPhotos = async (card, job, numbers) => {
+  const waiting = [...numbers];
+  const next = async () => {
+    const number = waiting.shift();
+    if (number === undefined || job.signal.aborted) return;
+    try {
+      const data = await insist(card, job.signal, () =>
+        TeamsGraphAPI.sendBatchFile(card.id, number, job.photos.get(number), {
+          signal: job.signal,
+        })
+      );
+      job.photos.delete(number);
+      shelf.dropPhoto(card.key, number);
+      apply(card, data);
+    } catch (error) {
+      // 'closed': o servidor já seguiu com as que chegaram, ou o envio foi cancelado em outro aparelho
+      if (codeOf(error) === 'closed') waiting.length = 0;
+      else job.refused.add(number);
+    }
+    await next();
+  };
+  await Promise.all(Array.from({ length: PARALLEL }, next));
+};
+
+const fail = (card, job, error) => {
+  if (job.signal.aborted) return;
+  Object.assign(card, {
+    status: 'failed',
+    error: codeOf(error),
+    failed: card.failed || card.total - card.sent,
+    offline: false,
+  });
+};
+
+const newKey = () => `${Date.now().toString(36)}-${getUuid()}`;
+
+// as mesmas fotos num envio novo
+const renew = (card, job) => {
+  const key = newKey();
+  jobs.delete(card.key);
+  shelf.dropBatch(card.key);
+  jobs.set(key, job);
+  Object.assign(card, { key, id: null, updatedAt: '' });
+  job.meta = {
+    ...job.meta,
+    key,
+    payload: { ...job.meta.payload, client_key: key },
+  };
+  keepOnDevice(job);
+};
+
+// começa ou continua um envio (o servidor reconhece a chave e diz em que pé ele está)
+const run = async (card, job) => {
+  await job.prepared;
+  let data = await insist(card, job.signal, () =>
+    TeamsGraphAPI.createBatch(card.threadId, job.meta.payload)
+  );
+  // cancelado enquanto o servidor respondia
+  if (job.signal.aborted) {
+    TeamsGraphAPI.discardBatch(data.id).catch(() => {});
+    return;
+  }
+  apply(card, data);
+  if (data.status === 'uploading') {
+    await uploadPhotos(card, job, [...job.photos.keys()]);
+    data = await insist(card, job.signal, () =>
+      TeamsGraphAPI.finishBatch(card.id)
+    );
+    apply(card, data);
+  }
+  if (gaveUp(card, data)) {
+    renew(card, job);
+    await run(card, job);
+  }
+};
+
+const start = (card, job) => {
+  card.waiting = true;
+  return enqueue(async () => {
+    card.waiting = false;
+    try {
+      await run(card, job);
+    } catch (error) {
+      fail(card, job, error);
+    }
+  });
+};
+
+// ---------- o que a tela chama ----------
+
+// photos: [{ ready: Promise<{ file, thumb }> }], na ordem escolhida
+export const sendPhotos = ({
+  threadId,
+  accountId,
+  userId,
+  photos,
+  caption,
+  quoteId,
+  replyTo,
+}) => {
+  const key = newKey();
+  const card = addCard({ key, threadId, caption, total: photos.length });
+  const job = newJob();
+  jobs.set(key, job);
+  job.prepared = Promise.all(
+    photos.map(async (photo, number) => {
+      const { file, thumb } = await photo.ready;
+      job.photos.set(number, file);
+      card.ready += 1;
+      if (number < 4) card.thumbs[number] = { url: thumb };
+      return { name: file.name, size: file.size, type: file.type };
+    })
+  ).then(files => {
+    job.meta = {
+      key,
+      accountId,
+      userId,
+      threadId,
+      savedAt: Date.now(),
+      payload: {
+        client_key: key,
+        caption,
+        quote_id: quoteId,
+        reply_to_graph_id: replyTo,
+        files,
+      },
+    };
+    keepOnDevice(job);
+  });
+  start(card, job);
+  return card;
+};
+
+// "Tentar de novo": sobe as que ficaram neste aparelho e devolve todas as que falharam para a fila do servidor
+export const resend = card => {
+  if (!jobs.has(card.key)) jobs.set(card.key, newJob());
+  const job = jobs.get(card.key);
+  job.refused.clear();
+  card.busy = true;
+  return enqueue(async () => {
+    try {
+      // o servidor pode ter andado: vê em que pé está antes
+      if (job.meta) await run(card, job);
+      else await refresh(card);
+      if (card.status !== 'failed') return;
+      await uploadPhotos(
+        card,
+        job,
+        card.failedItems.filter(number => job.photos.has(number))
+      );
+      apply(
+        card,
+        await insist(card, job.signal, () => TeamsGraphAPI.retryBatch(card.id))
+      );
+    } catch (error) {
+      fail(card, job, error);
+    } finally {
+      card.busy = false;
+    }
+  });
+};
+
+// "Cancelar" enquanto sobe ou "Descartar" as que falharam. O servidor precisa saber (senão seguiria com as que chegaram):
+// sem sinal, avisa quando voltar, mesmo que o app seja fechado
+export const discardBatch = async card => {
+  const job = jobs.get(card.key);
+  job?.controller.abort();
+  card.busy = true;
+  if (job?.meta) shelf.saveBatch({ ...job.meta, id: card.id, cancelled: true });
+  try {
+    if (card.id) {
+      const { signal } = new AbortController();
+      apply(
+        card,
+        await insist(card, signal, () => TeamsGraphAPI.discardBatch(card.id))
+      );
+    } else {
+      card.status = 'cancelled';
+      settle(card);
+    }
+  } catch {
+    // já estava indo para o Teams: não dá mais para cancelar
+    if (card.id) await refresh(card);
+  } finally {
+    card.busy = false;
+  }
+};
+
+// os envios de uma conversa que o servidor conhece (feitos aqui antes de recarregar a tela, ou em outro aparelho)
+const known = new Set();
+const addFromServer = data => {
+  if (data.status === 'cancelled') return;
+  const card =
+    batchState.list.find(
+      item => item.key === data.client_key || item.id === data.id
+    ) ||
+    addCard({
+      key: data.client_key,
+      threadId: data.thread_id,
+      total: data.total,
+      createdAt: data.created_at,
+    });
+  apply(card, data);
+};
+export const loadBatches = async threadId => {
+  known.add(threadId);
+  try {
+    const { data } = await TeamsGraphAPI.batches(threadId);
+    data.payload.forEach(addFromServer);
+  } catch {
+    // sem a resposta a conversa abre igual
+  }
+};
+
+emitter.on(TEAMS_NOTICE, data => {
+  if (data?.kind !== 'teams' || data.action !== 'batch' || !data.batch) return;
+  const { batch } = data;
+  if (cardOf(batch.client_key)) apply(cardOf(batch.client_key), batch);
+  else if (known.has(batch.thread_id)) addFromServer(batch);
+});
+
+// ---------- continuar o que ficou no meio quando o app foi fechado ----------
+const resumeOne = async meta => {
+  if (jobs.has(meta.key)) return;
+  if (Date.now() - meta.savedAt > KEEP) {
+    shelf.dropBatch(meta.key);
+    return;
+  }
+  const photos = await shelf.savedPhotos(meta.key);
+  const job = newJob({ photos, meta });
+  jobs.set(meta.key, job);
+  const { payload } = meta;
+  const card =
+    cardOf(meta.key) ||
+    addCard({
+      key: meta.key,
+      threadId: meta.threadId,
+      caption: payload.caption || '',
+      total: payload.files.length,
+      createdAt: new Date(meta.savedAt).toISOString(),
+    });
+  if (meta.cancelled) {
+    card.id = meta.id;
+    discardBatch(card);
+    return;
+  }
+  if (!card.thumbs.length)
+    card.thumbs = [...photos.values()]
+      .slice(0, 4)
+      .filter(file => file.type.startsWith('image/'))
+      .map(file => ({ url: URL.createObjectURL(file) }));
+  card.status = 'uploading';
+  start(card, job);
+};
+
+let owner = false;
+export const resumeBatches = async ({ accountId, userId }) => {
+  const resume = async () => {
+    const saved = await shelf.savedBatches();
+    await Promise.all(
+      saved
+        .filter(meta => meta.accountId === accountId && meta.userId === userId)
+        .map(resumeOne)
+    );
+  };
+  if (owner || !navigator.locks) {
+    await resume();
+    return;
+  }
+  // com o painel aberto em duas abas, só uma continua (a trava dura enquanto ela estiver aberta)
+  navigator.locks.request(LOCK, { ifAvailable: true }, async lock => {
+    if (!lock) return;
+    owner = true;
+    await resume();
+    await new Promise(() => {});
+  });
+};

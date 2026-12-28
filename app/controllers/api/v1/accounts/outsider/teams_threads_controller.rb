@@ -8,7 +8,8 @@
 #     Arquivos vão para o OneDrive/SharePoint na hora; imagens pequenas vão dentro da mensagem. Nada fica no Chatwoot.
 #   preview: endereço da visualização do arquivo (OneDrive/SharePoint), só para ler, no visualizador do Chatwoot.
 #   members: quem dá para @mencionar (participantes do chat; no canal, quem já escreveu nele).
-#   read: zera as não lidas e as menções.
+#   read: zera as não lidas e as menções (e avisa na hora os colegas do mesmo chat: os ✓✓ deles ficam azuis).
+#   seen: até quando cada participante do chat leu (Outsider::Teams::Graph::Seen), para os ✓✓.
 #   presence: quem está online (ids da Microsoft), uma pergunta só para a Microsoft; people: pessoas de todas as
 #     conversas da pessoa (para convidar para uma reunião).
 #   react: reage a uma mensagem (ou tira a reação) em nome da pessoa, como no Teams.
@@ -33,7 +34,10 @@ class Api::V1::Accounts::Outsider::TeamsThreadsController < Api::V1::Accounts::B
     scope = my_link.threads.where(kind: params[:kind] == 'channel' ? 'channel' : 'chat')
     scope = scope.where(channel_id: my_link.channel_list.pluck('channel_id')) if params[:kind] == 'channel'
     threads = scope.order(Arel.sql('last_message_at DESC NULLS LAST')).limit(200)
-    render json: { payload: threads.map { |thread| json.thread(thread) } }
+    data = { payload: threads.map { |thread| json.thread(thread) } }
+    # OUTSIDER (Teams com jeito de WhatsApp): quantas pessoas tem cada equipe, no cabeçalho do bloco dela
+    data[:teams] = ::Outsider::Teams::Graph::TeamSizes.new(my_link).for(threads.map(&:team_id)) if params[:kind] == 'channel'
+    render json: data
   end
 
   # [{ id, availability, activity }]; unavailable: entrou com permissões antigas (sem Presence.Read.All)
@@ -179,7 +183,12 @@ class Api::V1::Accounts::Outsider::TeamsThreadsController < Api::V1::Accounts::B
   def read
     @thread.update!(unread_count: 0, mention_count: 0, last_read_at: Time.current)
     ::Outsider::Teams::Graph::Notifier.changed(my_link)
+    ::Outsider::Teams::Graph::Notifier.seen(my_link, @thread)
     head :no_content
+  end
+
+  def seen
+    render json: ::Outsider::Teams::Graph::Seen.new(my_link, @thread).call
   end
 
   private

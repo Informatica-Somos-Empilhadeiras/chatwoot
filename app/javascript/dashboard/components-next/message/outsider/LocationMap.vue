@@ -106,11 +106,11 @@ watch(
     />
     <div
       v-if="adjustable"
-      class="absolute flex flex-col overflow-hidden bg-white border rounded-md shadow-sm top-2 ltr:right-2 rtl:left-2 border-black/10"
+      class="absolute flex flex-col overflow-hidden bg-white border rounded-md shadow-sm top-2 ltr:right-2 rtl:left-2 border-n-black/10"
     >
       <button
         type="button"
-        class="grid size-7 place-content-center text-[#333333] hover:bg-black/5 disabled:opacity-40"
+        class="grid size-7 place-content-center text-[#333333] hover:bg-n-black/5 disabled:opacity-40"
         :disabled="currentZoom >= MAX_ZOOM"
         data-location-zoom-in
         @click.stop="zoomBy(1)"
@@ -119,7 +119,7 @@ watch(
       </button>
       <button
         type="button"
-        class="grid border-t size-7 place-content-center text-[#333333] border-black/10 hover:bg-black/5 disabled:opacity-40"
+        class="grid border-t size-7 place-content-center text-[#333333] border-n-black/10 hover:bg-n-black/5 disabled:opacity-40"
         :disabled="currentZoom <= MIN_ZOOM"
         data-location-zoom-out
         @click.stop="zoomBy(-1)"

@@ -289,7 +289,16 @@
       "ROTATE": "Girar",
       "GO_TO_MESSAGE": "Ir para a mensagem",
       "DOWNLOAD": "Baixar",
-      "CLOSE": "Fechar (Esc)"
+      "CLOSE": "Fechar (Esc)",
+      "COUNT": "{current} / {total}",
+      "TODAY": "Hoje",
+      "YESTERDAY": "Ontem",
+      "BACK": "Voltar",
+      "SHARE": "Compartilhar",
+      "SHARE_OUT": "Compartilhar em outro app",
+      "SHARE_ERROR": "Não deu para compartilhar. Tente baixar.",
+      "PINCH": "Pinça para aproximar",
+      "SWIPE": "Desliza para a próxima"
     },
     "PROFILE": {
       "TITLE": "Dados do contato",

@@ -102,7 +102,8 @@ RSpec.describe 'Outsider push no celular', type: :request do
 
       perform_enqueued_jobs(only: Outsider::Voice::WakeJob)
       expect(sent.last[:payload]).to include('call' => 'stop', 'linkedid' => 'C4', 'ended_title' => 'Marcos Pereira',
-                                             'ended_body' => 'Atendida por Bruno · (62) 99999-8888')
+                                             'ended_body' => 'Atendida por Bruno · (62) 99999-8888',
+                                             'person' => 'Marcos Pereira', 'person_id' => a_string_starting_with('contact:'))
       expect(log_of('C4', '201')).to include('outcome' => 'answered_elsewhere')
     end
 

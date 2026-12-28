@@ -4,6 +4,7 @@
 // então todo lugar que abria a galeria (balões, álbum, arquivos do contato) abre este.
 // Mostra quem mandou e quando, a posição ("3 de 12"), a fila de miniaturas embaixo (a atual em
 // destaque), ir até a mensagem, encaminhar, baixar, zoom e girar. Setas do teclado e Esc.
+// No celular e no tablet quem desenha é o PhoneViewer, com os gestos da galeria; a lista e os botões são os mesmos daqui.
 // A área Teams usa o mesmo visualizador com `actions` (baixar, encaminhar e ir até a mensagem do Teams) e
 // itens montados por ela (file_name, thumb_url e download_url próprios).
 import { ref, computed, watch, nextTick, useTemplateRef } from 'vue';
@@ -13,14 +14,15 @@ import { useAlert } from 'dashboard/composables';
 import { useMapGetter } from 'dashboard/composables/store';
 import { useKeyboardEvents } from 'dashboard/composables/useKeyboardEvents';
 import { useImageZoom } from 'dashboard/composables/useImageZoom';
-import { messageTimestamp } from 'shared/helpers/timeHelper';
 import { emitter } from 'shared/helpers/mitt';
 import { downloadFile } from '@chatwoot/utils';
 import { jumpToMessage } from 'dashboard/composables/outsider/useConversationHistory';
 import TeleportWithDirection from 'dashboard/components-next/TeleportWithDirection.vue';
 import Avatar from 'next/avatar/Avatar.vue';
 import { pictureUrl } from 'dashboard/helper/outsider/pictures';
-import { byOldest, fileNameOf, isViewable } from './mediaHelpers';
+import { isFingerOnly } from 'dashboard/routes/dashboard/outsider/responsive/screen';
+import PhoneViewer from './PhoneViewer.vue';
+import { byOldest, fileNameOf, isViewable, photoTime } from './mediaHelpers';
 
 const props = defineProps({
   attachment: { type: Object, required: true },
@@ -33,7 +35,8 @@ const props = defineProps({
 const emit = defineEmits(['close']);
 const show = defineModel('show', { type: Boolean, default: false });
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
+const onPhone = isFingerOnly();
 const router = useRouter();
 const currentUser = useMapGetter('getCurrentUser');
 const currentChat = useMapGetter('getSelectedChat');
@@ -128,11 +131,16 @@ const sender = computed(() => {
 
 const when = computed(() => {
   const createdAt = active.value.created_at;
-  if (!createdAt) return '';
-  return t('OUTSIDER_WHATSAPP.VIEWER.WHEN', {
-    date: messageTimestamp(createdAt, 'dd/MM/yyyy'),
-    time: messageTimestamp(createdAt, 'HH:mm'),
+  // MAX_SAFE_INTEGER: sem data (withTime)
+  if (!createdAt || createdAt === Number.MAX_SAFE_INTEGER) return '';
+  const { day, time } = photoTime(createdAt, {
+    locale: locale.value,
+    today: t('OUTSIDER_WHATSAPP.VIEWER.TODAY'),
+    yesterday: t('OUTSIDER_WHATSAPP.VIEWER.YESTERDAY'),
   });
+  return onPhone
+    ? `${day}, ${time}`
+    : t('OUTSIDER_WHATSAPP.VIEWER.WHEN', { date: day, time });
 });
 
 const fileName = computed(
@@ -188,13 +196,16 @@ const canForward = computed(() =>
     : !!currentChat.value?.id && !!active.value.id
 );
 const forward = () => {
+  const target = active.value;
+  // a janela de encaminhar abre por baixo do visualizador
+  close();
   if (props.actions?.forward) {
-    props.actions.forward(active.value);
+    props.actions.forward(target);
     return;
   }
   emitter.emit('CMD_OPEN_CUSTOM_FORWARD', {
     content: '',
-    attachments: [{ id: active.value.id }],
+    attachments: [{ id: target.id }],
     inboxId: currentChat.value.inbox_id,
   });
 };
@@ -234,7 +245,24 @@ const thumbOf = item => item.thumb_url || item.data_url;
 </script>
 
 <template>
-  <TeleportWithDirection to="body">
+  <PhoneViewer
+    v-if="show && onPhone"
+    :items="items"
+    :index="index"
+    :sender-name="sender.name"
+    :when="when"
+    :file-name="fileName"
+    :can-forward="canForward"
+    :can-jump="canJump"
+    :is-downloading="isDownloading"
+    :auto-play="autoPlay"
+    @go="go"
+    @close="close"
+    @download="download"
+    @forward="forward"
+    @jump="goToMessage"
+  />
+  <TeleportWithDirection v-else to="body">
     <div
       v-if="show"
       class="fixed inset-0 z-[9999] flex flex-col text-white select-none"
@@ -421,7 +449,7 @@ const thumbOf = item => item.thumb_url || item.data_url;
 
         <span
           v-if="total > 1"
-          class="absolute px-3 py-1 text-xs font-medium -translate-x-1/2 rounded-full pointer-events-none bottom-3 left-1/2 bg-black/50 tabular-nums"
+          class="absolute px-3 py-1 text-xs font-medium -translate-x-1/2 rounded-full pointer-events-none bottom-3 left-1/2 bg-n-black/50 tabular-nums"
           data-viewer-position
         >
           {{
@@ -435,7 +463,7 @@ const thumbOf = item => item.thumb_url || item.data_url;
 
       <footer
         v-if="total > 1"
-        class="border-t shrink-0 border-white/10 bg-black/20"
+        class="border-t shrink-0 border-white/10 bg-n-black/20"
       >
         <div
           ref="stripRef"
@@ -476,7 +504,7 @@ const thumbOf = item => item.thumb_url || item.data_url;
               />
               <span class="absolute inset-0 grid place-items-center">
                 <span
-                  class="grid rounded-full size-7 place-items-center bg-black/50"
+                  class="grid rounded-full size-7 place-items-center bg-n-black/50"
                 >
                   <span class="i-lucide-play size-4" />
                 </span>

@@ -3,7 +3,7 @@
 // mensagem e os canais agrupados por equipe. A busca filtra pelo nome e pela última mensagem.
 // Quem citou a pessoa sobe para o topo (chat, canal e a equipe dele) com o selo "@". Cada equipe recolhe e abre
 // (o Chatwoot lembra as recolhidas, por conta); "Recolher tudo / Abrir tudo" quando há mais de uma equipe.
-import { computed, ref, watch } from 'vue';
+import { ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
@@ -11,8 +11,9 @@ import Icon from 'dashboard/components-next/icon/Icon.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import TeamsLogo from './TeamsLogo.vue';
 import PresenceDot from './PresenceDot.vue';
-import { presenceStyle, watchPresence } from './presenceStore';
+import { presenceStyle } from './presenceStore';
 import { TEAMS_ROUTE } from './teamsStore';
+import { useTeamsList } from './useTeamsList';
 import { listTime } from './helpers';
 
 const props = defineProps({
@@ -33,106 +34,15 @@ const route = useRoute();
 const router = useRouter();
 const search = ref('');
 
-// citações primeiro (mantendo a ordem entre si)
-const mentionsFirst = list =>
-  [...list].sort(
-    (a, b) => (b.mention_count ? 1 : 0) - (a.mention_count ? 1 : 0)
-  );
-
-const filtered = computed(() => {
-  const term = search.value.trim().toLowerCase();
-  const list = !term
-    ? props.threads
-    : props.threads.filter(thread =>
-        [thread.title, thread.team_name, thread.last_message_preview]
-          .filter(Boolean)
-          .some(text => text.toLowerCase().includes(term))
-      );
-  return mentionsFirst(list);
-});
-
-// canais: [{ team, items, unread, mentions }]; equipes com citação primeiro, depois em ordem alfabética
-const teams = computed(() => {
-  const groups = {};
-  filtered.value.forEach(thread => {
-    const team = thread.team_name || t('OUTSIDER_TEAMS_AREA.TEAM_FALLBACK');
-    (groups[team] ||= []).push(thread);
-  });
-  const sum = (items, key) =>
-    items.reduce((total, item) => total + (item[key] || 0), 0);
-  return Object.keys(groups)
-    .sort((a, b) => a.localeCompare(b))
-    .map(team => ({
-      team,
-      items: mentionsFirst(
-        groups[team].sort((a, b) =>
-          (a.title || '').localeCompare(b.title || '')
-        )
-      ),
-      unread: sum(groups[team], 'unread_count'),
-      mentions: sum(groups[team], 'mention_count'),
-    }))
-    .sort((a, b) => (b.mentions ? 1 : 0) - (a.mentions ? 1 : 0));
-});
-
-// presença das pessoas dos chats 1:1 que estão na lista
-let stopPresence = null;
-watch(
-  () =>
-    props.threads
-      .map(thread => thread.peer_id)
-      .filter(Boolean)
-      .join(','),
-  () => {
-    stopPresence?.();
-    const ids = props.threads.map(thread => thread.peer_id).filter(Boolean);
-    stopPresence = ids.length ? watchPresence(ids) : null;
-  },
-  { immediate: true }
-);
-
-// ---------- equipes recolhidas (lembradas neste navegador, por conta) ----------
-const collapsedKey = computed(
-  () => `outsider_teams_collapsed_${route.params.accountId}`
-);
-const readCollapsed = () => {
-  try {
-    return JSON.parse(localStorage.getItem(collapsedKey.value) || '[]');
-  } catch {
-    return [];
-  }
-};
-const collapsed = ref(readCollapsed());
-watch(collapsedKey, () => {
-  collapsed.value = readCollapsed();
-});
-const saveCollapsed = () => {
-  try {
-    localStorage.setItem(collapsedKey.value, JSON.stringify(collapsed.value));
-  } catch {
-    // sem localStorage só não lembra
-  }
-};
-const isCollapsed = team => collapsed.value.includes(team);
-const toggleTeam = team => {
-  collapsed.value = isCollapsed(team)
-    ? collapsed.value.filter(item => item !== team)
-    : [...collapsed.value, team];
-  saveCollapsed();
-};
-const allCollapsed = computed(
-  () =>
-    teams.value.length > 0 &&
-    teams.value.every(group => isCollapsed(group.team))
-);
-const toggleAll = () => {
-  collapsed.value = allCollapsed.value
-    ? []
-    : teams.value.map(group => group.team);
-  saveCollapsed();
-};
-// buscando, tudo aberto (senão o resultado some dentro da equipe recolhida)
-const showItems = group => search.value.trim() || !isCollapsed(group.team);
+const {
+  filtered,
+  teams,
+  isCollapsed,
+  toggleTeam,
+  allCollapsed,
+  toggleAll,
+  showItems,
+} = useTeamsList(props, search);
 
 const subtitle = thread => {
   if (thread.chat_type === 'oneOnOne') return t('OUTSIDER_TEAMS_AREA.CHAT_1_1');

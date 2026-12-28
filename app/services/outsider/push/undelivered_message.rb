@@ -31,7 +31,7 @@ class Outsider::Push::UndeliveredMessage
     Outsider::Push.payload(
       kind: 'whatsapp', title: "⚠️ Mensagem não enviada · #{contact}", body: body, tag: "undelivered-#{@conversation.id}",
       url: "#{Outsider::Push.site}/app/accounts/#{@account.id}/conversations/#{@conversation.display_id}",
-      person: contact, photo: @conversation.contact&.avatar_url.presence
+      **Outsider::Push::Face.of(@conversation.contact), person: contact
     )
   end
 end

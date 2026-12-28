@@ -16,6 +16,8 @@ import { installApp, installState } from './installPrompt';
 import { useTechPush } from './useTechPush';
 import PushCallTest from '../../push/PushCallTest.vue';
 import { isNativeApp, openAppPermissions } from '../../app/nativeApp';
+import { isTechnician } from '../../access/accessStore';
+import { OPEN_MORE, phoneBarState } from '../../responsive/screen';
 
 const STATUSES = [
   { key: 'online', dot: '#22c55e' },
@@ -69,6 +71,11 @@ const install = async () => {
 };
 
 const logout = () => Auth.logout();
+
+// OUTSIDER (conta Técnico): a barra de baixo do técnico é Telefone, Teams e Perfil; o resto que ele pode abrir (agenda,
+// e-mail, contatos) fica aqui, e abre na mesma tela do "Mais" (MobileTabbar)
+const hasMore = computed(() => isTechnician() && phoneBarState.more > 0);
+const openMore = () => window.dispatchEvent(new CustomEvent(OPEN_MORE));
 </script>
 
 <template>
@@ -232,6 +239,18 @@ const logout = () => Auth.logout();
         </p>
       </template>
     </section>
+
+    <div v-if="hasMore" class="px-4 mt-4">
+      <button
+        type="button"
+        class="w-full outsider-tech-button"
+        data-testid="outsider-tech-more"
+        @click="openMore"
+      >
+        <span class="i-lucide-layout-grid size-4" />
+        {{ t('OUTSIDER_VOICE.TECH.PROFILE.MORE') }}
+      </button>
+    </div>
 
     <div class="px-4 mt-4">
       <button

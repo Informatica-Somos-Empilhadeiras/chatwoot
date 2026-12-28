@@ -9,32 +9,28 @@
 // Fotos/vídeos mandados em sequência pela mesma pessoa viram um álbum só (teamsMedia.js), e o visualizador abre com
 // todas as fotos/vídeos do chat. "Selecionar" (ou o botão de encaminhar no balão) marca mensagens para encaminhar a
 // outros chats/canais (TeamsForwardDialog.vue) ou baixar os arquivos delas num .zip.
-import { computed, nextTick, provide, ref, watch } from 'vue';
-import { useAlert } from 'dashboard/composables';
+// Os ✓ dentro do balão da própria pessoa: ✓✓ azul quando viram (useTeamsSeen). Mais de 5 fotos de uma vez abrem a grade de
+// escolha e vão em lote (batches/). O que a conversa faz fica em useTeamsChat; no celular quem desenha é o TeamsPhoneChat.
+import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useMapGetter } from 'dashboard/composables/store';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
-import TeamsGraphAPI from 'dashboard/api/outsider/teamsGraph';
 import TeamsThreadHeader from './TeamsThreadHeader.vue';
 import TeamsComposer from './TeamsComposer.vue';
 import TeamsDropOverlay from './TeamsDropOverlay.vue';
 import TeamsMessageSheet from './TeamsMessageSheet.vue';
-import { useTeamsLongPress } from './useTeamsLongPress';
-import { useTeamsDrop } from './useTeamsDrop';
 import TeamsAttachments from './TeamsAttachments.vue';
+import TeamsText from './TeamsText.vue';
 import TeamsReactions from './TeamsReactions.vue';
 import TeamsMentionBar from './TeamsMentionBar.vue';
 import TeamsForwardDialog from './TeamsForwardDialog.vue';
-import { useTeamsThread } from './useTeamsThread';
-import {
-  downloadZip,
-  joinsAlbum,
-  startDownload,
-  viewerItems,
-} from './teamsMedia';
-import { dayKey, dayLabel, timeOf } from './helpers';
+import TeamsTicks from './TeamsTicks.vue';
+import TeamsBatchCard from './batches/TeamsBatchCard.vue';
+import TeamsBatchPicker from './batches/TeamsBatchPicker.vue';
+import { canForward } from './useTeamsSelection';
+import { useTeamsChat } from './useTeamsChat';
+import { timeOf } from './helpers';
 
 const props = defineProps({
   thread: { type: Object, required: true },
@@ -44,312 +40,57 @@ const props = defineProps({
 const emit = defineEmits(['back', 'changeView']);
 
 const { t } = useI18n();
-const currentUser = useMapGetter('getCurrentUser');
 const scroller = ref(null);
 const composer = ref(null);
-const isSending = ref(false);
-const quoteTo = ref(null);
-// "Mensagens novas" a partir do que chegou depois da última leitura (guardado ao abrir)
-const lastReadAt = props.thread.last_read_at
-  ? new Date(props.thread.last_read_at)
-  : null;
-
-const nearBottom = () => {
-  const el = scroller.value;
-  return !el || el.scrollHeight - el.scrollTop - el.clientHeight < 160;
-};
-const toBottom = () =>
-  nextTick(() => {
-    if (scroller.value) scroller.value.scrollTop = scroller.value.scrollHeight;
-  });
-
-const scrollToNew = () =>
-  nextTick(() => {
-    const divider = scroller.value?.querySelector('[data-teams-new]');
-    if (divider) divider.scrollIntoView({ block: 'center' });
-    else toBottom();
-  });
-
-const { items, more, isLoading, isLoadingOlder, loadOlder, send, retry } =
-  useTeamsThread(props.thread, {
-    mode: props.channelMode ? 'flat' : null,
-    onLoaded: scrollToNew,
-    onIncoming: message => {
-      const stick = nearBottom();
-      const index = items.value.findIndex(item => item.id === message.id);
-      if (index >= 0)
-        items.value.splice(index, 1, { ...items.value[index], ...message });
-      else items.value.push(message);
-      if (stick) toBottom();
-    },
-  });
-
-const olderKeepingPlace = async () => {
-  const el = scroller.value;
-  const before = el?.scrollHeight || 0;
-  await loadOlder();
-  nextTick(() => {
-    if (el) el.scrollTop = el.scrollHeight - before;
-  });
-};
-
-const showNames = computed(
-  () => props.channelMode || props.thread.chat_type !== 'oneOnOne'
-);
-
-const firstNewId = computed(() => {
-  if (!lastReadAt) return null;
-  const found = items.value.find(
-    item => !item.mine && new Date(item.sent_at) > lastReadAt
-  );
-  return found?.id || null;
-});
-
-// linhas com separador de dia, "Mensagens novas" e o nome/foto só na primeira mensagem de uma sequência;
-// fotos/vídeos seguidos da mesma pessoa entram na mesma linha (group), como o álbum do WhatsApp
-const rows = computed(() => {
-  const out = [];
-  let lastDay = null;
-  let last = null;
-  items.value.forEach(message => {
-    const previous = out[out.length - 1];
-    if (
-      previous?.type === 'message' &&
-      dayKey(message.sent_at) === lastDay &&
-      message.id !== firstNewId.value &&
-      joinsAlbum(previous.group[previous.group.length - 1], message)
-    ) {
-      previous.group.push(message);
-      last = message;
-      return;
-    }
-    const day = dayKey(message.sent_at);
-    if (day !== lastDay) {
-      out.push({
-        type: 'day',
-        key: `day-${day}`,
-        ...dayLabel(message.sent_at, t),
-      });
-      lastDay = day;
-      last = null;
-    }
-    if (message.id === firstNewId.value) {
-      out.push({ type: 'new', key: 'new' });
-      last = null;
-    }
-    const sameRun =
-      last &&
-      last.mine === message.mine &&
-      last.sender_name === message.sender_name &&
-      !message.quote &&
-      new Date(message.sent_at) - new Date(last.sent_at) < 5 * 60 * 1000;
-    out.push({
-      type: 'message',
-      key: message.id,
-      message,
-      group: [message],
-      first: !sameRun,
-    });
-    last = message;
-  });
-  return out;
-});
-
-const quoteTitle = quote =>
-  quote.post
-    ? t('OUTSIDER_TEAMS_AREA.QUOTE_POST', { name: quote.sender })
-    : quote.sender;
-
-const highlight = (id, extraClass = 'tms-flash') => {
-  const el =
-    scroller.value?.querySelector(`[data-teams-message="${id}"]`) ||
-    scroller.value?.querySelector(`[data-teams-ids~="${id}"]`);
-  if (!el) return false;
-  el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  el.classList.add(extraClass);
-  setTimeout(() => el.classList.remove(extraClass), 1600);
-  return true;
-};
-
-const jumpTo = quote => {
-  const target = items.value.find(
-    item => item.id === quote.message_id || item.graph_id === quote.graph_id
-  );
-  if (target) highlight(target.id);
-};
-
-// citação ainda não carregada: busca as mensagens anteriores até ela aparecer (no máximo 20 páginas)
-const jumpToMention = async mention => {
-  for (let page = 0; page < 20; page += 1) {
-    if (items.value.some(item => item.id === mention.id)) break;
-    if (!more.value) break;
-    // eslint-disable-next-line no-await-in-loop
-    await loadOlder();
-  }
-  await nextTick();
-  highlight(mention.id, 'tms-mention-target');
-};
-
-const loadedIds = computed(() => items.value.map(item => item.id));
-
-// ---------- selecionar, encaminhar e baixar vários ----------
-const selecting = ref(false);
-const selected = ref([]);
-const forwardIds = ref(null);
-const zipping = ref(false);
-
-const canForward = message =>
-  !!message?.graph_id && !message.deleted && message.status === 'sent';
-const groupIds = row => row.group.filter(canForward).map(message => message.id);
-const isSelected = row => {
-  const ids = groupIds(row);
-  return ids.length > 0 && ids.every(id => selected.value.includes(id));
-};
-const toggleSelect = row => {
-  const ids = groupIds(row);
-  if (!ids.length) return;
-  selected.value = isSelected(row)
-    ? selected.value.filter(id => !ids.includes(id))
-    : [...new Set([...selected.value, ...ids])];
-};
-const startSelect = row => {
-  selecting.value = true;
-  selected.value = [];
-  toggleSelect(row);
-};
-const cancelSelect = () => {
-  selecting.value = false;
-  selected.value = [];
-};
-// no modo seleção, clicar no balão marca/desmarca (e não abre foto, link, citação...)
-const onRowClick = (event, row) => {
-  if (!selecting.value) return;
-  event.preventDefault();
-  event.stopPropagation();
-  toggleSelect(row);
-};
-
-const selectedFiles = computed(() =>
-  items.value
-    .filter(message => selected.value.includes(message.id))
-    .flatMap(message =>
-      (message.attachments || [])
-        .filter(item => item.download_url)
-        .map(item => ({
-          message_id: message.id,
-          index: item.index,
-          url: item.download_url,
-        }))
-    )
-);
-
-const downloadSelected = async () => {
-  const list = selectedFiles.value;
-  if (!list.length || zipping.value) return;
-  if (list.length === 1) {
-    startDownload(list[0].url);
-    return;
-  }
-  zipping.value = true;
-  try {
-    await downloadZip(
-      props.thread.id,
-      list.map(({ message_id: messageId, index }) => ({
-        message_id: messageId,
-        index,
-      }))
-    );
-    useAlert(
-      t('OUTSIDER_TEAMS_AREA.SELECT.ZIP_STARTED', { count: list.length })
-    );
-  } catch (error) {
-    useAlert(t('OUTSIDER_TEAMS_AREA.ZIP_ERROR'));
-  } finally {
-    zipping.value = false;
-  }
-};
-
-const openForward = ids => {
-  const list = ids.filter(id =>
-    canForward(items.value.find(item => item.id === id))
-  );
-  if (list.length) forwardIds.value = list;
-};
-const onForwarded = () => {
-  forwardIds.value = null;
-  cancelSelect();
-};
-watch(
-  () => props.thread.id,
-  () => {
-    cancelSelect();
-    forwardIds.value = null;
-  }
-);
-
-// o visualizador de fotos/vídeos (TeamsAttachments) recebe tudo o que está carregado no chat e as ações daqui
-provide('teamsMedia', {
-  items: computed(() => viewerItems(items.value, t('OUTSIDER_TEAMS_AREA.YOU'))),
-  jump: id => highlight(id),
-  forward: id => openForward([id]),
-});
-
-const onReacted = updated => {
-  const index = items.value.findIndex(item => item.id === updated.id);
-  if (index >= 0)
-    items.value.splice(index, 1, { ...items.value[index], ...updated });
-};
-
-const answer = message => {
-  quoteTo.value = message;
-  composer.value?.focus();
-};
-
-const loadMembers = async () => {
-  const { data } = await TeamsGraphAPI.members(props.thread.id);
-  return data.payload;
-};
-
-const onSend = async ({ content, files }) => {
-  isSending.value = true;
-  const quote = quoteTo.value;
-  quoteTo.value = null;
-  const payload = { content, files, quoteId: quote?.id };
-  // no canal, a resposta entra na publicação da mensagem citada; sem citação, vira publicação nova
-  if (props.channelMode && quote)
-    payload.replyTo = quote.reply_to_graph_id || quote.graph_id;
-  const message = await send(payload);
-  isSending.value = false;
-  if (message && !items.value.some(item => item.id === message.id)) {
-    items.value.push(message);
-    toBottom();
-  }
-};
-
-const placeholder = computed(() => {
-  if (props.channelMode)
-    return quoteTo.value
-      ? t('OUTSIDER_TEAMS_AREA.WRITE_REPLY')
-      : t('OUTSIDER_TEAMS_AREA.WRITE_POST');
-  return props.thread.chat_type === 'oneOnOne'
-    ? t('OUTSIDER_TEAMS_AREA.WRITE_TO', { name: props.thread.title })
-    : t('OUTSIDER_TEAMS_AREA.WRITE_GROUP');
-});
-
-// celular: segurar o dedo no balão abre o menu da mensagem (TeamsMessageSheet)
-const sheetFor = ref(null);
-const press = useTeamsLongPress(target => {
-  if (!selecting.value) sheetFor.value = target;
-});
-const sheetRow = computed(() =>
-  sheetFor.value ? rows.value.find(row => row.key === sheetFor.value) : null
-);
-
-// soltar arquivos em qualquer lugar da conversa anexa na caixa de escrever
-const { dragging, dropHandlers } = useTeamsDrop(
-  list => composer.value?.addFiles(list),
-  () => props.canWrite && !selecting.value
-);
+const {
+  answer,
+  batches,
+  cancelSelect,
+  downloadFiles,
+  downloadSelected,
+  dragging,
+  dropHandlers,
+  filesOf,
+  forwardIds,
+  groupIds,
+  isLoading,
+  isLoadingOlder,
+  isSelected,
+  isSending,
+  items,
+  jumpTo,
+  jumpToMention,
+  loadMembers,
+  loadedIds,
+  more,
+  olderKeepingPlace,
+  onForwarded,
+  onReacted,
+  onRowClick,
+  onSend,
+  onSendPhotos,
+  openForward,
+  photosToSend,
+  placeholder,
+  press,
+  quoteTitle,
+  quoteTo,
+  retry,
+  rows,
+  seen,
+  seenNames,
+  selected,
+  selectedFiles,
+  selecting,
+  senderName,
+  sheetFor,
+  sheetRow,
+  showNames,
+  startSelect,
+  targetName,
+  ticksOf,
+  zipping,
+} = useTeamsChat(props, { scroller, composer });
 </script>
 
 <template>
@@ -407,9 +148,9 @@ const { dragging, dropHandlers } = useTeamsDrop(
           class="flex items-center gap-3 my-2 text-xs font-semibold tms-text"
           data-teams-new
         >
-          <span class="flex-1 h-px" style="background: var(--tms-accent)" />
+          <span class="flex-1 h-px tms-accent-bg" />
           {{ t('OUTSIDER_TEAMS_AREA.NEW_MESSAGES') }}
-          <span class="flex-1 h-px" style="background: var(--tms-accent)" />
+          <span class="flex-1 h-px tms-accent-bg" />
         </div>
         <div
           v-else
@@ -485,20 +226,17 @@ const { dragging, dropHandlers } = useTeamsDrop(
                     v-if="row.message.mentions_me"
                     class="flex items-center gap-1 px-1.5 mb-1 text-[11px] font-semibold rounded-md w-max tms-soft"
                   >
-                    @ {{ t('OUTSIDER_TEAMS_AREA.MENTIONED_YOU') }}
+                    {{ '@' }} {{ t('OUTSIDER_TEAMS_AREA.MENTIONED_YOU') }}
                   </span>
                   <button
-                    v-if="row.message.quote"
+                    v-if="row.quote"
                     type="button"
-                    class="block w-full px-2.5 py-1.5 mb-1.5 text-xs whitespace-normal rounded-lg !border-0 !border-l-[3px] !border-solid bg-n-alpha-1 text-start"
-                    style="border-color: var(--tms-accent)"
-                    @click="jumpTo(row.message.quote)"
+                    class="block w-full px-2.5 py-1.5 mb-1.5 text-xs whitespace-normal rounded-lg !border-0 !border-l-[3px] !border-solid !border-[var(--tms-accent)] bg-n-alpha-1 text-start"
+                    @click="jumpTo(row.quote)"
                   >
-                    <b class="block tms-text">{{
-                      quoteTitle(row.message.quote)
-                    }}</b>
+                    <b class="block tms-text">{{ quoteTitle(row.quote) }}</b>
                     <span class="line-clamp-2 text-n-slate-11">
-                      {{ row.message.quote.text }}
+                      {{ row.quote.text }}
                     </span>
                   </button>
                   <i v-if="row.message.deleted" class="text-n-slate-10">
@@ -511,12 +249,14 @@ const { dragging, dropHandlers } = useTeamsDrop(
                     >
                       {{ row.message.subject }}
                     </b>
-                    <span v-if="row.message.content">{{
-                      row.message.content
-                    }}</span>
+                    <TeamsText
+                      v-if="row.message.content"
+                      :text="row.message.content"
+                    />
                     <TeamsAttachments
                       :message="row.message"
                       :group="row.group.length > 1 ? row.group : null"
+                      :sent-in-batch="batches.doneIds.value.has(row.message.id)"
                     />
                   </template>
                   <span
@@ -525,6 +265,17 @@ const { dragging, dropHandlers } = useTeamsDrop(
                   >
                     {{ t('OUTSIDER_TEAMS_AREA.EDITED') }}
                   </span>
+                  <TeamsTicks
+                    v-if="
+                      row.message.mine &&
+                      row.message.status === 'sent' &&
+                      seen.active &&
+                      !row.message.deleted
+                    "
+                    class="float-right mt-1.5 -mb-0.5 ltr:ml-2 rtl:mr-2"
+                    :state="ticksOf(row)"
+                    :names="seenNames(row)"
+                  />
                 </div>
                 <button
                   v-if="
@@ -604,6 +355,13 @@ const { dragging, dropHandlers } = useTeamsDrop(
           </div>
         </div>
       </template>
+      <TeamsBatchCard
+        v-for="batch in batches.cards.value"
+        :key="batch.key"
+        :batch="batch"
+        @retry="batches.resend(batch)"
+        @discard="batches.discard(batch)"
+      />
     </div>
     <!-- modo seleção: no lugar da caixa de escrever -->
     <div
@@ -664,9 +422,12 @@ const { dragging, dropHandlers } = useTeamsDrop(
       :message="sheetRow.message"
       :can-write="canWrite"
       :can-forward="canForward(sheetRow.message)"
+      :can-download="filesOf(sheetRow.group).length > 0"
+      :seen="seen.active ? seen.detailsOf(sheetRow.message) : null"
       @close="sheetFor = null"
       @reply="answer(sheetRow.message)"
       @forward="openForward(groupIds(sheetRow))"
+      @download="downloadFiles(filesOf(sheetRow.group))"
       @select="startSelect(sheetRow)"
       @reacted="onReacted"
     />
@@ -680,7 +441,8 @@ const { dragging, dropHandlers } = useTeamsDrop(
     <TeamsComposer
       v-show="!selecting"
       ref="composer"
-      :sender-name="currentUser?.name || ''"
+      :sender-name="senderName"
+      batches
       :replying-to="quoteTo"
       :placeholder="placeholder"
       :disabled="!canWrite"
@@ -689,6 +451,15 @@ const { dragging, dropHandlers } = useTeamsDrop(
       :load-members="loadMembers"
       @cancel-reply="quoteTo = null"
       @send="onSend"
+      @photos="photosToSend = $event"
+    />
+    <TeamsBatchPicker
+      v-if="photosToSend"
+      :files="photosToSend.files"
+      :text="photosToSend.text"
+      :target="targetName"
+      @close="photosToSend = null"
+      @send="onSendPhotos"
     />
   </div>
 </template>

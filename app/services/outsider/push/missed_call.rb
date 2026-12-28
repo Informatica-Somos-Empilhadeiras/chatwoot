@@ -49,7 +49,7 @@ class Outsider::Push::MissedCall
     Outsider::Push.payload(
       kind: 'phone', title: "Ligação perdida · #{caller}", body: body,
       url: "#{Outsider::Push.site}/app/accounts/#{@account.id}/telefonia/calls", tag: "call-#{@call.id}",
-      person: @call.contact&.name.presence || caller, photo: @call.contact&.avatar_url.presence,
+      **Outsider::Push::Face.of(@call.contact), person: caller,
       open_label: 'Abrir Telefonia', call_label: 'Ligar de volta', number: @call.from_number
     ).merge(call: 'stop', linkedid: @call.linkedid)
   end

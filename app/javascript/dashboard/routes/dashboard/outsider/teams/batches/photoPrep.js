@@ -1,0 +1,64 @@
+// OUTSIDER (fotos em lote): prepara cada foto escolhida, uma por vez para não encher a memória do celular: a miniatura da
+// grade e, no celular, uma cópia mais leve (lado maior até 2560 px), para dezenas de fotos subirem rápido no 4G. A foto que
+// o aparelho não consegue abrir (HEIC, por exemplo), a animada e a que já é leve vão como estão.
+const MAX_SIDE = 2560;
+const THUMB_SIDE = 360;
+const LIGHT = 1024 * 1024;
+
+const toJpeg = async (source, side, quality) => {
+  const scale = Math.min(1, side / Math.max(source.width, source.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(source.width * scale));
+  canvas.height = Math.max(1, Math.round(source.height * scale));
+  const context = canvas.getContext('2d');
+  context.fillStyle = '#fff';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(source, 0, 0, canvas.width, canvas.height);
+  const blob = await new Promise(resolve => {
+    canvas.toBlob(resolve, 'image/jpeg', quality);
+  });
+  // devolve a memória da tela sem esperar o navegador limpar
+  canvas.width = 0;
+  canvas.height = 0;
+  return blob;
+};
+
+const jpegName = name => `${name.replace(/\.[^.]+$/, '') || 'foto'}.jpg`;
+
+const lighter = async (file, bitmap) => {
+  const small =
+    file.size <= LIGHT && Math.max(bitmap.width, bitmap.height) <= MAX_SIDE;
+  if (small || file.type === 'image/gif') return file;
+  const blob = await toJpeg(bitmap, MAX_SIDE, 0.85);
+  if (!blob || blob.size >= file.size) return file;
+  return new File([blob], jpegName(file.name), {
+    type: 'image/jpeg',
+    lastModified: file.lastModified,
+  });
+};
+
+// { file, thumb }: o arquivo que vai ser mandado e o endereço da miniatura ('' quando não dá para mostrar)
+export const preparePhoto = async (file, { shrink = false } = {}) => {
+  if (!file.type.startsWith('image/')) return { file, thumb: '' };
+  let bitmap = null;
+  try {
+    bitmap = await createImageBitmap(file);
+    const preview = await toJpeg(bitmap, THUMB_SIDE, 0.72);
+    return {
+      file: shrink ? await lighter(file, bitmap) : file,
+      thumb: preview ? URL.createObjectURL(preview) : '',
+    };
+  } catch {
+    return { file, thumb: '' };
+  } finally {
+    bitmap?.close();
+  }
+};
+
+let line = Promise.resolve();
+// na ordem em que foram escolhidas
+export const preparePhotoInTurn = (file, options) => {
+  line = line.then(() => preparePhoto(file, options));
+  return line;
+};

@@ -58,7 +58,9 @@ const mapsLink = computed(() =>
 );
 
 const tabClass = active =>
-  active ? 'bg-n-brand text-white' : 'bg-white text-[#333333] hover:bg-black/5';
+  active
+    ? 'bg-n-brand text-white'
+    : 'bg-white text-[#333333] hover:bg-n-black/5';
 </script>
 
 <template>
@@ -95,7 +97,7 @@ const tabClass = active =>
       </div>
       <div
         v-if="src && withPoint"
-        class="absolute flex overflow-hidden text-xs font-medium border rounded-md shadow-sm top-2 ltr:left-2 rtl:right-2 border-black/10"
+        class="absolute flex overflow-hidden text-xs font-medium border rounded-md shadow-sm top-2 ltr:left-2 rtl:right-2 border-n-black/10"
       >
         <button
           type="button"

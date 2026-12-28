@@ -53,6 +53,17 @@ Rails.application.routes.prepend do
                 post :forward
                 get :members
                 post :read
+                get :seen # OUTSIDER: até quando cada um leu (✓✓)
+                # OUTSIDER (fotos em lote): dezenas de fotos de uma vez (Outsider::Teams::Batches)
+                get :batches, to: 'teams_batches#index'
+                post :batches, to: 'teams_batches#create'
+              end
+            end
+            resources :teams_batches, only: [:show, :destroy] do
+              member do
+                post :files
+                post :finish
+                post :retry
               end
             end
           end
@@ -77,5 +88,8 @@ Rails.application.reloader.to_prepare do
   if Sidekiq.server?
     Sidekiq::Cron::Job.create(name: 'outsider_teams_graph_renew_job', cron: '17 * * * *',
                               class: 'Outsider::Teams::Graph::RenewJob', queue: 'scheduled_jobs')
+    # OUTSIDER (fotos em lote): apaga as fotos que ficaram guardadas sem ir para o Teams (Outsider::Teams::Batches)
+    Sidekiq::Cron::Job.create(name: 'outsider_teams_batches_cleanup_job', cron: '25 4 * * *',
+                              class: 'Outsider::Teams::Batches::CleanupJob', queue: 'scheduled_jobs')
   end
 end

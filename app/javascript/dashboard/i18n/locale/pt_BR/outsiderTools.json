@@ -953,6 +953,7 @@
     "OPEN_MENU": "Abrir o menu",
     "NAVIGATION": "Navegação principal",
     "MORE": "Mais",
+    "INBOX_SHORT": "Entrada",
     "BACK": "Voltar",
     "FULL_MENU": "Perfil, troca de conta e sair",
     "OPEN_PHONE": "Abrir o telefone",
@@ -1244,9 +1245,9 @@
       "ADMINISTRATOR_PLURAL": "Administradores",
       "AGENT_PLURAL": "Agentes",
       "TECHNICIAN_PLURAL": "Técnicos",
-      "ADMINISTRATOR_HINT": "Tudo liberado",
-      "AGENT_HINT": "Atende conversas",
-      "TECHNICIAN_HINT": "Só faz e recebe ligações"
+      "ADMINISTRATOR_HINT": "Vê e configura tudo.",
+      "AGENT_HINT": "Atende clientes, usa CRM, ERP e liga para fora.",
+      "TECHNICIAN_HINT": "Teams para conversar e enviar fotos. Liga só para ramais."
     },
     "SCREENS": {
       "PHONE": {
@@ -1255,7 +1256,7 @@
       },
       "PHONE_OUTBOUND": {
         "LABEL": "Ligar para fora (sair com número da empresa)",
-        "HINT": "Sem isto, liga só para ramais."
+        "HINT": "Sem isto, liga só para ramais. Técnico nunca liga para fora: a linha tem poucos canais."
       },
       "VOICE_PANEL": {
         "LABEL": "Painel e ligações da equipe",
@@ -1396,7 +1397,7 @@
         "TECHNICIAN": "padrão p/ técnicos"
       },
       "SUMMARY_ALL": "Tudo liberado",
-      "SUMMARY_PHONE": "Só telefone",
+      "SUMMARY_PHONE": "Ramais e Teams",
       "SUMMARY_SCREENS": "{count} telas",
       "ONE_MEMBER": "1 pessoa",
       "MEMBERS": "{count} pessoas",
@@ -1421,7 +1422,7 @@
     "PEOPLE": {
       "SEARCH": "Buscar nome, e-mail ou ramal",
       "ALL": "Todos ({count})",
-      "NEW": "Novo usuário",
+      "NEW": "Adicionar pessoa",
       "VOICE_OFF": "A telefonia está desligada nesta conta. O ramal fica guardado e passa a valer quando ela for ligada em Telefonia > Configurações.",
       "NO_EXTENSION": "sem ramal",
       "EXTENSION": "ramal {extension}",
@@ -1432,34 +1433,36 @@
       "ADMIN_PROFILE": "Administrador (tudo)",
       "EDIT_LINE": "Ramal",
       "EMPTY": "Ninguém encontrado.",
-      "NEW_TITLE": "Novo usuário",
-      "NEW_HINT": "A pessoa recebe um e-mail para criar a senha. Depois é só entrar pelo celular e instalar o app.",
+      "NEW_TITLE": "Adicionar pessoa",
+      "NEW_HINT": "A pessoa recebe um e-mail para criar a senha. Depois é só entrar pelo app Somos Chat.",
+      "NEW_HINT_TECHNICIAN": "A pessoa recebe um e-mail para criar a senha. Depois entra no app Somos Chat, conecta o Teams com a conta Microsoft dela e já vê os ramais.",
       "EDIT_TITLE": "Perfil e ramal de {name}",
       "NAME": "Nome",
       "EMAIL": "E-mail",
-      "TYPE": "Tipo de usuário",
+      "TYPE": "Tipo de conta",
       "DEFAULT_MARK": "(padrão)",
+      "CUSTOM_ROLE": "Função personalizada",
+      "NO_CUSTOM_ROLE": "Nenhuma",
       "BRANCH": "Filial",
       "NO_BRANCH": "Sem filial",
       "EXTENSION_LABEL": "Ramal",
       "EXTENSION_PLACEHOLDER": "201 a 599",
-      "EXTENSION_SUGGESTED": "livre, sugerido",
+      "EXTENSION_SUGGESTED": "Sugerido: próximo livre",
       "EXTENSION_HINT": "Vazio desliga o ramal.",
       "NUMBER": "Número de saída",
       "NUMBER_AUTO": "Automático (pelo estado do ramal)",
       "INBOUND": "Toca nas ligações que chegam para a empresa",
       "INBOUND_HINT": "Desligado: só toca quando alguém liga para o ramal dele.",
-      "TECHNICIAN_NOTE": "Técnico não precisa de caixa de entrada. Ao entrar pelo celular, a tela Meu telefone pede para instalar o app e ativar o aviso de ligação.",
       "SAVE": "Salvar",
-      "CREATE": "Cadastrar e enviar convite",
-      "CREATED": "Cadastrado. O convite foi enviado por e-mail.",
+      "CREATE": "Criar conta",
+      "CREATED": "Conta criada. O convite foi enviado por e-mail.",
       "UPDATED": "Salvo.",
       "ERRORS": {
         "EMAIL": "E-mail inválido ou já cadastrado nesta conta.",
         "EXTENSION": "Ramal inválido (201 a 599) ou já usado por outra pessoa.",
         "LINE": "Não deu para guardar o ramal. Confira o número de saída.",
         "PROFILE": "Escolha um perfil de acesso válido.",
-        "TYPE": "Escolha o tipo de usuário.",
+        "TYPE": "Escolha o tipo de conta.",
         "LIMIT": "A conta chegou ao limite de usuários.",
         "INVALID": "Não deu para salvar. Confira os campos."
       }
@@ -1471,6 +1474,17 @@
       "LIMIT": "A conta chegou ao limite de perfis.",
       "ADMINISTRATOR": "O perfil Administrador não muda.",
       "SYSTEM": "Os perfis prontos não podem ser apagados."
+    },
+    "TECHNICIAN_RULES": {
+      "CAN": "O técnico pode",
+      "CANNOT": "O técnico não pode",
+      "EXTENSIONS": "Ligar para ramais internos",
+      "RECEIVE": "Receber ligações no ramal",
+      "TEAMS": "Conversar e enviar fotos pelo Teams",
+      "OUTSIDE": "Ligar para fora pelo número da empresa",
+      "OUTSIDE_NUMBER": "Ligar para fora pelo {number}",
+      "CONVERSATIONS": "Ver conversas de clientes",
+      "CRM": "Ver CRM e ERP"
     }
   },
   "OUTSIDER_NOVIDADES": {

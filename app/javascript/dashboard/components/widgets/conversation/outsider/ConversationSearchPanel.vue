@@ -32,6 +32,7 @@ import {
   unixEndOfKey,
   unixFromKey,
 } from 'dashboard/helper/outsider/conversationHistory';
+import { openKeyboard } from 'dashboard/routes/dashboard/outsider/responsive/keyboard';
 
 const props = defineProps({
   conversationId: { type: Number, required: true },
@@ -280,7 +281,7 @@ const onEscape = () => {
 
 const clearText = () => {
   query.value = '';
-  inputRef.value?.focus();
+  openKeyboard(inputRef.value);
 };
 
 const toggleCalendar = () => {
@@ -361,7 +362,7 @@ watch(
   isOpen,
   open => {
     if (open) {
-      nextTick(() => inputRef.value?.focus());
+      nextTick(() => openKeyboard(inputRef.value));
       // a busca foi cancelada ao fechar: refaz com o que está escrito
       if (isStale.value && !loading.value) runSearch();
       return;

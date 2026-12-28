@@ -56,6 +56,7 @@ module Outsider::Push
   # test: aviso do botão "Enviar push de teste", que aparece mesmo com a pessoa olhando a tela de notificações
   # person: nome de quem mandou (as iniciais da foto redonda quando não tem foto); photo: foto dela
   # reply: token de resposta rápida (sem ele, o aviso não tem a caixa de resposta)
+  # person_id (código fixo da pessoa) e origin (caixa, chat ou canal): o app Android monta "Nome · origem" com a foto
   def payload(kind:, title:, body:, url:, tag:, **extra)
     path = url.to_s.sub(site, '')
     {
@@ -65,7 +66,7 @@ module Outsider::Push
       tag: tag, url: url, path: path, read: extra[:read], reply: extra[:reply], more: '%<n>s mensagens novas',
       open_label: extra[:open_label] || 'Abrir conversa', read_label: 'Marcar como lida', reply_label: 'Responder',
       reply_placeholder: 'Envie uma resposta rápida', test: extra[:test] || false
-    }.merge(extra.slice(:call_label, :number))
+    }.merge(extra.slice(:call_label, :number, :person_id, :origin))
   end
 
   def absolute(url)

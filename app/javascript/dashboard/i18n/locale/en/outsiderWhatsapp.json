@@ -289,7 +289,16 @@
       "ROTATE": "Rotate",
       "GO_TO_MESSAGE": "Go to message",
       "DOWNLOAD": "Download",
-      "CLOSE": "Close (Esc)"
+      "CLOSE": "Close (Esc)",
+      "COUNT": "{current} / {total}",
+      "TODAY": "Today",
+      "YESTERDAY": "Yesterday",
+      "BACK": "Back",
+      "SHARE": "Share",
+      "SHARE_OUT": "Share to another app",
+      "SHARE_ERROR": "Could not share it. Try downloading.",
+      "PINCH": "Pinch to zoom",
+      "SWIPE": "Swipe to the next one"
     },
     "PROFILE": {
       "TITLE": "Contact info",

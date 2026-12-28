@@ -4,21 +4,17 @@
 // permissões, então tudo que aparece no menu aparece aqui, e o que some lá some aqui.
 //
 // Hierarquia pensada para chegar em qualquer tela com no máximo 3 toques:
-// - 4 módulos fixos (Conversas, CRM, Telefonia, Contatos; os que a pessoa não tem dão a vez aos
-//   próximos) e "Mais" com o resto (Caixa de entrada, Status, Relatórios, Configurações...).
-// - Com ramal ligado, o telefone é o botão redondo do meio da barra (voice/phoneMenu.js): o agente
-//   abre o teclado; o administrador vê "Ligar" e os painéis da Telefonia. Aí ficam 3 módulos fixos,
-//   dois de cada lado do telefone, e a Telefonia sai dos fixos (o agente a encontra em "Mais").
-// - Conversas abre a lista direto (1 toque). Já na lista, tocar de novo em Conversas abre, logo
-//   acima do botão, os filtros e os canais (2 toques para trocar de canal).
-// - Módulo com várias seções (CRM, Telefonia, Contatos) abre as seções logo acima do botão.
-// - Em "Mais", um módulo com seções abre as seções no mesmo quadro (Mais > Relatórios > Visão geral).
-// A barra some com uma conversa aberta (a conversa usa a tela toda, como no WhatsApp) e com o
-// teclado aberto.
-// OUTSIDER (app Somos Chat): as opções abrem em tela cheia (MobileScreenMenu), não mais num quadro por cima:
-// "Mais" em cartões, subopções numa tela seguinte. O botão do telefone abre o telefone (teclado, recentes,
-// favoritos, contatos, ramais) para todos; os painéis da Telefonia do administrador ficam em Mais.
-import { computed, ref, watch, nextTick } from 'vue';
+// - até 4 botões fixos (Conversas, Telefone, Teams e CRM; os que a pessoa não tem dão a vez aos próximos) e "Mais" com o
+//   resto (Contatos, Status, Relatórios, Configurações...).
+// - Telefone (com ramal ligado) abre o telefone; os painéis da Telefonia do administrador ficam em "Mais".
+// - Conversas abre a lista direto (1 toque). Já na lista, tocar de novo em Conversas abre os filtros e os canais.
+// - Módulo com várias seções (CRM, Contatos) abre as seções em outra tela.
+// - Em "Mais", um módulo com seções abre as seções na tela seguinte (Mais > Relatórios > Visão geral).
+// A barra some com uma conversa aberta (a conversa usa a tela toda, como no WhatsApp) e com o teclado aberto.
+// OUTSIDER (app Somos Chat): barra lisa de ponta a ponta, com o nome embaixo de cada ícone, como no WhatsApp. As opções
+// abrem em tela cheia (MobileScreenMenu): "Mais" em cartões, subopções numa tela seguinte.
+// OUTSIDER (conta Técnico): o técnico tem só Telefone, Teams e Perfil; o que mais ele puder abrir fica no Perfil.
+import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { useEventListener, useWindowSize } from '@vueuse/core';
@@ -26,7 +22,15 @@ import { useStore } from 'vuex';
 import { useSidebarContext } from 'dashboard/components-next/sidebar/provider';
 import { phone } from '../voice/phone';
 import { PHONE_DOT, phoneState, revealPhone } from '../voice/phoneMenu';
-import { SMALL_SCREEN, viewportState } from './screen';
+import { keepSame } from 'dashboard/helper/outsider/keepSame';
+import { allows, isTechnician } from '../access/accessStore';
+import { TEAMS_ROUTE, teamsState, teamsVisible } from '../teams/teamsStore';
+import {
+  OPEN_MORE,
+  SMALL_SCREEN,
+  phoneBarState,
+  viewportState,
+} from './screen';
 import {
   renderIcon,
   makeAllowed,
@@ -43,18 +47,18 @@ const props = defineProps({
   menuItems: { type: Array, default: () => [] },
 });
 
-const PRIMARY = [
-  'OutsiderMyPhone',
-  'Conversation',
-  'OutsiderCrm',
-  'OutsiderVoice',
-  'Contacts',
-];
-const PRIMARY_SLOTS = 4;
-const PRIMARY_SLOTS_WITH_PHONE = 3;
+const SLOTS = 4;
 const VOICE = 'OutsiderVoice';
+const MY_PHONE = 'OutsiderMyPhone';
 const PHONE = 'phone';
+const TEAMS = 'teams';
+const PROFILE = 'profile';
 const CONVERSATION = 'Conversation';
+const INBOX = 'Inbox';
+const PHONE_ROUTE = 'outsider_my_phone';
+const PROFILE_TAB = 'perfil';
+// a ordem dos botões fixos (o que não estiver aqui completa a barra na ordem do menu)
+const ORDER = [CONVERSATION, PHONE, TEAMS, 'OutsiderCrm', 'Contacts'];
 // telas que são a conversa aberta ou janelas próprias: sem barra
 const HIDDEN_ROUTES = ['outsider_phone_window', 'inbox_view_conversation'];
 const SETTINGS = 'Settings';
@@ -70,32 +74,69 @@ const allowed = makeAllowed(isAllowed, resolvePath);
 
 const phoneOn = computed(() => phone.status !== 'off');
 
-const modules = computed(() => toModules(props.menuItems, allowed));
+const modules = computed(before =>
+  keepSame(before, toModules(props.menuItems, allowed))
+);
 
-const primaryModules = computed(() => {
-  const slots = phoneOn.value ? PRIMARY_SLOTS_WITH_PHONE : PRIMARY_SLOTS;
-  const skip = m => phoneOn.value && m.name === VOICE;
-  const list = PRIMARY.map(name => modules.value.find(m => m.name === name))
-    .filter(m => m && !skip(m))
-    .slice(0, slots);
-  modules.value.forEach(m => {
-    if (list.length < slots && !list.includes(m) && !skip(m)) list.push(m);
-  });
-  return list;
+const technician = computed(() => isTechnician());
+
+const phoneTab = computed(() => ({
+  key: PHONE,
+  label: t('OUTSIDER_NAV.PHONE.TITLE'),
+  icon: 'i-lucide-phone',
+}));
+const teamsTab = computed(() => ({
+  key: TEAMS,
+  label: t('OUTSIDER_APPS.TEAMS'),
+  icon: 'i-ph-microsoft-teams-logo',
+}));
+const profileTab = computed(() => ({
+  key: PROFILE,
+  label: t('OUTSIDER_VOICE.TECH.TABS.PERFIL'),
+  icon: 'i-lucide-user-round',
+}));
+// "Caixa de Entrada" não cabe embaixo do ícone
+const shortLabel = module =>
+  module.name === INBOX ? t('OUTSIDER_RESPONSIVE.INBOX_SHORT') : module.label;
+const moduleTab = module => ({
+  key: module.name,
+  label: shortLabel(module),
+  icon: module.icon,
+  module,
 });
-// com o telefone no meio: metade dos módulos de cada lado dele
-const leftModules = computed(() =>
-  phoneOn.value
-    ? primaryModules.value.slice(0, Math.ceil(primaryModules.value.length / 2))
-    : primaryModules.value
-);
-const rightModules = computed(() =>
-  phoneOn.value
-    ? primaryModules.value.slice(Math.ceil(primaryModules.value.length / 2))
-    : []
-);
+
+const tabs = computed(() => {
+  if (technician.value)
+    return [phoneTab.value, teamsTab.value, profileTab.value];
+  const byKey = {
+    [PHONE]: phoneOn.value ? phoneTab.value : null,
+    [TEAMS]: teamsVisible() && allows('teams', 'use') ? teamsTab.value : null,
+  };
+  modules.value.forEach(module => {
+    // o telefone já tem o botão dele; os painéis da Telefonia ficam em Mais
+    if (phoneOn.value && [VOICE, MY_PHONE].includes(module.name)) return;
+    byKey[module.name] = moduleTab(module);
+  });
+  const rest = Object.keys(byKey).filter(key => !ORDER.includes(key));
+  return [...ORDER, ...rest]
+    .map(key => byKey[key])
+    .filter(Boolean)
+    .slice(0, SLOTS);
+});
+
 const moreModules = computed(() =>
-  modules.value.filter(m => !primaryModules.value.includes(m))
+  modules.value.filter(
+    module =>
+      !tabs.value.some(tab => tab.key === module.name) &&
+      !(module.name === MY_PHONE && (phoneOn.value || technician.value))
+  )
+);
+watch(
+  () => moreModules.value.length,
+  count => {
+    phoneBarState.more = count;
+  },
+  { immediate: true }
 );
 
 const isItemActive = item => {
@@ -106,45 +147,40 @@ const isItemActive = item => {
   return !!item.activeOn?.includes(route.name) && paramsMatch(item, route);
 };
 const isModuleActive = module => itemsOf(module).some(isItemActive);
-const activeModule = computed(
+const isTabActive = tab => {
+  const onProfile =
+    technician.value &&
+    route.name === PHONE_ROUTE &&
+    route.params.tab === PROFILE_TAB;
+  if (tab.key === PROFILE) return onProfile;
+  if (tab.key === PHONE) return route.name === PHONE_ROUTE && !onProfile;
+  if (tab.key === TEAMS) return route.name === TEAMS_ROUTE;
+  return isModuleActive(tab.module);
+};
+const activeTab = computed(
   () =>
-    primaryModules.value.find(isModuleActive) ||
+    tabs.value.find(isTabActive)?.key ||
     (moreModules.value.some(isModuleActive) ? 'more' : null)
 );
 
 const countOf = item => countOfItem(item, store.getters);
 const moduleCount = module => moduleCountOf(module, store.getters);
+const tabCount = tab => {
+  if (tab.key === TEAMS)
+    return teamsState.unreadChats + teamsState.unreadChannels;
+  return tab.module ? moduleCount(tab.module) : 0;
+};
+const shortCount = count => (count > 99 ? '99+' : count);
 
-// ---------- quadro de opções acima do botão ----------
+// ---------- tela de opções ----------
 const sheet = ref(null); // { anchor, title, groups, back, actions }
-const buttons = ref({});
-const sheetRef = ref(null);
-const sheetStyle = ref({});
-const arrowLeft = ref(0);
 
 const closeSheet = () => {
   sheet.value = null;
 };
 
-const place = async () => {
-  await nextTick();
-  const button = buttons.value[sheet.value?.anchor];
-  const panel = sheetRef.value;
-  if (!button || !panel) return;
-  const rect = button.getBoundingClientRect();
-  const panelWidth = panel.offsetWidth;
-  const center = rect.left + rect.width / 2;
-  const left = Math.min(
-    Math.max(8, center - panelWidth / 2),
-    window.innerWidth - panelWidth - 8
-  );
-  sheetStyle.value = { left: `${left}px` };
-  arrowLeft.value = Math.min(Math.max(16, center - left), panelWidth - 16);
-};
-
 const openSheet = value => {
   sheet.value = value;
-  place();
 };
 
 const phoneAction = () =>
@@ -159,24 +195,23 @@ const phoneAction = () =>
       ]
     : [];
 
-// ---------- o botão do telefone no meio da barra ----------
+// ---------- o botão do telefone ----------
 const phoneStatus = computed(() => phoneState());
 const phoneInCall = computed(() => phoneStatus.value === 'in_call');
 const phoneDot = computed(
   () => PHONE_DOT[phoneStatus.value] || PHONE_DOT.offline
 );
-const phoneTitle = computed(
-  () =>
-    `${t('OUTSIDER_NAV.PHONE.TITLE')} · ${t(`OUTSIDER_NAV.PHONE.STATUS.${phoneStatus.value}`)}`
+const phoneTitle = computed(() =>
+  phoneOn.value
+    ? `${t('OUTSIDER_NAV.PHONE.TITLE')} · ${t(`OUTSIDER_NAV.PHONE.STATUS.${phoneStatus.value}`)}`
+    : t('OUTSIDER_NAV.PHONE.TITLE')
 );
 
-// o telefone (teclado, recentes, favoritos, contatos, ramais) em tela cheia, para todos
-const onPhone = () => {
+const goTo = (name, params = {}) => {
   closeSheet();
-  router.push({
-    name: 'outsider_my_phone',
-    params: { accountId: route.params.accountId },
-  });
+  router
+    .push({ name, params: { accountId: route.params.accountId, ...params } })
+    .catch(() => {});
 };
 
 const moduleSheet = (module, anchor, back = null) => ({
@@ -195,7 +230,7 @@ const go = to => {
 
 const conversationHome = module => module.groups[0]?.items[0]?.to;
 
-const onTab = module => {
+const openModule = module => {
   if (sheet.value?.anchor === module.name) {
     closeSheet();
     return;
@@ -205,7 +240,7 @@ const onTab = module => {
     return;
   }
   // Conversas: primeiro toque abre a lista; com a lista já aberta, abre canais e filtros
-  if (module.name === CONVERSATION && activeModule.value !== module) {
+  if (module.name === CONVERSATION && activeTab.value !== module.name) {
     go(conversationHome(module));
     return;
   }
@@ -215,6 +250,13 @@ const onTab = module => {
     return;
   }
   openSheet(moduleSheet(module, module.name));
+};
+
+const onTab = tab => {
+  if (tab.key === PHONE) goTo(PHONE_ROUTE);
+  else if (tab.key === PROFILE) goTo(PHONE_ROUTE, { tab: PROFILE_TAB });
+  else if (tab.key === TEAMS) goTo(TEAMS_ROUTE);
+  else openModule(tab.module);
 };
 
 // o menu lateral inteiro (troca de conta, perfil, sair) continua a um toque, pelo botão do Chatwoot
@@ -245,6 +287,8 @@ const onMore = () => {
   }
   openSheet(moreSheet());
 };
+// Perfil do técnico > Outras telas
+useEventListener(window, OPEN_MORE, () => openSheet(moreSheet()));
 
 const onSheetItem = item => {
   const module = item.module;
@@ -327,7 +371,7 @@ const visible = computed(
     // chat/canal do Teams aberto: a barra cobria a caixa de escrever
     !(route.name === 'outsider_teams' && route.params.threadId) &&
     !viewportState.keyboardOpen &&
-    primaryModules.value.length > 0
+    tabs.value.length > 0
 );
 
 watch(() => route.fullPath, closeSheet);
@@ -337,18 +381,11 @@ watch(visible, value => {
 useEventListener(window, 'keydown', event => {
   if (event.key === 'Escape') closeSheet();
 });
-useEventListener(window, 'resize', () => sheet.value && place());
-
-// só um botão fica "aberto" (ícone + nome): o do quadro aberto ou, sem quadro, o da tela atual
+// só um botão fica aceso: o da tela de opções aberta ou, sem ela, o da tela atual
 const highlighted = computed(() => {
-  if (sheet.value) return sheet.value.anchor;
-  if (activeModule.value === 'more') return 'more';
-  return activeModule.value?.name || null;
+  if (!sheet.value) return activeTab.value;
+  return technician.value ? PROFILE : sheet.value.anchor;
 });
-
-const setButton = (name, el) => {
-  if (el) buttons.value[name] = el;
-};
 </script>
 
 <template>
@@ -373,160 +410,72 @@ const setButton = (name, el) => {
         @close="closeSheet"
       />
       <nav
-        class="fixed inset-x-0 bottom-0 z-[46] px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pointer-events-none"
+        class="fixed inset-x-0 bottom-0 z-[46] flex border-t outsider-tabbar border-n-weak bg-n-solid-1"
         :aria-label="t('OUTSIDER_RESPONSIVE.NAVIGATION')"
         data-outsider-tabbar
       >
-        <div
-          class="flex items-center justify-around h-16 gap-1 px-1.5 mx-auto border shadow-lg pointer-events-auto max-w-md rounded-[1.375rem] border-n-weak bg-n-solid-1/95 backdrop-blur-md"
+        <button
+          v-for="tab in tabs"
+          :key="tab.key"
+          type="button"
+          class="outsider-tabbar__item"
+          :class="{ 'is-on': highlighted === tab.key }"
+          :aria-label="tab.key === PHONE ? phoneTitle : tab.label"
+          :aria-current="activeTab === tab.key ? 'page' : undefined"
+          :aria-expanded="sheet ? sheet.anchor === tab.key : undefined"
+          :data-testid="
+            tab.key === PHONE
+              ? 'outsider-phone-tab'
+              : `outsider-tabbar-${tab.key}`
+          "
+          @click="onTab(tab)"
         >
-          <button
-            v-for="module in leftModules"
-            :key="module.name"
-            :ref="el => setButton(module.name, el)"
-            type="button"
-            class="relative flex items-center justify-center min-w-0 gap-1.5 rounded-full h-11 transition-all duration-200 ease-out"
-            :class="
-              highlighted === module.name
-                ? [
-                    'bg-n-brand/10 text-n-brand dark:bg-n-brand/30 dark:text-n-slate-12 flex-auto max-w-[11rem]',
-                    phoneOn ? 'px-3' : 'px-4',
-                  ]
-                : [
-                    'flex-none text-n-slate-11 active:bg-n-alpha-2',
-                    phoneOn ? 'w-11' : 'w-12',
-                  ]
-            "
-            :aria-label="module.label"
-            :aria-current="activeModule === module ? 'page' : undefined"
-            :aria-expanded="sheet?.anchor === module.name"
-            @click="onTab(module)"
-          >
+          <span class="outsider-tabbar__pill">
+            <component :is="renderIcon(tab.icon)" />
+            <template v-if="tab.key === PHONE && phoneOn">
+              <span
+                v-if="phoneInCall"
+                class="absolute inset-0 rounded-full ring-2 ring-n-teal-9/60 animate-ping"
+              />
+              <span
+                class="absolute rounded-full bottom-0.5 end-3.5 size-2.5 ring-2 ring-n-solid-1"
+                :class="phoneDot"
+              />
+            </template>
+            <!-- na lista, tocar de novo abre os canais e filtros -->
             <span
-              class="grid shrink-0 size-6 place-content-center [&>span]:size-[22px] [&_svg]:size-[22px]"
-            >
-              <component :is="renderIcon(module.icon)" />
+              v-if="tab.key === CONVERSATION && activeTab === tab.key && !sheet"
+              class="absolute -translate-y-1/2 i-lucide-chevron-up size-3 top-1/2 end-1.5 opacity-70"
+            />
+            <span v-if="tabCount(tab) > 0" class="outsider-tabbar__count">
+              {{ shortCount(tabCount(tab)) }}
             </span>
-            <span
-              v-if="highlighted === module.name"
-              class="font-semibold truncate"
-              :class="phoneOn ? 'text-xs' : 'text-[13px]'"
-            >
-              {{ module.label }}
-            </span>
-            <span
-              v-if="
-                module.name === 'Conversation' &&
-                activeModule === module &&
-                !sheet
-              "
-              class="i-lucide-chevron-up size-3.5 shrink-0 opacity-70"
-            />
-            <span
-              v-if="moduleCount(module) > 0"
-              class="absolute top-1 ltr:right-[calc(50%-1.1rem)] rtl:left-[calc(50%-1.1rem)] size-2.5 rounded-full ring-2 ring-n-solid-1 outsider-brand-dot"
-              :class="{ hidden: highlighted === module.name }"
-            />
-          </button>
-          <button
-            v-if="phoneOn"
-            :ref="el => setButton(PHONE, el)"
-            type="button"
-            class="relative grid shrink-0 place-items-center text-white transition rounded-full shadow-lg size-14 -translate-y-3 bg-n-brand shadow-black/25 ring-4 ring-n-solid-1 active:scale-95"
-            :class="{ 'brightness-110': highlighted === PHONE }"
-            :aria-label="phoneTitle"
-            :aria-expanded="sheet?.anchor === PHONE"
-            data-testid="outsider-phone-tab"
-            @click="onPhone"
-          >
-            <span
-              v-if="phoneInCall"
-              class="absolute inset-0 rounded-full ring-4 ring-n-teal-9/50 animate-ping"
-            />
-            <span
-              :class="phoneInCall ? 'i-lucide-phone-call' : 'i-lucide-phone'"
-              class="size-6"
-            />
-            <span
-              class="absolute bottom-0.5 ltr:right-0.5 rtl:left-0.5 size-3 rounded-full ring-2 ring-n-solid-1"
-              :class="phoneDot"
-            />
-          </button>
-          <button
-            v-for="module in rightModules"
-            :key="module.name"
-            :ref="el => setButton(module.name, el)"
-            type="button"
-            class="relative flex items-center justify-center min-w-0 gap-1.5 rounded-full h-11 transition-all duration-200 ease-out"
-            :class="
-              highlighted === module.name
-                ? [
-                    'bg-n-brand/10 text-n-brand dark:bg-n-brand/30 dark:text-n-slate-12 flex-auto max-w-[11rem]',
-                    phoneOn ? 'px-3' : 'px-4',
-                  ]
-                : [
-                    'flex-none text-n-slate-11 active:bg-n-alpha-2',
-                    phoneOn ? 'w-11' : 'w-12',
-                  ]
-            "
-            :aria-label="module.label"
-            :aria-current="activeModule === module ? 'page' : undefined"
-            :aria-expanded="sheet?.anchor === module.name"
-            @click="onTab(module)"
-          >
-            <span
-              class="grid shrink-0 size-6 place-content-center [&>span]:size-[22px] [&_svg]:size-[22px]"
-            >
-              <component :is="renderIcon(module.icon)" />
-            </span>
-            <span
-              v-if="highlighted === module.name"
-              class="font-semibold truncate"
-              :class="phoneOn ? 'text-xs' : 'text-[13px]'"
-            >
-              {{ module.label }}
-            </span>
-            <span
-              v-if="
-                module.name === 'Conversation' &&
-                activeModule === module &&
-                !sheet
-              "
-              class="i-lucide-chevron-up size-3.5 shrink-0 opacity-70"
-            />
-            <span
-              v-if="moduleCount(module) > 0"
-              class="absolute top-1 ltr:right-[calc(50%-1.1rem)] rtl:left-[calc(50%-1.1rem)] size-2.5 rounded-full ring-2 ring-n-solid-1 outsider-brand-dot"
-              :class="{ hidden: highlighted === module.name }"
-            />
-          </button>
-          <button
-            v-if="moreModules.length"
-            :ref="el => setButton('more', el)"
-            type="button"
-            class="relative flex items-center justify-center min-w-0 gap-1.5 rounded-full h-11 transition-all duration-200 ease-out"
-            :class="
-              highlighted === 'more'
-                ? 'px-4 bg-n-brand/10 text-n-brand dark:bg-n-brand/30 dark:text-n-slate-12 flex-auto max-w-[11rem]'
-                : 'w-12 flex-none text-n-slate-11 active:bg-n-alpha-2'
-            "
-            :aria-label="t('OUTSIDER_RESPONSIVE.MORE')"
-            :aria-expanded="sheet?.anchor === 'more'"
-            @click="onMore"
-          >
-            <span class="i-lucide-layout-grid size-[22px] shrink-0" />
-            <span
-              v-if="highlighted === 'more'"
-              class="text-[13px] font-semibold truncate"
-            >
-              {{ t('OUTSIDER_RESPONSIVE.MORE') }}
-            </span>
+          </span>
+          <span class="outsider-tabbar__label">
+            <span>{{ tab.label }}</span>
+          </span>
+        </button>
+        <button
+          v-if="moreModules.length && !technician"
+          type="button"
+          class="outsider-tabbar__item"
+          :class="{ 'is-on': highlighted === 'more' }"
+          :aria-label="t('OUTSIDER_RESPONSIVE.MORE')"
+          :aria-expanded="sheet?.anchor === 'more'"
+          data-testid="outsider-tabbar-more"
+          @click="onMore"
+        >
+          <span class="outsider-tabbar__pill">
+            <span class="i-lucide-menu" />
             <span
               v-if="moreModules.some(m => moduleCount(m) > 0)"
-              class="absolute top-1 ltr:right-[calc(50%-1.1rem)] rtl:left-[calc(50%-1.1rem)] size-2.5 rounded-full ring-2 ring-n-solid-1 outsider-brand-dot"
+              class="absolute rounded-full top-0.5 end-3 size-2.5 ring-2 ring-n-solid-1 outsider-brand-dot"
             />
-          </button>
-        </div>
+          </span>
+          <span class="outsider-tabbar__label">
+            <span>{{ t('OUTSIDER_RESPONSIVE.MORE') }}</span>
+          </span>
+        </button>
       </nav>
     </template>
   </Teleport>

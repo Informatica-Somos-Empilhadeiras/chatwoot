@@ -31,6 +31,10 @@ const props = defineProps({
   message: { type: Object, required: true },
   // várias mensagens seguidas só com fotos/vídeos (álbum); a primeira é `message`
   group: { type: Array, default: null },
+  // álbum que a pessoa mandou em lote daqui: "34 fotos no Teams ✓" (batches/)
+  sentInBatch: { type: Boolean, default: false },
+  // celular: só as fotos, como no WhatsApp (baixar fica no menu da mensagem)
+  compact: { type: Boolean, default: false },
 });
 const { t } = useI18n();
 const media = inject('teamsMedia', null);
@@ -53,9 +57,12 @@ const isAlbum = computed(() => album.value.length > 1);
 const tileClass = position => {
   if (album.value.length === 3 && position === 0)
     return 'col-span-2 aspect-[2/1]';
-  return 'aspect-square';
+  return props.compact ? 'aspect-[5/4]' : 'aspect-square';
 };
 const albumCount = computed(() => {
+  const total = album.value.length;
+  if (props.sentInBatch)
+    return t('OUTSIDER_TEAMS_AREA.BATCH.SENT', { count: total }, total);
   const videos = album.value.filter(
     entry => entry.item.kind === 'video'
   ).length;
@@ -201,7 +208,7 @@ const open = item => {
           v-for="(entry, position) in tiles"
           :key="entry.key"
           type="button"
-          class="relative overflow-hidden rounded-md bg-n-alpha-2"
+          class="relative p-0 overflow-hidden rounded-md bg-n-alpha-2"
           :class="isAlbum ? tileClass(position) : 'max-h-72'"
           :title="entry.item.name"
           :data-teams-media="entry.key"
@@ -232,23 +239,30 @@ const open = item => {
           </span>
           <span
             v-if="entry.item.kind === 'video'"
-            class="absolute inset-0 grid m-auto text-white rounded-full size-10 place-items-center bg-black/50"
+            class="absolute inset-0 grid m-auto text-white rounded-full size-10 place-items-center bg-n-black/50"
           >
             <span class="i-lucide-play size-5" />
           </span>
           <span
             v-if="position === ALBUM_TILES - 1 && hidden > 0"
-            class="absolute inset-0 grid text-2xl font-semibold text-white place-items-center bg-black/55"
+            class="absolute inset-0 grid font-semibold text-white text-[1.625rem] place-items-center bg-n-black/55"
           >
             {{ `+${hidden}` }}
           </span>
         </button>
       </div>
       <div
+        v-if="!compact"
         class="flex items-center gap-2 mt-1 text-xs text-n-slate-11"
         :class="isAlbum ? '' : 'justify-end'"
       >
-        <span v-if="isAlbum" class="flex-1 truncate">{{ albumCount }}</span>
+        <span
+          v-if="isAlbum"
+          class="flex-1 truncate"
+          :class="{ 'font-semibold tms-text': sentInBatch }"
+        >
+          {{ albumCount }}
+        </span>
         <button
           v-if="isAlbum"
           type="button"
@@ -284,7 +298,7 @@ const open = item => {
         v-for="image in images"
         :key="`i-${image.index}`"
         type="button"
-        class="overflow-hidden rounded-lg bg-n-alpha-2"
+        class="p-0 overflow-hidden rounded-lg bg-n-alpha-2"
         :title="image.name"
         @click="open(image)"
       >
@@ -328,7 +342,7 @@ const open = item => {
       <button
         v-if="file.thumb_url && !broken[file.index]"
         type="button"
-        class="block w-full h-[130px] overflow-hidden bg-white border-b tms-border"
+        class="block w-full h-[130px] p-0 overflow-hidden bg-white border-b tms-border"
         :title="t('OUTSIDER_TEAMS_AREA.FILE_VIEW', { name: file.name })"
         @click="open(file)"
       >

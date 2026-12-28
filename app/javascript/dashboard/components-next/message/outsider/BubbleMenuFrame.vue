@@ -33,7 +33,7 @@ const openMenu = event => {
     <button
       v-if="showMenu"
       type="button"
-      class="absolute z-20 items-center justify-center hidden transition-all bg-white border rounded-full shadow-sm cursor-pointer peer group-hover:flex top-1 ltr:right-1.5 rtl:left-1.5 size-7 dark:bg-[#151718] border-black/5 dark:border-white/10 text-n-slate-11 hover:text-n-slate-12 hover:bg-slate-100 dark:hover:bg-slate-800"
+      class="absolute z-20 items-center justify-center hidden transition-all bg-white border rounded-full shadow-sm cursor-pointer peer group-hover:flex top-1 ltr:right-1.5 rtl:left-1.5 size-7 dark:bg-[#151718] border-n-black/5 dark:border-white/10 text-n-slate-11 hover:text-n-slate-12 hover:bg-slate-100 dark:hover:bg-slate-800"
       :title="t('OUTSIDER_WHATSAPP.MESSAGE_MENU')"
       @mousedown.prevent
       @click.prevent.stop="openMenu"

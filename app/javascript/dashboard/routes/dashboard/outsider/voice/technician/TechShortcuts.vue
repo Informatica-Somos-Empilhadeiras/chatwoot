@@ -1,23 +1,23 @@
 <script setup>
-// OUTSIDER (app Somos Chat): os atalhos do telefone (Favoritos, Recentes, Teclado, Contatos, Ramais). No Teclado são
-// botões redondos logo abaixo do número (o do meio aceso, com anéis); nas outras abas, uma fileira menor no topo verde.
+// OUTSIDER (app Somos Chat): os atalhos do telefone, sempre no topo e do mesmo tamanho em todas as abas (nada pula ao
+// trocar): Favoritos, Recentes, Teclado, Contatos e Ramais. O técnico só liga para ramais: Ramais, Recentes e Favoritos.
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { unseenMissed } from './techStore';
 
 const props = defineProps({
   tab: { type: String, required: true },
-  compact: { type: Boolean, default: false },
+  tabs: { type: Array, required: true },
 });
 const emit = defineEmits(['open']);
 
-const ITEMS = [
-  { key: 'favoritos', icon: 'i-lucide-star', label: 'FAVORITOS' },
-  { key: 'recentes', icon: 'i-lucide-history', label: 'RECENTES' },
-  { key: 'teclado', icon: 'i-lucide-grip', label: 'TECLADO' },
-  { key: 'contatos', icon: 'i-lucide-circle-user-round', label: 'CONTATOS' },
-  { key: 'ramais', icon: 'i-lucide-users', label: 'RAMAIS' },
-];
+const ICONS = {
+  favoritos: 'i-lucide-star',
+  recentes: 'i-lucide-clock',
+  teclado: 'i-lucide-grip',
+  contatos: 'i-lucide-square-user-round',
+  ramais: 'i-lucide-users',
+};
 
 const { t } = useI18n();
 const missed = computed(() => unseenMissed());
@@ -26,46 +26,38 @@ const isOn = key => props.tab === key;
 
 <template>
   <nav
-    class="flex justify-center"
-    :class="compact ? 'gap-1 px-2 pt-1 pb-2' : 'items-start gap-3.5'"
+    class="flex justify-around px-2 pt-3 pb-4"
     :aria-label="t('OUTSIDER_VOICE.TECH.TITLE')"
+    data-testid="outsider-tech-shortcuts"
   >
     <button
-      v-for="item in ITEMS"
-      :key="item.key"
+      v-for="key in tabs"
+      :key="key"
       type="button"
-      class="relative flex flex-col items-center"
-      :class="
-        compact
-          ? [
-              'flex-1 gap-1 py-1 text-[11px] rounded-xl',
-              isOn(item.key) ? 'text-[#a8ee6e] font-semibold' : 'text-white/75',
-            ]
-          : ['gap-2 w-[3.9rem] text-[11.5px] text-white', { 'font-semibold': isOn(item.key) }]
-      "
-      :data-testid="`outsider-tech-tab-${item.key}`"
-      @click="emit('open', item.key)"
+      class="relative flex flex-col items-center gap-2.5 flex-1 min-w-0 text-[13px] text-white"
+      :class="{ 'font-semibold': isOn(key) }"
+      :aria-current="isOn(key) ? 'page' : undefined"
+      :data-testid="`outsider-tech-tab-${key}`"
+      @click="emit('open', key)"
     >
       <span
-        v-if="!compact"
-        class="grid rounded-full place-content-center transition-all"
+        class="relative grid rounded-full size-[3.25rem] place-content-center transition-colors"
         :class="
-          isOn(item.key)
-            ? 'size-[3.9rem] -mt-1.5 bg-[#3EAC34] shadow-[0_0_0_9px_rgba(144,235,84,0.22),0_0_0_18px_rgba(255,255,255,0.04)]'
-            : 'size-[3.25rem] bg-[rgba(144,235,84,0.2)] active:bg-[rgba(144,235,84,0.35)]'
+          isOn(key)
+            ? 'bg-[#3EAC34] shadow-[0_0_0_6px_rgba(144,235,84,0.28)]'
+            : 'bg-[rgba(144,235,84,0.2)] active:bg-[rgba(144,235,84,0.35)]'
         "
       >
-        <span :class="item.icon" class="size-[22px]" />
+        <span :class="ICONS[key]" class="size-[22px]" />
+        <span
+          v-if="key === 'recentes' && missed"
+          class="absolute -top-1 -end-1 min-w-5 px-1 rounded-full bg-[#e53935] text-white text-[11px] font-bold leading-5 text-center"
+        >
+          {{ missed }}
+        </span>
       </span>
-      <span v-else :class="item.icon" class="size-[22px]" />
       <span class="whitespace-nowrap">
-        {{ t(`OUTSIDER_VOICE.TECH.TABS.${item.label}`) }}
-      </span>
-      <span
-        v-if="item.key === 'recentes' && missed"
-        class="absolute -top-1 end-1 min-w-[1.1rem] px-1 rounded-full bg-[#e53935] text-white text-[10px] font-bold leading-[1.1rem] text-center"
-      >
-        {{ missed }}
+        {{ t(`OUTSIDER_VOICE.TECH.TABS.${key.toUpperCase()}`) }}
       </span>
     </button>
   </nav>

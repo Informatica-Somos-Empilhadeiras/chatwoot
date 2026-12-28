@@ -53,7 +53,7 @@ onBeforeUnmount(() => off?.());
 
 <template>
   <section
-    class="fixed inset-x-0 top-0 z-[45] flex flex-col bg-n-background bottom-[calc(4.75rem+env(safe-area-inset-bottom))]"
+    class="fixed inset-x-0 top-0 z-[45] flex flex-col bg-n-background bottom-[var(--outsider-tabbar-height)]"
     data-outsider-screen-menu
   >
     <header

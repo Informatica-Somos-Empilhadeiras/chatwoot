@@ -62,7 +62,7 @@ const viewerAttachments = computed(() => [
         v-for="(attachment, index) in visibleAttachments"
         :key="attachment.id"
         type="button"
-        class="relative overflow-hidden rounded-lg bg-n-alpha-2"
+        class="relative p-0 overflow-hidden rounded-lg bg-n-alpha-2"
         :class="tileClass(index)"
         @click="selectedAttachment = attachment"
       >
@@ -91,13 +91,13 @@ const viewerAttachments = computed(() => [
         />
         <span
           v-if="isVideo(attachment)"
-          class="absolute inset-0 m-auto size-9 flex items-center justify-center rounded-full bg-black/50 text-white"
+          class="absolute inset-0 m-auto size-9 flex items-center justify-center rounded-full bg-n-black/50 text-white"
         >
           <Icon icon="i-lucide-play" class="size-5" />
         </span>
         <span
           v-if="index === VISIBLE_ITEMS - 1 && hiddenCount > 0"
-          class="absolute inset-0 flex items-center justify-center bg-black/50 text-3xl font-medium text-white"
+          class="absolute inset-0 flex items-center justify-center bg-n-black/50 text-3xl font-medium text-white"
         >
           {{ `+${hiddenCount}` }}
         </span>

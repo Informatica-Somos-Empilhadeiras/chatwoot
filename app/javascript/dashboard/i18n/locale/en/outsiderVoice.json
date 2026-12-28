@@ -909,8 +909,8 @@
         "ONLINE": "Available",
         "IN_CALL": "On a call",
         "BUSY": "Busy",
-        "PUSH": "App closed, rings through the notice",
-        "OFFLINE": "No phone connected"
+        "PUSH": "App closed, rings",
+        "OFFLINE": "No phone"
       },
       "CALL_TO": "Call {name}",
       "TODAY": "Today",
@@ -936,7 +936,8 @@
         "TEST_AUDIO": "Test sound",
         "PUSH": "Call notice on this device",
         "APP": "App on the phone",
-        "LOGOUT": "Log out"
+        "LOGOUT": "Log out",
+        "MORE": "Other screens"
       },
       "AVAILABILITY": {
         "ONLINE": "Available",
@@ -1006,7 +1007,7 @@
       "LINE_OUT": "Call from {line}",
       "FAVORITE": "Favorite",
       "FAVORITES_EMPTY": "No favorites yet",
-      "FAVORITES_HINT": "Tap the star on the Keypad, Recents or Contacts to keep it here.",
+      "FAVORITES_HINT": "Tap the star in Extensions, Recents or Contacts to keep it here.",
       "FAVORITES_FROM_RECENT": "See recents",
       "CONTACTS_SEARCH": "Search name or number",
       "CONTACTS_EMPTY": "No contacts with a phone.",
@@ -1031,7 +1032,12 @@
       "APP_NATIVE": {
         "TEXT": "Call and message alerts arrive through the Somos Chat app, even with the app closed. If something is missing, check the phone permissions.",
         "BUTTON": "Phone permissions"
-      }
+      },
+      "PHONE": "Phone",
+      "FAVORITE_ERROR": "Could not save the favorite. Check your connection and try again.",
+      "FAVORITE_EXTENSION": "Extension {extension}",
+      "FAVORITES_FROM_TEAM": "See the extensions",
+      "FAVORITES_SAVED": "Favorites are saved to your account. They stay here if you change phones."
     }
   }
 }

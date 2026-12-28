@@ -109,7 +109,7 @@ onMounted(load);
 <template>
   <TeleportWithDirection to="body">
     <div
-      class="fixed inset-0 z-[9998] grid p-4 place-items-center bg-black/50 tms"
+      class="fixed inset-0 z-[9998] grid p-4 place-items-center bg-n-black/50 tms"
       data-teams-forward
       @click.self="emit('close')"
     >

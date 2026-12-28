@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { useVuelidate } from '@vuelidate/core';
 import { required, minLength } from '@vuelidate/validators';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
@@ -7,6 +7,15 @@ import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
 import Button from 'dashboard/components-next/button/Button.vue';
 import Auth from '../../../../api/auth';
+import TechnicianFields from '../../outsider/access/TechnicianFields.vue'; // OUTSIDER (conta Técnico)
+import {
+  TECHNICIAN,
+  isTechnicianUser,
+  loadPeople,
+  personErrorKey,
+  personOf,
+  saveTechnicianRole,
+} from '../../outsider/access/technicianRole'; // OUTSIDER (conta Técnico)
 import wootConstants from 'dashboard/constants/globals';
 
 const props = defineProps({
@@ -51,6 +60,19 @@ const agentName = ref(props.name);
 const agentAvailability = ref(props.availability);
 const selectedRoleId = ref(props.customRoleId || props.type);
 const agentCredentials = ref({ email: props.email });
+// OUTSIDER (conta Técnico): filial e ramal, só para o técnico
+const technicianLine = ref({ branch: '', extension: '' });
+
+onMounted(async () => {
+  await loadPeople();
+  const { voice } = personOf(props.id) || {};
+  technicianLine.value = {
+    branch: voice?.branch || '',
+    extension: voice?.extension || '',
+  };
+  if (isTechnicianUser(props.id) && selectedRoleId.value === 'agent')
+    selectedRoleId.value = TECHNICIAN;
+});
 
 const rules = {
   agentName: { required, minLength: minLength(1) },
@@ -82,6 +104,12 @@ const roles = computed(() => {
       id: 'agent',
       name: 'agent',
       label: t('AGENT_MGMT.AGENT_TYPES.AGENT'),
+    },
+    // OUTSIDER (conta Técnico)
+    {
+      id: TECHNICIAN,
+      name: TECHNICIAN,
+      label: t('OUTSIDER_ACCESS.TYPES.TECHNICIAN'),
     },
   ];
 
@@ -131,15 +159,31 @@ const editAgent = async () => {
     if (selectedRole.value.name.startsWith('custom_')) {
       payload.custom_role_id = selectedRole.value.id;
     } else {
-      payload.role = selectedRole.value.name;
+      // OUTSIDER (conta Técnico): no Chatwoot o técnico é um agente
+      payload.role =
+        selectedRole.value.name === TECHNICIAN
+          ? 'agent'
+          : selectedRole.value.name;
       payload.custom_role_id = null;
     }
 
     await store.dispatch('agents/update', payload);
+    // OUTSIDER (conta Técnico): vira técnico ou volta a ser agente
+    await saveTechnicianRole(
+      props.id,
+      selectedRole.value.name,
+      technicianLine.value
+    );
+    loadPeople();
     useAlert(t('AGENT_MGMT.EDIT.API.SUCCESS_MESSAGE'));
     emit('close');
   } catch (error) {
-    useAlert(t('AGENT_MGMT.EDIT.API.ERROR_MESSAGE'));
+    // OUTSIDER (conta Técnico): ramal repetido ou fora da faixa
+    useAlert(
+      personErrorKey(error) === 'EXTENSION'
+        ? t('OUTSIDER_ACCESS.PEOPLE.ERRORS.EXTENSION')
+        : t('AGENT_MGMT.EDIT.API.ERROR_MESSAGE')
+    );
   }
 };
 
@@ -203,6 +247,14 @@ const resetPassword = async () => {
           </span>
         </label>
       </div>
+
+      <!-- OUTSIDER (conta Técnico) -->
+      <TechnicianFields
+        v-if="selectedRoleId === TECHNICIAN"
+        v-model:branch="technicianLine.branch"
+        v-model:extension="technicianLine.extension"
+        :suggest="!isTechnicianUser(id)"
+      />
 
       <div class="flex flex-row justify-start w-full gap-2 px-0 py-2">
         <div class="w-[50%] ltr:text-left rtl:text-right">

@@ -60,6 +60,10 @@ class Outsider::Push::CustomerMessage
     group && sender_name != @conversation.contact&.name ? "#{sender_name}: #{text}" : text
   end
 
+  def face
+    Outsider::Push::Face.of(@conversation.contact).tap { |face| face[:person] = face[:person].presence || sender_name }
+  end
+
   def kind
     WHATSAPP_CHANNELS.include?(@conversation.inbox.channel_type) ? 'whatsapp' : 'chatwoot'
   end
@@ -67,8 +71,8 @@ class Outsider::Push::CustomerMessage
   def payload_for(user)
     url = "#{Outsider::Push.site}/app/accounts/#{@account.id}/conversations/#{@conversation.display_id}"
     Outsider::Push.payload(
-      kind: kind, title: title, body: body(user), url: url, tag: "c-#{@conversation.id}",
-      person: @conversation.contact&.name.presence || sender_name, photo: @conversation.contact&.avatar_url.presence,
+      kind: kind, title: title, body: body(user), url: url, tag: "c-#{@conversation.id}", origin: @conversation.inbox.name,
+      **face,
       read: Outsider::Push.read_token({ 'u' => user.id, 'c' => @conversation.id }),
       reply: Outsider::Push.reply_token({ 'u' => user.id, 'c' => @conversation.id })
     )

@@ -1,0 +1,372 @@
+<script setup>
+// OUTSIDER (fotos em lote): o andamento de um envio de fotos, no fim da conversa. Um balão com as fotos, a legenda, a barra
+// (claro: chegou ao Chatwoot; escuro: já está no Teams) e os lotes de 10; se alguma não foi, um cartão para tentar de novo
+// ou descartar. As cores são as da área Teams (roxo no computador, verde no celular).
+import { computed, onBeforeUnmount, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
+import Icon from 'dashboard/components-next/icon/Icon.vue';
+import { timeOf } from '../helpers';
+
+const props = defineProps({
+  batch: { type: Object, required: true },
+});
+const emit = defineEmits(['retry', 'discard']);
+
+const TILES = 4;
+const { t } = useI18n();
+const T = 'OUTSIDER_TEAMS_AREA.BATCH';
+
+const failed = computed(
+  () => props.batch.status === 'failed' && !props.batch.busy
+);
+const phase = computed(() =>
+  props.batch.status === 'failed' ? 'uploading' : props.batch.status
+);
+// dá para cancelar enquanto as fotos não estão todas no servidor
+const canCancel = computed(() =>
+  ['preparing', 'uploading'].includes(props.batch.status)
+);
+
+const tiles = computed(() =>
+  Array.from(
+    { length: Math.min(props.batch.total, TILES) },
+    (_, index) => props.batch.thumbs[index]?.url || ''
+  )
+);
+const percent = value =>
+  `${Math.round((100 * value) / Math.max(props.batch.total, 1))}%`;
+
+const status = computed(() => {
+  const { total, ready, uploaded, sent, waiting } = props.batch;
+  if (phase.value === 'sending')
+    return t(`${T}.SENDING`, { count: sent, total });
+  if (phase.value === 'preparing' && ready < total)
+    return t(`${T}.PREPARING`, { count: ready, total });
+  return waiting
+    ? t(`${T}.WAITING_TURN`)
+    : t(`${T}.UPLOADING`, { count: uploaded, total });
+});
+const notice = computed(() => {
+  if (props.batch.offline) return t(`${T}.OFFLINE`);
+  if (phase.value === 'sending') return t(`${T}.SAFE`);
+  return phase.value === 'uploading' ? t(`${T}.RESUMES`) : '';
+});
+
+// ---------- não foram ----------
+const KNOWN_ERRORS = [
+  'not_connected',
+  'reconnect',
+  'too_many_batches',
+  'too_big',
+  'file_too_big',
+  'not_uploaded',
+];
+const failure = computed(() => {
+  const { failed: count, sent, total, canRetry, error } = props.batch;
+  const text = [
+    sent ? t(`${T}.OTHERS_SENT`, { count: sent }, sent) : '',
+    canRetry
+      ? t(`${T}.KEPT`, { count }, count)
+      : t(`${T}.NOT_HERE`, { count }, count),
+  ];
+  return {
+    title: t(`${T}.NOT_SENT`, { count, total }, count),
+    text: text.filter(Boolean).join(' '),
+    reason: KNOWN_ERRORS.includes(error)
+      ? t(`${T}.ERRORS.${error.toUpperCase()}`)
+      : '',
+  };
+});
+
+// descartar apaga as fotos guardadas: pede um segundo toque
+const confirming = ref(false);
+let timer = null;
+const discard = () => {
+  if (!confirming.value) {
+    confirming.value = true;
+    timer = setTimeout(() => {
+      confirming.value = false;
+    }, 4000);
+    return;
+  }
+  clearTimeout(timer);
+  confirming.value = false;
+  emit('discard');
+};
+onBeforeUnmount(() => clearTimeout(timer));
+</script>
+
+<template>
+  <div
+    v-if="failed"
+    class="self-end mt-2 tms-batch tms-batch--failed"
+    data-teams-batch="failed"
+  >
+    <p class="flex items-center gap-2 mb-0 font-semibold text-n-ruby-11">
+      <Icon icon="i-lucide-rotate-cw" class="size-5 shrink-0" />
+      {{ failure.title }}
+    </p>
+    <p class="mt-1 mb-0 text-sm text-n-slate-11">
+      {{ failure.text }}
+      <span v-if="failure.reason" class="block mt-1">{{ failure.reason }}</span>
+    </p>
+    <div class="flex gap-2 mt-2.5">
+      <button
+        v-if="batch.canRetry"
+        type="button"
+        class="tms-batch__button tms-accent-bg"
+        data-teams-batch-retry
+        @click="emit('retry')"
+      >
+        {{ t(`${T}.RETRY`) }}
+      </button>
+      <button
+        type="button"
+        class="tms-batch__button"
+        :class="confirming ? 'bg-n-ruby-9 text-white' : 'tms-soft'"
+        data-teams-batch-discard
+        @click="discard"
+      >
+        {{ confirming ? t(`${T}.DISCARD_CONFIRM`) : t(`${T}.DISCARD`) }}
+      </button>
+    </div>
+  </div>
+
+  <template v-else>
+    <div
+      class="self-end mt-2 tms-batch tms-mine"
+      :data-teams-batch="batch.status"
+    >
+      <div class="tms-batch__photos" :class="{ 'is-one': tiles.length === 1 }">
+        <span
+          v-for="(url, index) in tiles"
+          :key="index"
+          :class="{ 'is-wide': tiles.length === 3 && index === 0 }"
+        >
+          <img v-if="url" :src="url" alt="" />
+          <Icon v-else icon="i-lucide-image" class="size-6" />
+          <b v-if="index === TILES - 1 && batch.total > TILES">
+            {{ `+${batch.total - TILES}` }}
+          </b>
+        </span>
+        <button
+          v-if="canCancel"
+          type="button"
+          class="tms-batch__cancel"
+          :aria-label="t(`${T}.CANCEL`)"
+          :disabled="batch.busy"
+          data-teams-batch-cancel
+          @click="emit('discard')"
+        >
+          <Icon icon="i-lucide-x" class="size-5" />
+        </button>
+      </div>
+      <p
+        v-if="batch.caption"
+        class="mt-1.5 mb-0 break-words whitespace-pre-wrap"
+      >
+        {{ batch.caption }}
+      </p>
+      <div class="tms-batch__bar">
+        <i :style="{ width: percent(batch.uploaded) }" />
+        <i :style="{ width: percent(batch.sent) }" />
+      </div>
+      <p class="mb-0 text-sm font-semibold tms-text" data-teams-batch-status>
+        {{ batch.busy && canCancel ? t(`${T}.CANCELLING`) : status }}
+      </p>
+      <ul
+        v-if="phase === 'sending' && batch.lots.length > 1"
+        class="tms-batch__lots"
+      >
+        <li
+          v-for="lot in batch.lots"
+          :key="lot.from"
+          :class="`is-${lot.state}`"
+        >
+          {{ t(`${T}.LOT`, { from: lot.from, to: lot.to })
+          }}<Icon
+            v-if="lot.state === 'sent'"
+            icon="i-lucide-check"
+            class="size-3"
+          /><template v-else-if="lot.state === 'sending'">{{ '…' }}</template>
+        </li>
+      </ul>
+      <span class="block mt-1 text-[11px] text-end text-n-slate-11">
+        {{ timeOf(batch.createdAt) }}
+      </span>
+    </div>
+    <p v-if="notice" class="tms-batch__notice">{{ notice }}</p>
+  </template>
+</template>
+
+<style scoped>
+.tms-batch {
+  width: 19rem;
+  max-width: 88%;
+  flex: none;
+  padding: 0.5rem;
+  border-radius: 0.875rem;
+  border-start-end-radius: 0.125rem;
+  box-shadow: 0 1px 1px rgba(11, 20, 26, 0.13);
+  color: rgb(var(--slate-12));
+  font-size: 0.9375rem;
+  line-height: 1.35;
+}
+
+.tms-batch--failed {
+  padding: 0.75rem;
+  background: rgb(var(--solid-1));
+}
+
+.tms-batch__photos {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  border-radius: 0.5rem;
+  gap: 3px;
+  grid-template-columns: 1fr 1fr;
+}
+
+.tms-batch__photos.is-one {
+  grid-template-columns: 1fr;
+}
+
+.tms-batch__photos > span {
+  position: relative;
+  display: grid;
+  aspect-ratio: 5 / 4;
+  background: rgba(127, 127, 127, 0.2);
+  color: rgb(var(--slate-10));
+  place-items: center;
+}
+
+.tms-batch__photos > .is-wide {
+  aspect-ratio: 5 / 2;
+  grid-column: span 2;
+}
+
+.tms-batch__photos img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.tms-batch__photos b {
+  position: absolute;
+  display: grid;
+  width: 100%;
+  height: 100%;
+  background: rgba(11, 20, 26, 0.55);
+  color: #fff;
+  font-size: 1.625rem;
+  font-weight: 600;
+  place-items: center;
+}
+
+.tms-batch__cancel {
+  position: absolute;
+  top: 0.375rem;
+  right: 0.375rem;
+  display: grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 999px;
+  background: rgba(11, 20, 26, 0.6);
+  color: #fff;
+  place-items: center;
+}
+
+.tms-batch__cancel:disabled {
+  opacity: 0.5;
+}
+
+.tms-batch__bar {
+  position: relative;
+  overflow: hidden;
+  height: 0.375rem;
+  margin: 0.5rem 0 0.375rem;
+  border-radius: 999px;
+  background: rgba(127, 127, 127, 0.22);
+}
+
+.tms-batch__bar i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 999px;
+  background: var(--tms-accent);
+  opacity: 0.32;
+  transition: width 0.4s;
+}
+
+.tms-batch__bar i:last-child {
+  opacity: 1;
+}
+
+.tms-batch__lots {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 0;
+  margin: 0.4375rem 0 0;
+  gap: 0.3125rem;
+  list-style: none;
+}
+
+.tms-batch__lots li {
+  display: flex;
+  align-items: center;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.5rem;
+  background: rgba(127, 127, 127, 0.18);
+  color: rgb(var(--slate-11));
+  font-size: 0.75rem;
+  font-weight: 600;
+  gap: 0.2rem;
+}
+
+.tms-batch__lots .is-sent {
+  background: var(--tms-accent);
+  color: #fff;
+}
+
+.tms-batch__lots .is-sending {
+  background: #fff3bf;
+  color: #7a5b00;
+}
+
+.tms-batch__lots .is-failed {
+  background: #fde8e6;
+  color: #b42318;
+}
+
+.tms-batch__notice {
+  width: max-content;
+  max-width: min(21rem, 92%);
+  flex: none;
+  align-self: center;
+  padding: 0.5rem 0.875rem;
+  margin: 0.625rem 0 0;
+  border-radius: 0.75rem;
+  background: #fff5c9;
+  color: #6b5300;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.dark .tms-batch__notice {
+  background: #2f2a14;
+  color: #f0d98a;
+}
+
+.tms-batch__button {
+  min-height: 2.5rem;
+  flex: 1;
+  padding: 0 0.75rem;
+  border-radius: 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+</style>

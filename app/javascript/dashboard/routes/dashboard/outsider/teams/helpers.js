@@ -12,6 +12,11 @@ export const timeOf = iso => {
   return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 };
 
+export const dayMonth = iso => {
+  const date = new Date(iso);
+  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}`;
+};
+
 // lista: hora se for hoje, "Ontem", dia da semana nesta semana, senão dd/mm
 export const listTime = (iso, t, locale = 'pt-BR') => {
   if (!iso) return '';
@@ -25,7 +30,7 @@ export const listTime = (iso, t, locale = 'pt-BR') => {
     const day = date.toLocaleDateString(locale, { weekday: 'short' });
     return day.replace('.', '').replace(/^\w/, c => c.toUpperCase());
   }
-  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}`;
+  return dayMonth(iso);
 };
 
 // separador de dia: "Hoje", "Ontem" ou "sábado, 8 de novembro"

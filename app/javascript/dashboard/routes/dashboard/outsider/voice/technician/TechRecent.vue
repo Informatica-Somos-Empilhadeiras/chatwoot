@@ -3,8 +3,8 @@
 // OUTSIDER (app Somos Chat): histórico de ligações (só o histórico, nunca a gravação), pelo voice/history do servidor:
 // - consultor: só as dele (as que fez ou tentou, as que atendeu e as que tocaram para ele sem resposta);
 // - administrador: as de todos, com "Consultor: Todos" no topo para ver um só, e o nome de quem atendeu ou ligou.
-// Filtros Todas, Feitas, Recebidas e Não atendidas (com o número dos últimos 7 dias). Um toque liga de novo; a estrela
-// guarda nos Favoritos.
+// Filtros Todas, Não atendidas, Feitas e Recebidas (com o número dos últimos 7 dias). Tentativas seguidas do mesmo número
+// viram uma linha só, com a quantidade. Um toque liga de novo; a estrela guarda nos Favoritos.
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
@@ -13,9 +13,9 @@ import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
 import { dial } from '../phone';
 import { formatPhone, formatTalkTime } from '../format';
 import { colleagueOf } from './techStore';
-import { isFavorite, toggleFavorite } from './favorites';
+import TechStar from './TechStar.vue';
 
-const KINDS = ['all', 'out', 'in', 'missed'];
+const KINDS = ['all', 'missed', 'out', 'in'];
 const NOT_ANSWERED = ['missed', 'unanswered', 'busy', 'failed'];
 
 const { t, locale } = useI18n();
@@ -72,6 +72,17 @@ const dayLabel = date => {
   });
 };
 
+const notAnswered = call => NOT_ANSWERED.includes(call.status);
+
+// a mesma pessoa, no mesmo sentido, sem resposta, uma atrás da outra: "Patrícia (2)"
+const repeats = (call, before) =>
+  !!before &&
+  notAnswered(call) &&
+  notAnswered(before) &&
+  call.number === before.number &&
+  call.direction === before.direction &&
+  call.agent === before.agent;
+
 const groups = computed(() => {
   const result = [];
   calls.value.forEach(call => {
@@ -82,7 +93,9 @@ const groups = computed(() => {
       group = { key, label: dayLabel(date), calls: [] };
       result.push(group);
     }
-    group.calls.push(call);
+    const before = group.calls[group.calls.length - 1];
+    if (repeats(call, before)) before.times += 1;
+    else group.calls.push({ ...call, times: 1 });
   });
   return result;
 });
@@ -97,8 +110,6 @@ const nameOf = call => {
   }
   return formatPhone(call.number);
 };
-
-const notAnswered = call => NOT_ANSWERED.includes(call.status);
 
 const time = call =>
   new Date(call.started_at).toLocaleTimeString(locale.value.replace('_', '-'), {
@@ -136,13 +147,6 @@ const callBack = call => {
   const error = dial(call.number);
   if (error) useAlert(t(`OUTSIDER_VOICE.PHONE.ERRORS.${error}`));
 };
-
-const star = call =>
-  toggleFavorite({
-    number: call.number,
-    name: call.name?.includes('→') ? '' : call.name,
-    thumbnail: call.thumbnail,
-  });
 </script>
 
 <template>
@@ -166,12 +170,12 @@ const star = call =>
       </select>
     </label>
 
-    <div class="flex gap-1.5 px-3 pt-3 pb-1 overflow-x-auto no-scrollbar">
+    <div class="flex gap-2 px-3.5 pt-3.5 pb-1 overflow-x-auto no-scrollbar">
       <button
         v-for="item in KINDS"
         :key="item"
         type="button"
-        class="px-2.5 h-8 text-[13px] font-semibold rounded-full whitespace-nowrap shrink-0"
+        class="px-3.5 h-9 text-[13.5px] font-semibold rounded-full whitespace-nowrap shrink-0"
         :class="[
           kind === item
             ? 'bg-[#d9f5c4] text-[#00663B]'
@@ -195,51 +199,48 @@ const star = call =>
 
     <template v-for="group in groups" :key="group.key">
       <p
-        class="px-4 pt-3 pb-1 mb-0 text-xs font-bold tracking-wide uppercase text-[#00663B] dark:text-n-slate-11"
+        class="px-4 pt-3 pb-1 mb-0 text-[13px] font-bold tracking-wide uppercase text-[#00663B] dark:text-n-slate-11"
       >
         {{ group.label }}
       </p>
       <div
         v-for="call in group.calls"
         :key="call.id"
-        class="flex items-center gap-3 ps-4 pe-2"
+        class="flex items-center gap-3 ps-4 pe-3"
+        :data-testid="`outsider-tech-call-${call.id}`"
       >
         <Avatar
           :name="nameOf(call)"
           :src="call.thumbnail || ''"
-          :size="44"
+          :size="48"
           rounded-full
           class="shrink-0"
         />
-        <button
-          type="button"
-          class="flex-1 min-w-0 py-2.5 text-left border-b border-n-weak"
-          :aria-label="t('OUTSIDER_VOICE.TECH.CALL_TO', { name: nameOf(call) })"
-          @click="callBack(call)"
+        <div
+          class="flex items-center flex-1 min-w-0 gap-1 py-3 border-b border-n-weak"
         >
-          <span class="flex items-baseline justify-between gap-2">
+          <button
+            type="button"
+            class="flex-1 min-w-0 text-left"
+            :aria-label="
+              t('OUTSIDER_VOICE.TECH.CALL_TO', { name: nameOf(call) })
+            "
+            @click="callBack(call)"
+          >
             <span
-              class="text-[15px] font-semibold truncate"
+              class="block text-[15.5px] font-semibold truncate"
               :class="
                 call.direction === 'in' && notAnswered(call)
-                  ? 'text-[#e53935]'
+                  ? 'text-[#d32f2f]'
                   : 'text-n-slate-12'
               "
             >
               {{ nameOf(call) }}
+              <template v-if="call.times > 1">({{ call.times }})</template>
             </span>
-            <span class="text-xs text-n-slate-11 shrink-0">{{
-              time(call)
-            }}</span>
-          </span>
-          <span class="flex items-center justify-between gap-2 mt-0.5">
             <span
-              class="flex items-center gap-1 text-[13px] truncate"
-              :class="
-                call.direction === 'out' && notAnswered(call)
-                  ? 'text-[#c62828]'
-                  : 'text-n-slate-11'
-              "
+              class="flex items-center gap-1 mt-0.5 text-[13.5px]"
+              :class="notAnswered(call) ? 'text-[#c62828]' : 'text-n-slate-11'"
             >
               <span
                 :class="
@@ -253,7 +254,7 @@ const star = call =>
             </span>
             <span
               v-if="admin && !call.internal"
-              class="px-2 py-0.5 text-[11px] font-bold rounded-full shrink-0"
+              class="inline-block max-w-full px-2 py-0.5 mt-1 text-[11px] font-bold truncate rounded-full"
               :class="
                 call.agent
                   ? 'bg-[#e3f8d2] text-[#00663B]'
@@ -262,23 +263,26 @@ const star = call =>
             >
               {{ call.agent || t('OUTSIDER_VOICE.TECH.HISTORY.NOBODY') }}
             </span>
+          </button>
+          <span class="text-[12.5px] text-n-slate-11 shrink-0">
+            {{ time(call) }}
           </span>
-        </button>
-        <button
-          type="button"
-          class="grid rounded-full size-9 place-content-center text-n-slate-10 shrink-0"
-          :aria-label="t('OUTSIDER_VOICE.TECH.FAVORITE')"
-          @click="star(call)"
-        >
-          <span
-            :class="
-              isFavorite(call.number)
-                ? 'i-ph-star-fill text-[#f5b800]'
-                : 'i-lucide-star'
-            "
-            class="size-[18px]"
+          <TechStar
+            :number="String(call.number || '')"
+            :name="call.name?.includes('→') ? '' : call.name || ''"
+            :thumbnail="call.thumbnail || ''"
+            size="size-[18px]"
+            class="!size-9"
           />
-        </button>
+          <button
+            type="button"
+            class="grid rounded-full size-11 place-content-center shrink-0 bg-[#e1f5e3] text-[#00663B] active:brightness-95"
+            :aria-label="t('OUTSIDER_VOICE.TECH.CALL_BACK')"
+            @click="callBack(call)"
+          >
+            <span class="i-lucide-phone size-5" />
+          </button>
+        </div>
       </div>
     </template>
 

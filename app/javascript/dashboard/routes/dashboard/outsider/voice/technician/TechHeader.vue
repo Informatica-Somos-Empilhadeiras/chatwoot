@@ -6,6 +6,7 @@ import { useI18n } from 'vue-i18n';
 import { useMapGetter } from 'dashboard/composables/store';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
 import { phone } from '../phone';
+import { useLineStatus } from './useLineStatus';
 
 defineProps({
   title: { type: String, default: '' },
@@ -13,7 +14,7 @@ defineProps({
 
 const { t } = useI18n();
 const user = useMapGetter('getCurrentUser');
-const availability = useMapGetter('getCurrentUserAvailability');
+const status = useLineStatus();
 
 const KIND = { technician: 'TECHNICIAN', administrator: 'ADMIN' };
 
@@ -27,17 +28,6 @@ const role = computed(() =>
     .filter(Boolean)
     .join(' · ')
 );
-
-// a linha manda: sem central não adianta dizer "Disponível". Dormindo (app escondido) conta como disponível.
-const status = computed(() => {
-  if (phone.sleeping) return 'online';
-  if (phone.status === 'connecting') return 'connecting';
-  if (['offline', 'failed'].includes(phone.status)) return 'disconnected';
-  if (phone.status === 'other_tab') return 'other_tab';
-  if (availability.value === 'busy') return 'busy';
-  if (availability.value === 'offline') return 'offline';
-  return 'online';
-});
 </script>
 
 <template>

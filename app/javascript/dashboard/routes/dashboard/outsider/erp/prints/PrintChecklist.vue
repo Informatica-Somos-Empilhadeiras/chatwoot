@@ -202,7 +202,7 @@ const hasContent = computed(() =>
                 <img :src="src" class="object-contain max-w-full max-h-full" />
                 <span
                   v-if="block.numbering"
-                  class="absolute px-1 text-white rounded-sm bottom-1 right-1 bg-black/60"
+                  class="absolute px-1 text-white rounded-sm bottom-1 right-1 bg-n-black/60"
                   :style="{ fontSize: `${base - 2.5}px` }"
                 >
                   {{ photoIndex + 1 }}/{{ item.srcs.length }}
@@ -252,7 +252,7 @@ const hasContent = computed(() =>
                 <img :src="src" class="object-contain max-w-full max-h-full" />
                 <span
                   v-if="block.numbering"
-                  class="absolute px-1 text-white rounded-sm bottom-1 right-1 bg-black/60"
+                  class="absolute px-1 text-white rounded-sm bottom-1 right-1 bg-n-black/60"
                   :style="{ fontSize: `${base - 2.5}px` }"
                 >
                   {{ photoIndex + 1 }}/{{ item.srcs.length }}
@@ -285,7 +285,7 @@ const hasContent = computed(() =>
                 <img :src="src" class="object-contain max-w-full max-h-full" />
                 <span
                   v-if="block.numbering"
-                  class="absolute px-1 text-white rounded-sm bottom-1 right-1 bg-black/60"
+                  class="absolute px-1 text-white rounded-sm bottom-1 right-1 bg-n-black/60"
                   :style="{ fontSize: `${base - 2.5}px` }"
                 >
                   {{ photoIndex + 1 }}/{{ item.srcs.length }}

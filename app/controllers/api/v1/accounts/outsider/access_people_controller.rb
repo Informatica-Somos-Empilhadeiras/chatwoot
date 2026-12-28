@@ -7,7 +7,7 @@ class Api::V1::Accounts::Outsider::AccessPeopleController < Api::V1::Accounts::B
     people = ::Outsider::Access::People.new(Current.account)
     settings = ::Outsider::Voice::Settings.new(Current.account)
     render json: {
-      people: people.list, suggested_extension: people.suggested_extension,
+      people: people.list, profiles: people.profiles, suggested_extension: people.suggested_extension,
       voice: { enabled: settings.enabled?, numbers: settings.numbers.map { |row| row.slice('number', 'state', 'label') },
                branches: settings.branches.map { |row| row.slice('id', 'name') } }
     }
@@ -37,7 +37,7 @@ class Api::V1::Accounts::Outsider::AccessPeopleController < Api::V1::Accounts::B
   private
 
   def person_params
-    params.permit(:name, :email, :type, :profile_id, :branch, :extension, :number, :inbound).to_h
+    params.permit(:name, :email, :type, :profile_id, :custom_role_id, :branch, :extension, :number, :inbound).to_h
   end
 
   def check_administrator

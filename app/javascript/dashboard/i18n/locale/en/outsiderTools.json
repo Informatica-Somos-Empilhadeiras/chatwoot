@@ -953,6 +953,7 @@
     "OPEN_MENU": "Open menu",
     "NAVIGATION": "Main navigation",
     "MORE": "More",
+    "INBOX_SHORT": "Inbox",
     "BACK": "Back",
     "FULL_MENU": "Profile, switch account and sign out",
     "OPEN_PHONE": "Open phone",
@@ -1244,9 +1245,9 @@
       "ADMINISTRATOR_PLURAL": "Administrators",
       "AGENT_PLURAL": "Agents",
       "TECHNICIAN_PLURAL": "Technicians",
-      "ADMINISTRATOR_HINT": "Everything",
-      "AGENT_HINT": "Handles conversations",
-      "TECHNICIAN_HINT": "Only makes and takes calls"
+      "ADMINISTRATOR_HINT": "Sees and configures everything.",
+      "AGENT_HINT": "Talks to customers, uses CRM, ERP and calls outside numbers.",
+      "TECHNICIAN_HINT": "Teams to chat and send photos. Calls extensions only."
     },
     "SCREENS": {
       "PHONE": {
@@ -1255,7 +1256,7 @@
       },
       "PHONE_OUTBOUND": {
         "LABEL": "Outside calls (company number)",
-        "HINT": "Without it, only extensions."
+        "HINT": "Without this, calls extensions only. Technicians never call outside numbers: the line has few channels."
       },
       "VOICE_PANEL": {
         "LABEL": "Team dashboard and calls",
@@ -1396,7 +1397,7 @@
         "TECHNICIAN": "default for technicians"
       },
       "SUMMARY_ALL": "Everything",
-      "SUMMARY_PHONE": "Phone only",
+      "SUMMARY_PHONE": "Extensions and Teams",
       "SUMMARY_SCREENS": "{count} screens",
       "ONE_MEMBER": "1 person",
       "MEMBERS": "{count} people",
@@ -1421,7 +1422,7 @@
     "PEOPLE": {
       "SEARCH": "Search name, email or extension",
       "ALL": "All ({count})",
-      "NEW": "New user",
+      "NEW": "Add person",
       "VOICE_OFF": "Telephony is off in this account. The extension is kept and takes effect once it is turned on in Telephony > Settings.",
       "NO_EXTENSION": "no extension",
       "EXTENSION": "extension {extension}",
@@ -1432,34 +1433,36 @@
       "ADMIN_PROFILE": "Administrator (everything)",
       "EDIT_LINE": "Extension",
       "EMPTY": "Nobody found.",
-      "NEW_TITLE": "New user",
-      "NEW_HINT": "They get an email to create a password. Then they sign in on the phone and install the app.",
+      "NEW_TITLE": "Add person",
+      "NEW_HINT": "The person gets an email to create a password. Then they just sign in to the Somos Chat app.",
+      "NEW_HINT_TECHNICIAN": "The person gets an email to create a password. Then they sign in to the Somos Chat app, connect Teams with their Microsoft account and see the extensions.",
       "EDIT_TITLE": "Profile and extension of {name}",
       "NAME": "Name",
       "EMAIL": "Email",
-      "TYPE": "User type",
+      "TYPE": "Account type",
       "DEFAULT_MARK": "(default)",
+      "CUSTOM_ROLE": "Custom role",
+      "NO_CUSTOM_ROLE": "None",
       "BRANCH": "Branch",
       "NO_BRANCH": "No branch",
       "EXTENSION_LABEL": "Extension",
       "EXTENSION_PLACEHOLDER": "201 to 599",
-      "EXTENSION_SUGGESTED": "free, suggested",
+      "EXTENSION_SUGGESTED": "Suggested: next free one",
       "EXTENSION_HINT": "Empty turns the extension off.",
       "NUMBER": "Outgoing number",
       "NUMBER_AUTO": "Automatic (by the extension state)",
       "INBOUND": "Rings for calls to the company",
       "INBOUND_HINT": "Off: only rings when someone calls their extension.",
-      "TECHNICIAN_NOTE": "Technicians do not need an inbox. When they sign in on the phone, My phone asks them to install the app and turn on the call notice.",
       "SAVE": "Save",
-      "CREATE": "Create and send invite",
-      "CREATED": "Created. The invite was sent by email.",
+      "CREATE": "Create account",
+      "CREATED": "Account created. The invite was sent by email.",
       "UPDATED": "Saved.",
       "ERRORS": {
         "EMAIL": "Invalid email or already in this account.",
         "EXTENSION": "Invalid extension (201 to 599) or already taken.",
         "LINE": "Could not save the extension. Check the outgoing number.",
         "PROFILE": "Pick a valid access profile.",
-        "TYPE": "Pick the user type.",
+        "TYPE": "Pick the account type.",
         "LIMIT": "The account reached its user limit.",
         "INVALID": "Could not save. Check the fields."
       }
@@ -1471,6 +1474,17 @@
       "LIMIT": "The account reached its profile limit.",
       "ADMINISTRATOR": "The Administrator profile does not change.",
       "SYSTEM": "Built-in profiles cannot be deleted."
+    },
+    "TECHNICIAN_RULES": {
+      "CAN": "Technicians can",
+      "CANNOT": "Technicians cannot",
+      "EXTENSIONS": "Call internal extensions",
+      "RECEIVE": "Get calls on their extension",
+      "TEAMS": "Chat and send photos on Teams",
+      "OUTSIDE": "Call outside numbers with the company line",
+      "OUTSIDE_NUMBER": "Call outside numbers with {number}",
+      "CONVERSATIONS": "See customer conversations",
+      "CRM": "See CRM and ERP"
     }
   },
   "OUTSIDER_NOVIDADES": {

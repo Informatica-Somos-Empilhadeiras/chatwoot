@@ -56,7 +56,7 @@ class Outsider::Access::Resolver
     Catalog::KEYS.index_with { |key| level(key) }
   end
 
-  # técnico: o perfil é só telefone (abre direto na tela do técnico)
+  # técnico: telefone e Teams, sem conversas de clientes (abre direto na tela do técnico)
   def technician?
     !administrator? && profile.present? && (profile.kind == 'technician' || profile.technician?)
   end

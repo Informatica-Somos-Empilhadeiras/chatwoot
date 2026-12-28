@@ -45,10 +45,16 @@ class Outsider::AccessProfile < ApplicationRecord
   def system? = kind != 'custom'
   def administrator? = kind == 'administrator'
 
-  # tipo de usuário que este perfil serve: técnico (só telefone) ou agente
+  # tipo de usuário que este perfil serve: técnico (telefone e Teams) ou agente
   def technician? = kind == 'technician' || (kind == 'custom' && permissions['conversations'] == 'none' && permissions['phone'] == 'use')
 
+  # OUTSIDER (conta Técnico): perfil de técnico nunca liga para fora, mesmo que o perfil guardado antes desta regra diga
+  # outra coisa: a linha da empresa tem poucos canais e fica para quem vende e atende
+  def internal_only? = kind == 'technician' || default_for == 'technician'
+
   def level(screen)
+    return 'none' if screen.to_s == 'phone_outbound' && internal_only?
+
     catalog = Outsider::Access::Catalog
     catalog.clamp(screen, permissions[screen.to_s] || inherited_level(screen) || catalog.default_level(kind, screen))
   end

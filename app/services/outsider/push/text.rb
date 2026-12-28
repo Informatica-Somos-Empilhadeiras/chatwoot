@@ -6,10 +6,15 @@ module Outsider::Push::Text
     text = message.content.to_s.squish
     return text if text.present?
 
-    attachment = message.attachments.first
-    return '' unless attachment
+    files = message.attachments.to_a
+    return '' if files.empty?
 
-    of_file(attachment.file_type.to_s, attachment.file&.filename&.to_s)
+    many_photos(files.map(&:file_type)) || of_file(files.first.file_type, files.first.file&.filename&.to_s)
+  end
+
+  # "📷 10 fotos" quando a mensagem só tem fotos
+  def many_photos(kinds)
+    "📷 #{kinds.size} fotos" if kinds.size > 1 && kinds.uniq == ['image']
   end
 
   def of_file(type, name = nil)
@@ -27,12 +32,16 @@ module Outsider::Push::Text
     text = message.content.to_s.squish
     return text if text.present?
 
-    attachment = Array(message.attachments).first
-    return '' unless attachment
+    files = Array(message.attachments)
+    return '' if files.empty?
 
-    return '📷 Foto' if attachment['kind'] == 'image'
-    return '🎤 Áudio' if Outsider::Teams::Graph::Files.audio?(attachment['name'])
+    many_photos(files.pluck('kind')) || of_teams_file(files.first)
+  end
 
-    "📄 #{attachment['name'].presence || 'Arquivo'}"
+  def of_teams_file(file)
+    return '📷 Foto' if file['kind'] == 'image'
+    return '🎤 Áudio' if Outsider::Teams::Graph::Files.audio?(file['name'])
+
+    "📄 #{file['name'].presence || 'Arquivo'}"
   end
 end

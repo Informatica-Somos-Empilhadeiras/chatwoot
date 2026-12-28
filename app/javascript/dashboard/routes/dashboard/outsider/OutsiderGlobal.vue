@@ -16,6 +16,8 @@ import { useAccessGuard } from './access/useAccessGuard';
 import { watch } from 'vue';
 import { useMapGetter } from 'dashboard/composables/store';
 import { startTeamsUpdates } from './teams/teamsStore';
+// fotos para o Teams que não acabaram de subir antes de o app fechar
+import { resumeSavedPhotos } from './teams/batches/resumeSavedPhotos';
 // blocos Microsoft e Google do menu (Outlook, OneDrive, Agenda): quem está conectado e as não lidas do e-mail
 import { startAppsUpdates } from './apps/appsStore';
 // o que a pessoa pode fazer com o ERP (menu Ordens de serviço e bloco ERP na conversa)
@@ -38,6 +40,14 @@ const currentAccountId = useMapGetter('getCurrentAccountId');
 watch(currentAccountId, id => id && startTeamsUpdates(id), { immediate: true });
 watch(currentAccountId, id => id && startAppsUpdates(id), { immediate: true });
 watch(currentAccountId, id => id && loadErpStatus(id), { immediate: true });
+
+const currentUserId = useMapGetter('getCurrentUserID');
+watch(
+  [currentAccountId, currentUserId],
+  ([accountId, userId]) =>
+    accountId && userId && resumeSavedPhotos({ accountId, userId }),
+  { immediate: true }
+);
 </script>
 
 <template>

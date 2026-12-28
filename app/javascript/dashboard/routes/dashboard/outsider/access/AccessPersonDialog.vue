@@ -1,22 +1,31 @@
 <script setup>
-// OUTSIDER: cadastro de gente nova em Perfis de acesso > Pessoas (e a troca do ramal de quem já está na conta).
-// Escolhido o tipo, o perfil padrão dele vem marcado e o ramal livre vem sugerido. Técnico não toca nas ligações que
-// chegam para a empresa (só nas feitas para o ramal dele); dá para mudar. O convite por e-mail é o do Chatwoot.
+// OUTSIDER: cadastro de gente nova em Perfis de acesso > Pessoas e em Configurações > Agentes (AddPerson.vue), e a troca
+// do ramal de quem já está na conta. Escolhido o tipo, o perfil padrão dele vem marcado e o ramal livre vem sugerido.
+// Técnico só fala com ramais: não toca nas ligações que chegam para a empresa nem escolhe número de saída. O convite por
+// e-mail é o do Chatwoot.
 import { computed, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
 import AccessAPI from 'dashboard/api/outsider/access';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import { formatPhone } from '../voice/format';
+import TechnicianRules from './TechnicianRules.vue';
 
 const props = defineProps({
   profiles: { type: Array, default: () => [] },
   voice: { type: Object, default: () => ({ numbers: [], branches: [] }) },
   suggested: { type: String, default: '' },
+  // funções personalizadas do Chatwoot, quando a conta tem (só para agentes)
+  customRoles: { type: Array, default: () => [] },
 });
-const emit = defineEmits(['saved']);
+const emit = defineEmits(['saved', 'close']);
 
 const TYPES = ['administrator', 'agent', 'technician'];
+const TYPE_ICONS = {
+  administrator: 'i-lucide-shield-check',
+  agent: 'i-lucide-message-circle',
+  technician: 'i-lucide-wrench',
+};
 
 const { t } = useI18n();
 const dialog = ref(null);
@@ -27,6 +36,7 @@ const form = reactive({
   email: '',
   type: 'technician',
   profile_id: '',
+  custom_role_id: '',
   branch: '',
   extension: '',
   number: '',
@@ -37,6 +47,21 @@ const editing = computed(() => !!person.value);
 const isAdmin = computed(
   () => (person.value?.type || form.type) === 'administrator'
 );
+// cadastro novo: o tipo escolhido; quem já está na conta: o que o perfil marcado diz
+const isTechnician = computed(() => {
+  if (!editing.value) return form.type === 'technician';
+  if (isAdmin.value) return false;
+  return !!props.profiles.find(profile => profile.id === form.profile_id)
+    ?.technician;
+});
+// cadastro novo: só os perfis que servem para o tipo escolhido (com um só, não há o que escolher)
+const choices = computed(() => {
+  if (editing.value) return props.profiles;
+  if (isAdmin.value) return [];
+  return props.profiles.filter(
+    profile => !!profile.technician === isTechnician.value
+  );
+});
 const defaultProfileFor = type =>
   props.profiles.find(profile => profile.default_for === type)?.id ||
   props.profiles.find(profile => profile.kind === type)?.id ||
@@ -53,7 +78,7 @@ const lineLabel = line =>
     .filter(Boolean)
     .join(' · ');
 
-const open = value => {
+const open = (value, type = 'technician') => {
   person.value = value || null;
   if (value) {
     Object.assign(form, {
@@ -70,11 +95,12 @@ const open = value => {
     Object.assign(form, {
       name: '',
       email: '',
+      custom_role_id: '',
       branch: '',
       extension: props.suggested,
       number: '',
     });
-    pickType('technician');
+    pickType(type);
   }
   dialog.value?.open();
 };
@@ -83,6 +109,13 @@ const valid = computed(() => {
   if (form.extension && !/^[1-5]\d\d$/.test(form.extension)) return false;
   if (editing.value) return true;
   return !!form.name.trim() && /\S+@\S+\.\S+/.test(form.email.trim());
+});
+
+const description = computed(() => {
+  if (editing.value) return '';
+  return isTechnician.value
+    ? t('OUTSIDER_ACCESS.PEOPLE.NEW_HINT_TECHNICIAN')
+    : t('OUTSIDER_ACCESS.PEOPLE.NEW_HINT');
 });
 
 const errorText = error =>
@@ -113,6 +146,8 @@ const save = async () => {
         email: form.email.trim(),
         type: form.type,
         profile_id: form.profile_id || undefined,
+        custom_role_id:
+          (form.type === 'agent' && form.custom_role_id) || undefined,
         ...line,
       });
       useAlert(t('OUTSIDER_ACCESS.PEOPLE.CREATED'));
@@ -132,14 +167,14 @@ defineExpose({ open });
 <template>
   <Dialog
     ref="dialog"
-    width="xl"
+    width="2xl"
     overflow-y-auto
     :title="
       editing
         ? t('OUTSIDER_ACCESS.PEOPLE.EDIT_TITLE', { name: person.name })
         : t('OUTSIDER_ACCESS.PEOPLE.NEW_TITLE')
     "
-    :description="editing ? '' : t('OUTSIDER_ACCESS.PEOPLE.NEW_HINT')"
+    :description="description"
     :confirm-button-label="
       editing
         ? t('OUTSIDER_ACCESS.PEOPLE.SAVE')
@@ -148,6 +183,7 @@ defineExpose({ open });
     :disable-confirm-button="!valid"
     :is-loading="saving"
     @confirm="save"
+    @close="emit('close')"
   >
     <div
       class="grid gap-4 sm:grid-cols-2"
@@ -174,7 +210,7 @@ defineExpose({ open });
         </label>
         <div class="sm:col-span-2 outsider-access-field">
           {{ t('OUTSIDER_ACCESS.PEOPLE.TYPE') }}
-          <div class="grid grid-cols-3 gap-2 mt-1">
+          <div class="grid gap-2 mt-1 sm:grid-cols-3">
             <button
               v-for="type in TYPES"
               :key="type"
@@ -188,10 +224,17 @@ defineExpose({ open });
               :data-testid="`outsider-access-type-${type}`"
               @click="pickType(type)"
             >
-              <span class="text-sm font-semibold text-n-slate-12">
+              <span
+                class="flex items-center w-full gap-1.5 text-sm font-semibold text-n-slate-12"
+              >
+                <span :class="TYPE_ICONS[type]" class="size-4 shrink-0" />
                 {{ t(`OUTSIDER_ACCESS.TYPES.${type.toUpperCase()}`) }}
+                <span
+                  v-if="form.type === type"
+                  class="i-lucide-check size-4 shrink-0 ltr:ml-auto rtl:mr-auto text-n-brand"
+                />
               </span>
-              <span class="text-xs text-n-slate-11">
+              <span class="text-xs font-normal text-n-slate-11">
                 {{ t(`OUTSIDER_ACCESS.TYPES.${type.toUpperCase()}_HINT`) }}
               </span>
             </button>
@@ -199,14 +242,17 @@ defineExpose({ open });
         </div>
       </template>
 
-      <label v-if="!isAdmin" class="outsider-access-field">
+      <label
+        v-if="!isAdmin && (editing || choices.length > 1)"
+        class="outsider-access-field"
+      >
         {{ t('OUTSIDER_ACCESS.PEOPLE.PROFILE') }}
         <select
           v-model="form.profile_id"
           data-testid="outsider-access-person-profile"
         >
           <option
-            v-for="profile in profiles"
+            v-for="profile in choices"
             :key="profile.id"
             :value="profile.id"
           >
@@ -214,6 +260,23 @@ defineExpose({ open });
             <template v-if="profile.default_for === form.type && !editing">
               {{ t('OUTSIDER_ACCESS.PEOPLE.DEFAULT_MARK') }}
             </template>
+          </option>
+        </select>
+      </label>
+      <label
+        v-if="!editing && form.type === 'agent' && customRoles.length"
+        class="outsider-access-field"
+      >
+        {{ t('OUTSIDER_ACCESS.PEOPLE.CUSTOM_ROLE') }}
+        <select
+          v-model="form.custom_role_id"
+          data-testid="outsider-access-person-custom-role"
+        >
+          <option value="">
+            {{ t('OUTSIDER_ACCESS.PEOPLE.NO_CUSTOM_ROLE') }}
+          </option>
+          <option v-for="role in customRoles" :key="role.id" :value="role.id">
+            {{ role.name }}
           </option>
         </select>
       </label>
@@ -250,7 +313,7 @@ defineExpose({ open });
           {{ t('OUTSIDER_ACCESS.PEOPLE.EXTENSION_HINT') }}
         </span>
       </label>
-      <label class="outsider-access-field">
+      <label v-if="!isTechnician" class="outsider-access-field">
         {{ t('OUTSIDER_ACCESS.PEOPLE.NUMBER') }}
         <select v-model="form.number" :disabled="!voice.numbers.length">
           <option value="">
@@ -266,6 +329,7 @@ defineExpose({ open });
         </select>
       </label>
       <label
+        v-if="!isTechnician"
         class="flex items-start gap-2 text-sm sm:col-span-2 text-n-slate-12"
       >
         <input v-model="form.inbound" type="checkbox" class="mt-0.5" />
@@ -276,12 +340,11 @@ defineExpose({ open });
           </span>
         </span>
       </label>
-      <p
-        v-if="!editing && form.type === 'technician'"
-        class="px-3 py-2 text-xs leading-5 rounded-lg sm:col-span-2 bg-n-alpha-2 text-n-slate-11"
-      >
-        {{ t('OUTSIDER_ACCESS.PEOPLE.TECHNICIAN_NOTE') }}
-      </p>
+      <TechnicianRules
+        v-if="isTechnician"
+        :numbers="voice.numbers"
+        class="sm:col-span-2"
+      />
     </div>
   </Dialog>
 </template>

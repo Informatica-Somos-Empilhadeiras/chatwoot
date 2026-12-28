@@ -7,6 +7,8 @@ class Outsider::TeamsThread < ApplicationRecord
 
   belongs_to :link, class_name: 'Outsider::TeamsLink', inverse_of: :threads
   has_many :messages, class_name: 'Outsider::TeamsMessage', foreign_key: :thread_id, dependent: :destroy, inverse_of: :thread
+  # envios de fotos em lote (Outsider::Teams::Batches): apagar o chat ou desligar o Teams apaga também as fotos guardadas
+  has_many :batches, class_name: 'Outsider::TeamsBatch', foreign_key: :thread_id, dependent: :destroy, inverse_of: :thread
 
   validates :kind, inclusion: { in: KINDS }
   validates :chat_id, presence: true, if: -> { kind == 'chat' }

@@ -10,9 +10,11 @@
 //    computador. Ao entrar numa conversa pelo celular ele começa fechado (abre tocando no nome).
 // 3. Arrastar no toque: as seções do painel do contato, atributos e macros não se mexem mais
 //    quando o dedo só quer rolar a tela.
+// 4. Teclado: só abre quando a pessoa toca num campo de texto (keyboard.js).
 import { watch, onBeforeUnmount } from 'vue';
 import { useRoute } from 'vue-router';
 import { useUISettings } from 'dashboard/composables/useUISettings';
+import { keepKeyboardClosed } from './keyboard';
 import { isTouch, useScreen, viewportState } from './screen';
 
 // --- 1. altura visível -------------------------------------------------------------------
@@ -100,6 +102,7 @@ export const useOutsiderResponsive = () => {
   const { uiSettings, updateUISettings } = useUISettings();
   const { isSmallScreen } = useScreen();
 
+  keepKeyboardClosed();
   setViewportMeta();
   document.documentElement.classList.toggle('outsider-touch', isTouch());
   const stopViewport = startViewportHeight();

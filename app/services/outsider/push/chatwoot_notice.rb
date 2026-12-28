@@ -23,11 +23,14 @@ class Outsider::Push::ChatwootNotice
     @notification.notification_type == 'conversation_mention'
   end
 
-  def title
-    contact = @conversation.contact&.name.presence || 'Cliente'
-    return "#{@notification.secondary_actor.try(:sender)&.name || 'Alguém'} · nota em #{contact}" if mention?
+  def contact_name
+    @conversation.contact&.name.presence || 'Cliente'
+  end
 
-    "#{contact} · #{@conversation.inbox.name}"
+  def title
+    return "#{@notification.secondary_actor.try(:sender)&.name || 'Alguém'} · nota em #{contact_name}" if mention?
+
+    "#{contact_name} · #{@conversation.inbox.name}"
   end
 
   def body
@@ -48,8 +51,8 @@ class Outsider::Push::ChatwootNotice
     url = "#{Outsider::Push.site}/app/accounts/#{@account.id}/conversations/#{@conversation.display_id}"
     Outsider::Push.payload(
       kind: 'chatwoot', title: title, body: body, url: url, tag: "c-#{@conversation.id}",
-      person: mention? ? @notification.secondary_actor.try(:sender)&.name : @conversation.contact&.name,
-      photo: mention? ? @notification.secondary_actor.try(:sender).try(:avatar_url) : @conversation.contact&.avatar_url.presence,
+      origin: mention? ? "nota em #{contact_name}" : @conversation.inbox.name,
+      **Outsider::Push::Face.of(mention? ? @notification.secondary_actor.try(:sender) : @conversation.contact, @account),
       read: Outsider::Push.read_token({ 'u' => @user.id, 'c' => @conversation.id }),
       # na citação em nota privada não tem resposta rápida: iria para o cliente
       reply: mention? ? nil : Outsider::Push.reply_token({ 'u' => @user.id, 'c' => @conversation.id })

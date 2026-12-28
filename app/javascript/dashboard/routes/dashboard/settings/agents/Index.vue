@@ -10,8 +10,12 @@ import {
   useMapGetter,
 } from 'dashboard/composables/store';
 
-import AddAgent from './AddAgent.vue';
+import AddPerson from '../../outsider/access/AddPerson.vue'; // OUTSIDER (conta Técnico): no lugar de AddAgent.vue
 import EditAgent from './EditAgent.vue';
+import {
+  isTechnicianUser,
+  loadPeople,
+} from '../../outsider/access/technicianRole'; // OUTSIDER (conta Técnico)
 import BaseSettingsHeader from '../components/BaseSettingsHeader.vue';
 import SettingsLayout from '../SettingsLayout.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
@@ -53,6 +57,7 @@ const customRoles = useMapGetter('customRole/getCustomRoles');
 onMounted(() => {
   store.dispatch('agents/get');
   store.dispatch('customRole/getCustomRole');
+  loadPeople(); // OUTSIDER (conta Técnico)
 });
 
 const findCustomRole = agent =>
@@ -60,6 +65,9 @@ const findCustomRole = agent =>
 
 const getAgentRoleName = agent => {
   if (!agent.custom_role_id) {
+    // OUTSIDER (conta Técnico)
+    if (agent.role === 'agent' && isTechnicianUser(agent.id))
+      return t('OUTSIDER_ACCESS.TYPES.TECHNICIAN');
     return t(`AGENT_MGMT.AGENT_TYPES.${agent.role.toUpperCase()}`);
   }
   const customRole = findCustomRole(agent);
@@ -277,9 +285,12 @@ const confirmDeletion = () => {
       </div>
     </template>
 
-    <woot-modal v-model:show="showAddPopup" :on-close="hideAddPopup">
-      <AddAgent @close="hideAddPopup" />
-    </woot-modal>
+    <!-- OUTSIDER (conta Técnico): os três tipos de conta, no lugar de AddAgent.vue -->
+    <AddPerson
+      v-if="showAddPopup"
+      :custom-roles="customRoles"
+      @close="hideAddPopup"
+    />
 
     <woot-modal v-model:show="showEditPopup" :on-close="hideEditPopup">
       <EditAgent

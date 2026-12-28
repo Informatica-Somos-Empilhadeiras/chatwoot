@@ -153,7 +153,7 @@ const call = () => {
     <Teleport to="body">
       <div
         v-if="sheet"
-        class="fixed inset-0 z-[60] flex items-end bg-black/40"
+        class="fixed inset-0 z-[60] flex items-end bg-n-black/40"
         @click.self="close"
       >
         <div

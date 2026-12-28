@@ -12,6 +12,16 @@ module Outsider::Teams::Graph::Notifier
     broadcast(link, action: 'changed')
   end
 
+  # OUTSIDER (visto): a pessoa abriu o chat aqui; quem participa dele e também conectou o Teams vê os ✓✓ azuis na hora
+  def seen(link, thread)
+    return unless thread.kind == 'chat' && thread.chat_id.present?
+
+    Outsider::TeamsThread.where(chat_id: thread.chat_id).where.not(link_id: link.id).joins(:link).includes(:link)
+                         .where(outsider_teams_links: { account_id: link.account_id }).limit(30).each do |other|
+      broadcast(other.link, action: 'seen', seen: { thread_id: other.id, id: link.ms_user_id, read_at: thread.last_read_at.iso8601(3) })
+    end
+  end
+
   def unread_total(link)
     link.threads.sum(:unread_count)
   end

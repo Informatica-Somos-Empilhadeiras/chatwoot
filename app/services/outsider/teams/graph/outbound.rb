@@ -7,13 +7,23 @@
 # Deu certo: guarda o id do Teams (o aviso da Microsoft sobre a própria mensagem não entra de novo); deu errado: fica com
 # falha e o motivo.
 class Outsider::Teams::Graph::Outbound
+  # "📷 Foto", "📷 12 fotos" ou "📎 nome do arquivo", para a lista de conversas
+  def self.attachments_preview(attachments)
+    list = Array(attachments)
+    return '' if list.empty?
+    return "📎 #{list.first['name']}" unless list.all? { |item| Outsider::Teams::Graph::Files.kind_of(item) == 'image' }
+
+    list.one? ? '📷 Foto' : "📷 #{list.size} fotos"
+  end
+
   def initialize(message)
     @message = message
     @thread = message.thread
     @link = @thread.link
   end
 
-  def perform(inline: [])
+  # raise_errors: o erro volta para quem chamou, sem marcar a mensagem com falha (fotos em lote: Outsider::Teams::Batches)
+  def perform(inline: [], raise_errors: false)
     response = Outsider::Teams::Graph::Client.new(@link).post(path, request_body(inline))
     save_sent(response)
     @thread.update!(last_message_at: @message.sent_at, last_message_preview: "Você: #{preview}".first(160)) if
@@ -21,6 +31,8 @@ class Outsider::Teams::Graph::Outbound
     Outsider::Teams::Graph::Notifier.message(@link, @thread, @message, action: 'updated')
     true
   rescue Outsider::Teams::Graph::Client::Error => e
+    raise if raise_errors
+
     @message.update!(status: 'failed', error: e.message.first(250))
     Outsider::Teams::Graph::Notifier.message(@link, @thread, @message, action: 'updated')
     false
@@ -115,7 +127,6 @@ class Outsider::Teams::Graph::Outbound
   end
 
   def preview
-    first = Array(@message.attachments).first
-    @message.content.presence&.squish || (first ? "📎 #{first['name']}" : '')
+    @message.content.presence&.squish || self.class.attachments_preview(@message.attachments)
   end
 end

@@ -9,7 +9,8 @@ module Outsider::Access::Catalog
   # filha sem escolha no perfil segue a mãe e nunca passa dela)
   SCREENS = [
     { key: 'phone', group: 'telefonia', levels: %w[none use], agent: 'use', technician: 'use' },
-    { key: 'phone_outbound', group: 'telefonia', levels: %w[none use], agent: 'use', technician: 'use' },
+    # OUTSIDER (conta Técnico): técnico só liga para ramais. A linha da empresa tem poucos canais (AccessProfile#internal_only?)
+    { key: 'phone_outbound', group: 'telefonia', levels: %w[none use], agent: 'use', technician: 'none' },
     { key: 'voice_panel', group: 'telefonia', levels: %w[none view use], agent: 'use', technician: 'none' },
     { key: 'voice_recordings', group: 'telefonia', levels: %w[none view use], agent: 'use', technician: 'none' },
     { key: 'voice_monitor', group: 'telefonia', levels: %w[none use manage], agent: 'use', technician: 'none' },

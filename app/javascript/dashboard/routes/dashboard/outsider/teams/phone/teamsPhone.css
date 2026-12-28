@@ -1,0 +1,534 @@
+/* OUTSIDER (Teams com jeito de WhatsApp): a área Teams no celular (até 767 px). Verde Somos no topo, papel de parede bege,
+   balões brancos e verdes. No computador o Teams continua roxo, para não confundir com o atendimento (teams.css). */
+@media (max-width: 767.98px) {
+  /* "html" na frente: vale mais que teams.css em qualquer ordem, e também nas janelas que abrem fora da área */
+  html .tms {
+    --tms-accent: #00663b;
+    --tms-accent-hover: #00552f;
+    --tms-soft: #e1f5e3;
+    --tms-soft-text: #00663b;
+    --tms-mine: #d9fdd3;
+    --tms-bg: #efeae2;
+    --tms-line: #cfe6d4;
+    --tms-theirs: #fff;
+  }
+
+  html .dark .tms {
+    --tms-accent: #1f9d55;
+    --tms-accent-hover: #24b262;
+    --tms-soft: #12382a;
+    --tms-soft-text: #9be7b4;
+    --tms-mine: #134d37;
+    --tms-bg: #0b141a;
+    --tms-line: #24473a;
+    --tms-theirs: #1f2c33;
+  }
+}
+
+/* ---------- lista ---------- */
+.tms-phone-top {
+  padding-top: env(safe-area-inset-top, 0px);
+  background: #00663b;
+}
+
+.tms-phone-icon {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: none;
+  place-items: center;
+  border-radius: 999px;
+  color: #fff;
+}
+
+.tms-phone-icon:active {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.tms-phone-menu {
+  position: absolute;
+  top: calc(100% + 0.125rem);
+  right: 0.25rem;
+  z-index: 20;
+  width: max-content;
+  min-width: 13rem;
+  padding: 0.375rem 0;
+  margin: 0;
+  border-radius: 0.875rem;
+  background: rgb(var(--solid-1));
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.24);
+  color: rgb(var(--slate-12));
+  list-style: none;
+}
+
+.tms-phone-menu button,
+.tms-phone-menu a {
+  display: flex;
+  width: 100%;
+  min-height: 2.875rem;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0 1.125rem;
+  font-size: 0.9375rem;
+  text-align: start;
+}
+
+.tms-phone-menu button:active,
+.tms-phone-menu a:active {
+  background: rgba(127, 127, 127, 0.14);
+}
+
+.tms-phone-tab {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  height: 2.875rem;
+  border-bottom: 4px solid transparent;
+  color: rgba(255, 255, 255, 0.74);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.tms-phone-tab.is-on {
+  border-color: #90eb54;
+  color: #fff;
+}
+
+.tms-phone-tab > span:last-child:not([class*='i-']) {
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: #90eb54;
+  color: #033d22;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.25rem;
+}
+
+.tms-phone-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.8125rem;
+  padding-inline-start: 1rem;
+  text-align: start;
+}
+
+.tms-phone-row:active {
+  background: rgba(127, 127, 127, 0.12);
+}
+
+.tms-phone-row__main {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  padding: 0.75rem 0;
+  padding-inline-end: 1rem;
+  border-bottom: 1px solid rgb(var(--border-weak));
+}
+
+.tms-phone-row:last-child .tms-phone-row__main {
+  border-bottom-color: transparent;
+}
+
+.tms-phone-row__name {
+  overflow: hidden;
+  flex: 1;
+  color: rgb(var(--slate-12));
+  font-size: 1rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tms-phone-row__time {
+  flex: none;
+  color: rgb(var(--slate-11));
+  font-size: 0.75rem;
+}
+
+.tms-phone-row__time.is-new {
+  color: #1fa855;
+  font-weight: 700;
+}
+
+.tms-phone-row__text {
+  overflow: hidden;
+  flex: 1;
+  color: rgb(var(--slate-11));
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tms-phone-row__text b {
+  font-weight: 600;
+}
+
+.tms-phone-count {
+  display: grid;
+  min-width: 1.3rem;
+  height: 1.3rem;
+  flex: none;
+  place-items: center;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: #1fa855;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+/* ---------- uma equipe: bloco com a cor dela e os canais dentro ---------- */
+.tms-team {
+  overflow: hidden;
+  margin: 0.75rem 0.75rem 0;
+  border: 1.5px solid var(--team-line);
+  border-radius: 1.125rem;
+  background: rgb(var(--solid-1));
+}
+
+.tms-team__head {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.65rem 0.8rem;
+  background: var(--team-soft);
+  color: var(--team-strong);
+  text-align: start;
+}
+
+.dark .tms-team__head {
+  background: color-mix(in srgb, var(--team-strong) 32%, #101a16);
+  color: var(--team-soft);
+}
+
+.dark .tms-team {
+  border-color: color-mix(in srgb, var(--team-strong) 60%, #101a16);
+}
+
+.tms-team__logo {
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  flex: none;
+  place-items: center;
+  border-radius: 0.75rem;
+  background: var(--team-strong);
+  color: #fff;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.tms-team__hash {
+  display: grid;
+  width: 2.625rem;
+  height: 2.625rem;
+  flex: none;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--team-soft);
+  color: var(--team-strong);
+}
+
+.tms-team .tms-phone-row {
+  padding-inline-start: 0.75rem;
+}
+
+.tms-team .tms-phone-row__main {
+  padding-block: 0.625rem;
+  padding-inline-end: 0.75rem;
+}
+
+/* ---------- conversa aberta ---------- */
+.tms-phone-bar {
+  position: relative;
+  z-index: 10;
+  min-height: calc(3.75rem + env(safe-area-inset-top, 0px));
+  padding-inline: 0.125rem;
+}
+
+.tms-phone-face {
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  flex: none;
+  place-items: center;
+  border-radius: 999px;
+}
+
+.tms-phone-face.is-channel {
+  background: #e1f5e3;
+  color: #00663b;
+}
+
+.is-phone .tms-bg {
+  background: var(--tms-bg)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' fill='none' stroke='%23d9d2c5' stroke-width='1.6'%3E%3Cpath d='M15 20l10-6 10 6v12H15z'/%3E%3Ccircle cx='85' cy='25' r='9'/%3E%3Cpath d='M60 70c6-10 18-10 24 0M20 85h20v14H20zM95 80l8 8-8 8-8-8z'/%3E%3C/svg%3E");
+}
+
+.dark .is-phone .tms-bg {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' fill='none' stroke='%2316232b' stroke-width='1.6'%3E%3Cpath d='M15 20l10-6 10 6v12H15z'/%3E%3Ccircle cx='85' cy='25' r='9'/%3E%3Cpath d='M60 70c6-10 18-10 24 0M20 85h20v14H20zM95 80l8 8-8 8-8-8z'/%3E%3C/svg%3E");
+}
+
+/* dia, "Mensagens novas" e avisos no meio da conversa */
+.tms-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.3125rem 0.75rem;
+  margin: 0.5rem 0;
+  border-radius: 0.5rem;
+  background: var(--tms-theirs);
+  box-shadow: 0 1px 1px rgba(11, 20, 26, 0.1);
+  color: rgb(var(--slate-11));
+  font-size: 0.8125rem;
+}
+
+/* a linha inteira de uma mensagem (segurar o dedo, selecionar) */
+.tms-line-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-inline: -0.5rem;
+  padding-inline: 0.5rem;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+.tms-line-box.is-selected {
+  background: rgba(31, 168, 85, 0.22);
+}
+
+.tms-line-box__check {
+  display: grid;
+  width: 1.375rem;
+  height: 1.375rem;
+  flex: none;
+  margin-inline-end: 0.5rem;
+  place-items: center;
+  border: 2px solid rgb(var(--slate-9));
+  border-radius: 999px;
+  background: var(--tms-theirs);
+  color: #fff;
+}
+
+.tms-line-box__check.is-on {
+  border-color: #1fa855;
+  background: #1fa855;
+}
+
+.tms-line {
+  display: flex;
+  min-width: 0;
+  max-width: 86%;
+  align-items: flex-end;
+  gap: 0.375rem;
+  margin-top: 0.1875rem;
+}
+
+.tms-line.is-first {
+  margin-top: 0.5rem;
+}
+
+.tms-line.is-mine {
+  margin-inline-start: auto;
+}
+
+.tms-line__face {
+  width: 1.75rem;
+  flex: none;
+}
+
+.tms-line .tms-bubble {
+  display: flow-root;
+  width: fit-content;
+  min-width: 4.5rem;
+  max-width: 100%;
+  padding: 0.375rem 0.5625rem 0.4375rem;
+  border-radius: 0.75rem;
+  background: var(--tms-theirs);
+  box-shadow: 0 1px 1px rgba(11, 20, 26, 0.13);
+  color: rgb(var(--slate-12));
+  font-size: 0.9375rem;
+  line-height: 1.35;
+}
+
+.tms-line.is-mine .tms-bubble {
+  margin-inline-start: auto;
+  background: var(--tms-mine);
+}
+
+.tms-line .tms-bubble.is-first {
+  border-start-start-radius: 0.125rem;
+}
+
+.tms-line.is-mine .tms-bubble.is-first {
+  border-start-start-radius: 0.75rem;
+  border-start-end-radius: 0.125rem;
+}
+
+.tms-quote {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 0.3125rem 0.5rem;
+  margin: 0.1875rem 0 0.3125rem;
+  overflow: hidden;
+  border-inline-start: 4px solid var(--tms-accent);
+  border-radius: 0.5rem;
+  background: rgba(11, 20, 26, 0.06);
+  color: rgb(var(--slate-11));
+  font-size: 0.8125rem;
+  text-align: start;
+}
+
+.dark .tms-quote {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.tms-replies {
+  display: flex;
+  width: 100%;
+  min-height: 2.25rem;
+  align-items: center;
+  gap: 0.5rem;
+  clear: both;
+  padding-top: 0.1875rem;
+  margin-bottom: -0.25rem;
+  border-top: 1px solid rgb(var(--border-weak));
+  color: var(--tms-soft-text);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.tms-to-end {
+  position: absolute;
+  z-index: 5;
+  right: 0.75rem;
+  bottom: 0.5rem;
+  display: grid;
+  width: 2.625rem;
+  height: 2.625rem;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--tms-theirs);
+  box-shadow: 0 1px 4px rgba(11, 20, 26, 0.24);
+  color: rgb(var(--slate-11));
+}
+
+/* o texto embaixo das fotos */
+.tms-line .tms-caption::before {
+  display: block;
+  height: 0.375rem;
+  content: '';
+}
+
+/* a hora e os ✓ ficam no canto de baixo, na mesma linha do fim do texto quando cabe */
+.tms-stamp {
+  display: inline-flex;
+  float: right;
+  align-items: center;
+  gap: 0.2rem;
+  margin: 0.375rem 0 -0.125rem 0.625rem;
+  color: rgb(var(--slate-11));
+  font-size: 0.6875rem;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.tms-stamp.has-footer {
+  margin-bottom: 0.4375rem;
+}
+
+.tms-ticks {
+  display: inline-flex;
+  color: rgb(var(--slate-10));
+}
+
+.tms-ticks.is-seen {
+  color: #1d9bf0;
+}
+
+/* ---------- caixa de escrever ---------- */
+.tms-phone-composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.4rem;
+  padding: 0.375rem 0.5rem calc(0.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+.tms-phone-pill {
+  min-width: 0;
+  flex: 1;
+  border-radius: 1.5rem;
+  background: var(--tms-theirs);
+  box-shadow: 0 1px 1px rgba(11, 20, 26, 0.13);
+}
+
+.tms-phone-pill__row {
+  display: flex;
+  min-height: 3rem;
+  align-items: flex-end;
+}
+
+.tms-phone-pill__icon {
+  display: grid;
+  width: 2.625rem;
+  height: 3rem;
+  flex: none;
+  place-items: center;
+  color: rgb(var(--slate-11));
+}
+
+.tms-phone-pill__icon:disabled {
+  opacity: 0.4;
+}
+
+.tms-phone-send {
+  display: grid;
+  width: 3rem;
+  height: 3rem;
+  flex: none;
+  place-items: center;
+  border-radius: 999px;
+  background: #00663b;
+  box-shadow: 0 1px 2px rgba(11, 20, 26, 0.2);
+  color: #fff;
+}
+
+.tms-phone-send:disabled {
+  opacity: 0.5;
+}
+
+.tms-phone-attach {
+  display: grid;
+  padding: 1.25rem 0.75rem;
+  margin: 0;
+  border-radius: 1.25rem;
+  background: rgb(var(--solid-1));
+  box-shadow: 0 4px 18px rgba(11, 20, 26, 0.2);
+  grid-template-columns: repeat(3, 1fr);
+  list-style: none;
+}
+
+.tms-phone-attach button {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  color: rgb(var(--slate-12));
+  font-size: 0.8125rem;
+  gap: 0.5rem;
+}
+
+.tms-phone-attach button > span:first-child {
+  display: grid;
+  width: 3.25rem;
+  height: 3.25rem;
+  place-items: center;
+  border-radius: 999px;
+  color: #fff;
+}

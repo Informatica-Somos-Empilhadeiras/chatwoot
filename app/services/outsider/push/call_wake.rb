@@ -79,8 +79,10 @@ class Outsider::Push::CallWake
     call.contact&.name.presence || Outsider::Voice::PhoneNumber.pretty(call.from_number).presence || 'Cliente'
   end
 
-  def caller_photo
-    call ? call.contact&.avatar_url.presence : caller_user&.avatar_url.presence
+  # nome, foto e código de quem liga (Outsider::Push::Face)
+  def caller_face
+    face = Outsider::Push::Face.of(call ? call.contact : caller_user, @account)
+    face.merge(person: caller_name, photo: Outsider::Push.absolute(face[:photo]))
   end
 
   # ramal 201 · Vendas SP; cliente: o número quando o contato tem nome
@@ -112,13 +114,13 @@ class Outsider::Push::CallWake
   def ring
     {
       outsider: 1, kind: 'phone', call: 'wake', linkedid: @linkedid, target: @target, tag: 'outsider-call',
-      title: caller_name, body: ring_body, person: caller_name, test: @entry['test'] ? 1 : nil,
-      photo: Outsider::Push.absolute(caller_photo), icon: "#{Outsider::Push.site}#{Outsider::Push::ICONS['phone']}",
+      title: caller_name, body: ring_body, details: caller_details, customer: call ? 1 : nil, test: @entry['test'] ? 1 : nil,
+      icon: "#{Outsider::Push.site}#{Outsider::Push::ICONS['phone']}",
       badge: "#{Outsider::Push.site}#{Outsider::Push::BADGES['phone']}", url: url,
       token: Outsider::Voice::Wake.token(@account.id, @linkedid, @target, user.id),
       ring_seconds: Outsider::Voice::Wake::WAIT, sent_at: (Time.current.to_f * 1000).to_i,
       answer_label: 'Atender', decline_label: 'Recusar'
-    }.compact
+    }.merge(caller_face).compact
   end
 
   # quem atendeu: "Ligação atendida" (a própria pessoa, ou sem saber quem) ou "Atendida por Ana"; ninguém atendeu:
@@ -137,7 +139,7 @@ class Outsider::Push::CallWake
       ended_body: [ended, caller_details.presence].compact.join(' · '), url: url('recentes'),
       path: url('recentes').sub(Outsider::Push.site, ''), badge: "#{Outsider::Push.site}#{Outsider::Push::BADGES['phone']}",
       icon: "#{Outsider::Push.site}#{Outsider::Push::ICONS['phone']}"
-    }
+    }.merge(caller_face).compact
   end
 
   # um push só (o navegador pede um aviso visível por push): tira o toque e mostra "Ligação perdida"
@@ -148,7 +150,7 @@ class Outsider::Push::CallWake
     body = [caller_details.presence, "às #{time}"].compact.join(' · ')
     missed = Outsider::Push.payload(
       kind: 'phone', title: "Ligação perdida · #{caller_name}", body: body, url: url('recentes'),
-      tag: "call-wake-#{@linkedid}", person: caller_name, photo: caller_user&.avatar_url.presence,
+      tag: "call-wake-#{@linkedid}", **caller_face,
       open_label: 'Abrir', call_label: 'Ligar de volta', number: @entry['caller']
     )
     sender.deliver(missed.merge(call: 'stop', linkedid: @linkedid))

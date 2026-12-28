@@ -109,6 +109,32 @@ RSpec.describe 'Outsider aviso novo (push)', type: :request do
     expect(Outsider::Push::TeamsMessage.new(mine).perform).to eq(0)
   end
 
+  it 'leva a foto, o código da pessoa e a origem, para o app mostrar quem mandou' do
+    device_for(ana)
+    ms_id = SecureRandom.uuid
+    link = Outsider::TeamsLink.create!(account: account, user: ana, ms_user_id: 'ms-ana', status: 'active')
+    chat = link.threads.create!(kind: 'chat', chat_id: '19:a', chat_type: 'oneOnOne', title: 'Ricardo Mendes')
+    photos = Array.new(3) { |number| { 'kind' => 'image', 'name' => "#{number}.jpg" } }
+    message = chat.messages.create!(sender_name: 'Ricardo Mendes', sender_ms_id: ms_id, content: '', attachments: photos,
+                                    sent_at: Time.current)
+    Outsider::Push::TeamsMessage.new(message).perform
+    expect(sent.last[:payload]).to include('person' => 'Ricardo Mendes', 'person_id' => "teams:#{ms_id}", 'origin' => 'Teams',
+                                           'body' => '📷 3 fotos',
+                                           'photo' => a_string_starting_with('https://chat.exemplo.com.br/outsider/teams/photo?t='))
+
+    contact.avatar.attach(io: Rails.root.join('spec/assets/avatar.png').open, filename: 'avatar.png', content_type: 'image/png')
+    Outsider::Push::CustomerMessage.new(customer_message(conversation_with(assignee: ana))).perform
+    expect(sent.last[:payload]).to include('person_id' => "contact:#{contact.id}", 'origin' => 'WhatsApp Vendas SP',
+                                           'photo' => a_string_matching(%r{\Ahttp.+/outsider/fotos/.+/avatar\.png\z}))
+  end
+
+  it 'usa a foto do Microsoft 365 do colega que não tem foto no Chatwoot' do
+    ms_id = SecureRandom.uuid
+    expect(Outsider::Push::Face.of(bruno, account)).to include(person_id: "user:#{bruno.id}", photo: nil)
+    Outsider::TeamsLink.create!(account: account, user: bruno, ms_user_id: ms_id, status: 'active')
+    expect(Outsider::Push::Face.of(bruno, account)[:photo]).to start_with('/outsider/teams/photo?t=')
+  end
+
   it 'troca o push do Chatwoot no navegador pelo novo e marca como lida pelo botão do aviso' do
     device_for(ana)
     conversation = conversation_with(assignee: ana)

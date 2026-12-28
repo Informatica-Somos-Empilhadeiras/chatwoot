@@ -10,7 +10,7 @@ import ContactAPI from 'dashboard/api/contacts';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
 import { dial } from '../phone';
 import { formatPhone } from '../format';
-import { isFavorite, toggleFavorite } from './favorites';
+import TechStar from './TechStar.vue';
 
 const WITH_PHONE = [
   {
@@ -73,13 +73,6 @@ const call = item => {
   if (error) useAlert(t(`OUTSIDER_VOICE.PHONE.ERRORS.${error}`));
 };
 
-const star = item =>
-  toggleFavorite({
-    number: item.phone_number,
-    name: item.name,
-    thumbnail: item.thumbnail,
-  });
-
 const openContact = item =>
   router.push({
     name: 'contacts_edit',
@@ -90,7 +83,7 @@ const openContact = item =>
 <template>
   <div>
     <label
-      class="flex items-center gap-2 px-3 mx-3 mt-3 mb-1 rounded-full h-11 bg-n-alpha-2 text-n-slate-11"
+      class="flex items-center gap-2 px-3 mx-3.5 mt-3.5 mb-1 rounded-full h-11 bg-n-alpha-2 text-n-slate-11"
     >
       <span class="i-lucide-search size-4 shrink-0" />
       <input
@@ -107,7 +100,9 @@ const openContact = item =>
       {{ t('OUTSIDER_VOICE.TECH.CONTACTS_EMPTY') }}
     </p>
     <template v-for="[letter, items] in sections" :key="letter">
-      <p class="px-4 pt-3 pb-1 mb-0 text-xs font-bold text-[#00663B] dark:text-n-slate-11">
+      <p
+        class="px-4 pt-3 pb-1 mb-0 text-xs font-bold text-[#00663B] dark:text-n-slate-11"
+      >
         {{ letter }}
       </p>
       <div
@@ -128,24 +123,20 @@ const openContact = item =>
           class="flex-1 min-w-0 text-left"
           @click="call(item)"
         >
-          <span class="block text-[15px] font-semibold truncate text-n-slate-12">
+          <span
+            class="block text-[15px] font-semibold truncate text-n-slate-12"
+          >
             {{ item.name || formatPhone(item.phone_number) }}
           </span>
           <span class="block text-[13px] truncate text-n-slate-11">
             {{ formatPhone(item.phone_number) }}
           </span>
         </button>
-        <button
-          type="button"
-          class="grid rounded-full size-9 place-content-center text-n-slate-10"
-          :aria-label="t('OUTSIDER_VOICE.TECH.FAVORITE')"
-          @click="star(item)"
-        >
-          <span
-            :class="isFavorite(item.phone_number) ? 'i-ph-star-fill text-[#f5b800]' : 'i-lucide-star'"
-            class="size-5"
-          />
-        </button>
+        <TechStar
+          :number="item.phone_number"
+          :name="item.name || ''"
+          :thumbnail="item.thumbnail || ''"
+        />
         <button
           type="button"
           class="grid rounded-full size-10 place-content-center bg-[#e6f4ea] text-[#00663B]"

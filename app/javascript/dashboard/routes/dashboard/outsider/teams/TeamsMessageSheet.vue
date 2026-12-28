@@ -1,6 +1,7 @@
 <script setup>
 // OUTSIDER: menu de uma mensagem no celular/tablet (segurar o dedo no balão), no lugar dos botões que no computador
-// aparecem ao passar o mouse: reagir (as seis do Teams), responder, copiar o texto, encaminhar e selecionar várias.
+// aparecem ao passar o mouse: reagir (as seis do Teams), responder, copiar o texto, encaminhar, baixar os arquivos e
+// selecionar várias. Na mensagem da própria pessoa, quem já viu (useTeamsSeen).
 import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
@@ -13,8 +14,18 @@ const props = defineProps({
   message: { type: Object, required: true },
   canWrite: { type: Boolean, default: false },
   canForward: { type: Boolean, default: false },
+  canDownload: { type: Boolean, default: false },
+  // { seen: [pessoa], waiting: [pessoa], unknown: [pessoa] }; null quando não há como saber (canal)
+  seen: { type: Object, default: null },
 });
-const emit = defineEmits(['close', 'reply', 'forward', 'select', 'reacted']);
+const emit = defineEmits([
+  'close',
+  'reply',
+  'forward',
+  'download',
+  'select',
+  'reacted',
+]);
 
 const QUICK = ['👍', '❤️', '😆', '😮', '😢', '😡'];
 
@@ -22,7 +33,11 @@ const { t } = useI18n();
 const busy = ref(false);
 // o dedo que segurou ainda gera um toque ao soltar: o menu só aceita toques depois de um instante
 const ready = ref(false);
-onMounted(() => setTimeout(() => (ready.value = true), 400));
+onMounted(() =>
+  setTimeout(() => {
+    ready.value = true;
+  }, 400)
+);
 
 const sent = computed(
   () =>
@@ -58,7 +73,6 @@ const react = async emoji => {
 const copy = async () => {
   await copyTextToClipboard(props.message.content || '');
   useAlert(t('OUTSIDER_TEAMS_AREA.SHEET.COPIED'));
-  emit('close');
 };
 
 const actions = computed(() =>
@@ -66,33 +80,66 @@ const actions = computed(() =>
     props.canWrite &&
       sent.value && {
         key: 'reply',
+        run: () => emit('reply'),
         icon: 'i-lucide-reply',
         label: t('OUTSIDER_TEAMS_AREA.REPLY'),
       },
     props.message.content && {
       key: 'copy',
+      run: copy,
       icon: 'i-lucide-copy',
       label: t('OUTSIDER_TEAMS_AREA.SHEET.COPY'),
     },
     props.canForward && {
       key: 'forward',
+      run: () => emit('forward'),
       icon: 'i-lucide-forward',
       label: t('OUTSIDER_TEAMS_AREA.FORWARD.BUTTON'),
     },
+    props.canDownload && {
+      key: 'download',
+      run: () => emit('download'),
+      icon: 'i-lucide-download',
+      label: t('OUTSIDER_TEAMS_AREA.SHEET.DOWNLOAD'),
+    },
     props.canForward && {
       key: 'select',
+      run: () => emit('select'),
       icon: 'i-lucide-list-checks',
       label: t('OUTSIDER_TEAMS_AREA.SELECT.BUTTON'),
     },
   ].filter(Boolean)
 );
 
-const run = key => {
-  if (key === 'copy') {
-    copy();
-    return;
-  }
-  emit(key);
+// quem viu, quem ainda não e de quem não dá para saber (não conectou o Teams aqui, ou é de fora da empresa)
+const names = people => people.map(person => person.name).join(', ');
+const seenRows = computed(() => {
+  if (!props.seen || !props.message.mine || !sent.value) return [];
+  const { seen, waiting, unknown } = props.seen;
+  return [
+    {
+      key: 'seen',
+      icon: 'i-lucide-check-check',
+      people: seen,
+      label: t('OUTSIDER_TEAMS_AREA.SEEN.SEEN_BY'),
+    },
+    {
+      key: 'waiting',
+      icon: 'i-lucide-check',
+      people: waiting,
+      label: t('OUTSIDER_TEAMS_AREA.SEEN.WAITING'),
+    },
+    {
+      key: 'unknown',
+      icon: 'i-lucide-circle-help',
+      people: unknown,
+      label: t('OUTSIDER_TEAMS_AREA.SEEN.UNKNOWN'),
+    },
+  ].filter(row => row.people.length);
+});
+
+const choose = action => {
+  action.run();
   emit('close');
 };
 </script>
@@ -135,13 +182,35 @@ const run = key => {
             {{ emoji }}
           </button>
         </div>
+        <ul
+          v-if="seenRows.length"
+          class="px-5 pt-3 mb-0 space-y-1.5 text-sm"
+          data-teams-seen
+        >
+          <li
+            v-for="row in seenRows"
+            :key="row.key"
+            class="flex items-start gap-2.5"
+            :data-teams-seen-row="row.key"
+          >
+            <Icon
+              :icon="row.icon"
+              class="mt-0.5 size-4 shrink-0"
+              :class="row.key === 'seen' ? 'text-[#1d9bf0]' : 'text-n-slate-10'"
+            />
+            <span class="min-w-0">
+              <span class="text-n-slate-11">{{ `${row.label}: ` }}</span>
+              <span class="text-n-slate-12">{{ names(row.people) }}</span>
+            </span>
+          </li>
+        </ul>
         <ul class="px-2 pt-2 mb-0">
           <li v-for="action in actions" :key="action.key">
             <button
               type="button"
               class="flex items-center w-full gap-4 px-4 text-base rounded-xl h-[52px] text-n-slate-12 active:bg-n-alpha-2"
               :data-teams-sheet-action="action.key"
-              @click="run(action.key)"
+              @click="choose(action)"
             >
               <Icon :icon="action.icon" class="size-5 text-n-slate-11" />
               {{ action.label }}

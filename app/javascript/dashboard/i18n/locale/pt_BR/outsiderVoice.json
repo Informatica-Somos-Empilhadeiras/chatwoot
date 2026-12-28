@@ -909,8 +909,8 @@
         "ONLINE": "Disponível",
         "IN_CALL": "Em ligação",
         "BUSY": "Ocupado",
-        "PUSH": "App fechado, toca pelo aviso",
-        "OFFLINE": "Sem telefone conectado"
+        "PUSH": "App fechado, toca",
+        "OFFLINE": "Sem telefone"
       },
       "CALL_TO": "Ligar para {name}",
       "TODAY": "Hoje",
@@ -936,7 +936,8 @@
         "TEST_AUDIO": "Testar o som",
         "PUSH": "Aviso de ligação neste aparelho",
         "APP": "App no celular",
-        "LOGOUT": "Sair"
+        "LOGOUT": "Sair",
+        "MORE": "Outras telas"
       },
       "AVAILABILITY": {
         "ONLINE": "Disponível",
@@ -1006,7 +1007,7 @@
       "LINE_OUT": "Sair por {line}",
       "FAVORITE": "Favorito",
       "FAVORITES_EMPTY": "Nenhum favorito ainda",
-      "FAVORITES_HINT": "Toque na estrela no Teclado, nos Recentes ou nos Contatos para guardar aqui.",
+      "FAVORITES_HINT": "Toque na estrela nos Ramais, nos Recentes ou nos Contatos para guardar aqui.",
       "FAVORITES_FROM_RECENT": "Ver os recentes",
       "CONTACTS_SEARCH": "Buscar nome ou número",
       "CONTACTS_EMPTY": "Nenhum contato com telefone.",
@@ -1031,7 +1032,12 @@
       "APP_NATIVE": {
         "TEXT": "Os avisos de ligação e de mensagem chegam pelo app Somos Chat, mesmo com o app fechado. Se algo não tocar, confira as permissões do celular.",
         "BUTTON": "Permissões do celular"
-      }
+      },
+      "PHONE": "Telefone",
+      "FAVORITE_ERROR": "Não deu para salvar o favorito. Confira a internet e tente de novo.",
+      "FAVORITE_EXTENSION": "Ramal {extension}",
+      "FAVORITES_FROM_TEAM": "Ver os ramais",
+      "FAVORITES_SAVED": "Favoritos salvos na sua conta. Continuam aqui se trocar de celular."
     }
   }
 }

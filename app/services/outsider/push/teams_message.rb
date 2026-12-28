@@ -60,7 +60,8 @@ class Outsider::Push::TeamsMessage
     url = "#{Outsider::Push.site}/app/accounts/#{@link.account_id}/teams/#{kind}/#{@thread.id}"
     Outsider::Push.payload(
       kind: 'teams', title: "#{@message.sender_name.presence || 'Teams'} · #{origin}", body: body(user), url: url,
-      tag: "t-#{@thread.id}", person: @message.sender_name.presence || 'Teams',
+      tag: "t-#{@thread.id}", origin: origin.delete_prefix('Teams › ').delete_suffix(' (chat)'),
+      **Outsider::Push::Face.of_teams(@link, @message.sender_ms_id, @message.sender_name.presence || 'Teams'),
       read: Outsider::Push.read_token({ 'u' => user.id, 't' => @thread.id }),
       reply: Outsider::Push.reply_token({ 'u' => user.id, 't' => @thread.id, 'p' => post_id }.compact)
     )
