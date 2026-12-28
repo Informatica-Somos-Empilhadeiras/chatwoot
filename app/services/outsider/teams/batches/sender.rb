@@ -3,6 +3,7 @@
 # mensagem leva todas como anexo, com a legenda. A Microsoft documenta 10 anexos por mensagem para o aplicativo do Teams; se
 # ela recusar mais que isso, as fotos vão dentro de uma mensagem só, reduzidas (as inteiras ficam no OneDrive e no Chatwoot),
 # e só se nem assim couber vão de 10 em 10.
+# Envio com pasta (batch.folder): os arquivos vão para ela e sai uma mensagem só, com a capa e o link (deliver_folder).
 # Uma foto só vai direto dentro da mensagem, como no Teams do celular: uma chamada à Microsoft em vez de três.
 # Pode rodar de novo no meio (servidor reiniciado): a foto que já está no OneDrive não sobe outra vez e a que já foi numa
 # mensagem não repete. A cópia do Chatwoot só é apagada depois que o Teams confirma a mensagem.
@@ -35,12 +36,14 @@ class Outsider::Teams::Batches::Sender
 
     settle_delivered
     unless single_photo
+      return finish unless folder_ready
+
       upload_next
       if @batch.reload.items_in('stored').any? { |item| item['attachment'].blank? }
         Batches.notify(@batch)
         return true
       end
-      deliver_block
+      @batch.folder ? deliver_folder : deliver_block
     end
     finish
   rescue Outsider::Teams::Graph::Client::Reconnect
@@ -70,12 +73,29 @@ class Outsider::Teams::Batches::Sender
   # true: a foto foi dentro da mensagem
   def single_photo
     item = @batch.items_in('stored').first
-    return false unless @batch.items.one? && item && item['attachment'].blank? && INLINE_TYPES.include?(item['type'])
+    return false unless @batch.items.one? && @batch.folder.nil? && item && item['attachment'].blank? && INLINE_TYPES.include?(item['type'])
     return false if item['size'].to_i > Outsider::Teams::Batches::SmallImages::LIMIT
 
     deliver([item], inline: [{ body: ActiveStorage::Blob.find(item['blob_id']).download, content_type: item['type'] }])
   rescue ActiveStorage::FileNotFoundError, ActiveRecord::RecordNotFound
     false
+  end
+
+  # false: não deu para criar a pasta; as fotos ficam guardadas para tentar de novo
+  def folder_ready
+    return true if @batch.folder.nil?
+
+    attempt { folder.ready! }
+    true
+  rescue Outsider::Teams::Graph::Client::Reconnect
+    raise
+  rescue GraphError => e
+    failed(@batch.items_in('stored'), e)
+    false
+  end
+
+  def folder
+    @folder ||= Outsider::Teams::Batches::Folder.new(@batch)
   end
 
   def upload_next
@@ -89,6 +109,23 @@ class Outsider::Teams::Batches::Sender
       deliver(ready, inline: images) if images
     end
     @batch.reload.items_in('stored').each_slice(Outsider::TeamsBatch::LOT) { |lot| deliver(lot) }
+  end
+
+  # tudo na pasta: uma mensagem com o texto, a capa e o link. As que entram depois ("Tentar de novo") não repetem a mensagem
+  def deliver_folder
+    ready = @batch.reload.items_in('stored')
+    return if ready.empty?
+
+    published = @batch.items_in('sent').filter_map { |item| item['message_id'] }.first
+    if published
+      @batch.change_items!(ready.pluck('n'), 'message_id' => published)
+      return delivered(ready.pluck('n'))
+    end
+    cover = Outsider::Teams::Batches::Cover.new(@batch, ready).perform
+    # se a Microsoft não aceitar o cartão, vai como texto com a capa e, por último, só com o link
+    [{ cover: cover, style: :card }, { cover: cover, style: :text }, { cover: nil, style: :text }].uniq.each_with_index do |form, index|
+      break if deliver(ready, folder: form, last: index == 2 || (cover.nil? && index == 1))
+    end
   end
 
   # para o OneDrive/SharePoint; a que falhou fica guardada para tentar de novo
@@ -110,7 +147,8 @@ class Outsider::Teams::Batches::Sender
 
     attempt do
       blob.open do |io|
-        Outsider::Teams::Graph::Files.new(@link).upload(@thread, StoredFile.new(io, item['name'], blob.content_type, blob.byte_size))
+        name = @batch.folder ? folder.name_of(item) : item['name']
+        Outsider::Teams::Graph::Files.new(@link).upload(@thread, StoredFile.new(io, name, blob.content_type, blob.byte_size), folder: @batch.folder)
       end
     end
   rescue GraphError, ActiveStorage::FileNotFoundError => e
@@ -124,22 +162,25 @@ class Outsider::Teams::Batches::Sender
   end
 
   # inline: os bytes das fotos que vão dentro da mensagem, em vez de como anexo. Devolve false quando a Microsoft não aceita a
-  # mensagem deste jeito e ainda há outro para tentar
-  def deliver(lot, inline: [])
+  # mensagem deste jeito e ainda há outro para tentar. folder: a pasta em que elas estão, no lugar dos anexos
+  def deliver(lot, inline: [], folder: nil, last: false)
     numbers = lot.pluck('n')
-    message = build_message(lot)
+    message = build_message(lot, folder: folder)
     # a tela já sabe que esta mensagem é deste envio (mostra no cartão, não solta na conversa)
     @batch.change_items!(numbers, 'message_id' => message.id)
     Batches.notify(@batch)
-    response = attempt { Outsider::Teams::Graph::Outbound.new(message).perform(inline: inline, references: inline.empty?, raise_errors: true) }
-    delivered(numbers - left_out(lot, message, inline.any? ? nil : response['attachments']))
+    response = attempt do
+      Outsider::Teams::Graph::Outbound.new(message).perform(inline: inline, references: inline.empty?, raise_errors: true, folder: folder)
+    end
+    delivered(numbers - left_out(lot, message, inline.any? || folder ? nil : response['attachments']))
     true
   rescue GraphError => e
     message&.destroy
     @batch.change_items!(numbers, 'message_id' => nil)
     raise if e.is_a?(Outsider::Teams::Graph::Client::Reconnect)
 
-    refused = REFUSED.include?(e.status) && (inline.any? || lot.size > Outsider::TeamsBatch::LOT)
+    another = folder ? !last : inline.any? || lot.size > Outsider::TeamsBatch::LOT
+    refused = REFUSED.include?(e.status) && another
     refused ? Rails.logger.info("[outsider_teams_batches] batch=#{@batch.id} block of #{lot.size} refused: #{e.message}") : failed(lot, e)
     !refused
   end
@@ -156,12 +197,12 @@ class Outsider::Teams::Batches::Sender
   end
 
   # a legenda e a citação vão na primeira mensagem do envio
-  def build_message(lot)
+  def build_message(lot, folder: nil)
     first = @batch.sent_count.zero?
     @thread.messages.create!(mine: true, sender_name: @link.display_name || @batch.user.name, sender_ms_id: @link.ms_user_id,
                              content: first ? @batch.caption : nil, reply_to_graph_id: @batch.reply_to_graph_id,
-                             quote: first ? @batch.quote : nil, attachments: lot.map { |item| item['attachment'] || pending_image(item) },
-                             status: 'sending', sent_at: Time.current)
+                             quote: first ? @batch.quote : nil, status: 'sending', sent_at: Time.current,
+                             attachments: folder ? [self.folder.attachment(lot)] : lot.map { |item| item['attachment'] || pending_image(item) })
   end
 
   # foto que vai direto dentro da mensagem: o endereço dela vem na resposta do Teams (Outbound)
@@ -222,6 +263,7 @@ class Outsider::Teams::Batches::Sender
     last = @thread.messages.where(id: @batch.message_ids).maximum(:sent_at)
     return if last.nil? || @thread.last_message_at > last
 
-    @thread.update!(last_message_preview: "Você: 📷 #{@batch.caption.presence&.squish || "#{@batch.sent_count} fotos"}".first(160))
+    text = @batch.folder ? "📁 #{@batch.folder['name']}" : "📷 #{@batch.caption.presence&.squish || "#{@batch.sent_count} fotos"}"
+    @thread.update!(last_message_preview: "Você: #{text}".first(160))
   end
 end

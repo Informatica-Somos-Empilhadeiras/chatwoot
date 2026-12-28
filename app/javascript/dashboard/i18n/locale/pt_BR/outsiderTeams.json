@@ -285,6 +285,14 @@
       "RETRY": "Tentar de novo",
       "DISCARD": "Descartar",
       "DISCARD_CONFIRM": "Descartar mesmo?",
+      "ADD_PDF": "PDF",
+      "FOLDER": "Nome da pasta no Teams",
+      "FOLDER_EXAMPLE": "OS 12345 - Cliente - {date}",
+      "FOLDER_HELP": "As fotos ficam nesta pasta do Teams. Se ela já existir, entram junto das que estão lá.",
+      "FOLDER_MISSING": "Dê um nome à pasta para enviar.",
+      "POST_TEXT": "Texto da publicação",
+      "TO_FOLDER": "Guardando na pasta: {count} de {total}",
+      "APP_BLOCKED": "A rede do celular está bloqueando o envio. Se houver VPN ligada (WARP, por exemplo), desligue. O app continua tentando.",
       "ERRORS": {
         "NOT_CONNECTED": "O seu Teams está desconectado. Entre de novo e depois toque em Tentar de novo.",
         "RECONNECT": "O Teams pediu para você entrar de novo. Entre e depois toque em Tentar de novo.",
@@ -292,8 +300,12 @@
         "TOO_BIG": "Juntas as fotos passam de 400 MB. Mande em duas vezes.",
         "FILE_TOO_BIG": "Uma delas passa de 25 MB. Mande de novo sem ela.",
         "NOT_UPLOADED": "O sinal caiu ou o app foi fechado antes de todas subirem.",
-        "UNREADABLE": "O celular não deixou ler as fotos que faltam. Descarte e escolha essas de novo."
+        "UNREADABLE": "O celular não deixou ler as fotos que faltam. Descarte e escolha essas de novo.",
+        "FOLDER_NAME": "O Teams não aceitou o nome da pasta. Descarte e mande de novo com outro nome."
       }
+    },
+    "FOLDER": {
+      "OPEN": "Abrir pasta"
     }
   },
   "OUTSIDER_TEAMS_GRAPH": {

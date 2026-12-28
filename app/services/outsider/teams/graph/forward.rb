@@ -18,7 +18,7 @@ class Outsider::Teams::Graph::Forward
     targets.flat_map do |target|
       created = []
       created << build(target, link, sender, comment.to_s.strip.first(5000), []) if comment.present?
-      sources.each { |source| created << build(target, link, sender, header(source) + source.content.to_s, copies(source)) }
+      sources.each { |source| created << build(target, link, sender, header(source) + text_of(source), copies(source)) }
       created
     end
   end
@@ -29,10 +29,16 @@ class Outsider::Teams::Graph::Forward
     "#{MARK} Encaminhada de #{who}#{text}"
   end
 
+  # pasta de fotos vai como link: os arquivos continuam onde estão
+  def self.text_of(source)
+    links = Array(source.attachments).select { |item| item['kind'] == 'folder' }.map { |item| "\n📁 #{item['name']}: #{item['web_url']}" }
+    source.content.to_s + links.join
+  end
+
   # anexos do destino ainda sem arquivo: só o necessário para copiar depois (de onde vem e como se chama)
   def self.copies(source)
     Array(source.attachments).each_with_index.filter_map do |attachment, index|
-      next if attachment['pending']
+      next if attachment['pending'] || attachment['kind'] == 'folder'
 
       { 'kind' => attachment['kind'], 'name' => attachment['name'], 'size' => attachment['size'], 'pending' => true,
         'forward_from' => { 'm' => source.id, 'i' => index } }

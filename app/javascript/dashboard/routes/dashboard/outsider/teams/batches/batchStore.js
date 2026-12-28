@@ -53,6 +53,8 @@ const addCard = fields => {
     id: null,
     status: 'preparing',
     caption: '',
+    // a pasta do Teams em que as fotos ficam
+    folder: null,
     ready: 0,
     uploaded: 0,
     sent: 0,
@@ -79,6 +81,8 @@ const addCard = fields => {
     appKey: null,
     // o app espera a pessoa entrar de novo
     needsLogin: false,
+    // a rede do celular responde no lugar do Chatwoot (VPN ligada, Wi-Fi com página de entrada)
+    blocked: false,
     busy: false,
     createdAt: new Date().toISOString(),
     updatedAt: '',
@@ -268,6 +272,7 @@ const apply = (card, data) => {
     id: data.id,
     status: data.status,
     caption: data.caption || '',
+    folder: data.folder,
     total: data.total,
     uploaded: data.stored,
     sent: data.sent,
@@ -420,6 +425,7 @@ const showFromApp = (card, entry) => {
       entry.state === 'no_signal' ||
       (entry.state === 'queued' && !navigator.onLine),
     needsLogin: entry.state === 'login',
+    blocked: entry.state === 'blocked',
   });
   if (entry.batch) apply(card, entry.batch);
   // o servidor pode estar mandando as que chegaram, mas ainda há foto saindo do celular
@@ -498,6 +504,7 @@ export const sendPhotos = ({
   photos,
   picks = [],
   caption,
+  folder,
   quoteId,
   replyTo,
 }) => {
@@ -507,6 +514,7 @@ export const sendPhotos = ({
     key,
     threadId,
     caption,
+    folder,
     total: photos.length,
     quick: isSmall,
   });
@@ -528,6 +536,7 @@ export const sendPhotos = ({
     payload: {
       client_key: key,
       caption,
+      folder,
       quote_id: quoteId,
       reply_to_graph_id: replyTo,
       files,
@@ -727,6 +736,7 @@ const resumeOne = async meta => {
       key: meta.key,
       threadId: meta.threadId,
       caption: payload.caption || '',
+      folder: payload.folder,
       total: payload.files.length,
       quick: payload.files.length <= QUICK,
       createdAt: new Date(meta.savedAt).toISOString(),
@@ -757,6 +767,7 @@ const resumeInApp = ({ accountId, userId }) => {
           key: item.client_key,
           threadId: item.thread_id,
           caption: item.caption || '',
+          folder: item.folder,
           total: item.total,
           quick: item.total <= QUICK,
           createdAt: new Date(item.created_at).toISOString(),

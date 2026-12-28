@@ -459,6 +459,7 @@ const {
       :files="photosToSend.files"
       :text="photosToSend.text"
       :target="targetName"
+      :folders="batches.folders.value"
       @close="photosToSend = null"
       @send="onSendPhotos"
     />

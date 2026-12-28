@@ -2,6 +2,7 @@
 // OUTSIDER (fotos em lote): a tela escura de escolher as fotos, como a do WhatsApp: todas de uma vez, numeradas na ordem em
 // que vão, com uma legenda só. Tocar numa foto tira (ou devolve) ela do envio; "+" abre a galeria de novo. As fotos já vão
 // sendo preparadas (photoPrep) enquanto a pessoa escolhe e escreve; mandar não espera por isso.
+// Mais de 4 vão para uma pasta do Teams (aba "Compartilhado"): a pessoa dá o nome dela aqui. O relatório em PDF pode ir junto.
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
@@ -9,6 +10,7 @@ import Icon from 'dashboard/components-next/icon/Icon.vue';
 import { onAppBack } from '../../app/nativeApp';
 import { isFingerOnly } from '../../responsive/screen';
 import { forgetPick, pickInApp } from './appQueue';
+import { QUICK } from './batchStore';
 import { preparePhotoInTurn, viewPhotoInTurn } from './photoPrep';
 
 const props = defineProps({
@@ -17,6 +19,8 @@ const props = defineProps({
   target: { type: String, default: '' },
   // o que já estava escrito na conversa vira a legenda
   text: { type: String, default: '' },
+  // as últimas pastas usadas na conversa
+  folders: { type: Array, default: () => [] },
 });
 const emit = defineEmits(['send', 'close']);
 
@@ -29,6 +33,10 @@ const onPhone = isFingerOnly();
 const entries = ref([]);
 const caption = ref(props.text);
 const fileInput = ref(null);
+const pdfInput = ref(null);
+const folder = ref('');
+const folderInput = ref(null);
+const folderMissing = ref(false);
 let counter = 0;
 let leaving = false;
 
@@ -44,6 +52,7 @@ const newEntry = (file, source) => {
     key: counter,
     name: file.name,
     isVideo: file.type.startsWith('video/'),
+    isPdf: file.type === 'application/pdf',
     chosen: true,
     prepared: false,
     thumb: '',
@@ -102,9 +111,18 @@ const single = computed(() =>
 );
 const title = computed(() => {
   const count = chosen.value.length;
-  const key = chosen.value.some(entry => entry.isVideo) ? 'ITEMS' : 'PHOTOS';
+  const key = chosen.value.some(entry => entry.isVideo || entry.isPdf)
+    ? 'ITEMS'
+    : 'PHOTOS';
   return t(`OUTSIDER_TEAMS_AREA.BATCH.CHOSEN_${key}`, { count }, count);
 });
+
+const needsFolder = computed(() => chosen.value.length > QUICK);
+const today = new Date().toLocaleDateString('pt-BR').replaceAll('/', '-');
+const useFolder = name => {
+  folder.value = name;
+  folderMissing.value = false;
+};
 
 const close = () => {
   if (leaving) return;
@@ -114,6 +132,11 @@ const close = () => {
 };
 const send = () => {
   if (leaving || !chosen.value.length) return;
+  if (needsFolder.value && !folder.value.trim()) {
+    folderMissing.value = true;
+    folderInput.value?.focus();
+    return;
+  }
   leaving = true;
   // as miniaturas do cartão de andamento (batchStore) continuam valendo
   chosen.value.slice(0, CARD_THUMBS).forEach(entry => {
@@ -128,6 +151,7 @@ const send = () => {
     })),
     picks,
     caption: caption.value.trim(),
+    folder: needsFolder.value ? folder.value.trim() : undefined,
   });
 };
 
@@ -174,6 +198,15 @@ onBeforeUnmount(() => {
         <span class="flex-1 text-lg font-semibold truncate">{{ title }}</span>
         <button
           type="button"
+          class="tms-picker__pdf"
+          data-teams-batch-pdf
+          @click="pdfInput?.click()"
+        >
+          <Icon icon="i-lucide-file-plus" class="size-5" />
+          {{ t('OUTSIDER_TEAMS_AREA.BATCH.ADD_PDF') }}
+        </button>
+        <button
+          type="button"
           class="tms-picker__icon"
           :aria-label="t('OUTSIDER_TEAMS_AREA.BATCH.ADD')"
           @click="fileInput?.click()"
@@ -187,6 +220,15 @@ onBeforeUnmount(() => {
           accept="image/*,video/*"
           class="hidden"
           data-teams-batch-more
+          @change="onPick"
+        />
+        <input
+          ref="pdfInput"
+          type="file"
+          multiple
+          accept="application/pdf"
+          class="hidden"
+          data-teams-batch-pdf-input
           @change="onPick"
         />
       </header>
@@ -226,14 +268,22 @@ onBeforeUnmount(() => {
               :icon="
                 entry.isVideo
                   ? 'i-lucide-film'
-                  : entry.prepared
-                    ? 'i-lucide-image'
-                    : 'i-lucide-loader-circle'
+                  : entry.isPdf
+                    ? 'i-lucide-file-text'
+                    : entry.prepared
+                      ? 'i-lucide-image'
+                      : 'i-lucide-loader-circle'
               "
               class="size-6"
-              :class="{ 'animate-spin': !entry.prepared && !entry.isVideo }"
+              :class="{
+                'animate-spin':
+                  !entry.prepared && !entry.isVideo && !entry.isPdf,
+              }"
             />
-            <span v-if="entry.prepared || entry.isVideo" class="truncate">
+            <span
+              v-if="entry.prepared || entry.isVideo || entry.isPdf"
+              class="truncate"
+            >
               {{ entry.name }}
             </span>
           </span>
@@ -244,6 +294,57 @@ onBeforeUnmount(() => {
       </div>
 
       <footer class="tms-picker__bottom">
+        <div v-if="needsFolder" class="mb-3" data-teams-batch-folder-box>
+          <label
+            class="tms-picker__folder"
+            :class="{ 'is-missing': folderMissing }"
+          >
+            <Icon icon="i-lucide-folder" class="size-5 shrink-0" />
+            <input
+              ref="folderInput"
+              v-model="folder"
+              type="text"
+              maxlength="120"
+              enterkeyhint="done"
+              :aria-label="t('OUTSIDER_TEAMS_AREA.BATCH.FOLDER')"
+              :placeholder="
+                t('OUTSIDER_TEAMS_AREA.BATCH.FOLDER_EXAMPLE', { date: today })
+              "
+              data-teams-batch-folder-name
+              @input="folderMissing = false"
+              @keydown.enter="onEnter"
+            />
+          </label>
+          <p
+            class="mt-1.5 mb-0 text-xs"
+            :class="
+              folderMissing ? 'text-[#ff9b90] font-semibold' : 'text-white/65'
+            "
+          >
+            {{
+              t(
+                folderMissing
+                  ? 'OUTSIDER_TEAMS_AREA.BATCH.FOLDER_MISSING'
+                  : 'OUTSIDER_TEAMS_AREA.BATCH.FOLDER_HELP'
+              )
+            }}
+          </p>
+          <div
+            v-if="folders.length && !folder"
+            class="flex flex-wrap gap-1.5 mt-2"
+          >
+            <button
+              v-for="name in folders"
+              :key="name"
+              type="button"
+              class="tms-picker__recent"
+              data-teams-batch-recent
+              @click="useFolder(name)"
+            >
+              {{ name }}
+            </button>
+          </div>
+        </div>
         <p class="mb-0 text-sm truncate text-white/65">
           {{ t('OUTSIDER_TEAMS_AREA.BATCH.TO', { name: target }) }}
         </p>
@@ -252,7 +353,13 @@ onBeforeUnmount(() => {
             v-model="caption"
             rows="1"
             class="tms-picker__caption"
-            :placeholder="t('OUTSIDER_TEAMS_AREA.BATCH.CAPTION')"
+            :placeholder="
+              t(
+                needsFolder
+                  ? 'OUTSIDER_TEAMS_AREA.BATCH.POST_TEXT'
+                  : 'OUTSIDER_TEAMS_AREA.BATCH.CAPTION'
+              )
+            "
             data-teams-batch-caption
             @keydown.enter="onEnter"
           />
@@ -399,6 +506,65 @@ onBeforeUnmount(() => {
   flex: none;
   padding: 0.875rem 0.75rem calc(0.875rem + env(safe-area-inset-bottom, 0px));
   margin: 0 auto;
+}
+
+.tms-picker__pdf {
+  display: flex;
+  height: 2.25rem;
+  flex: none;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0 0.75rem;
+  border-radius: 999px;
+  background: #1f2c33;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.tms-picker__folder {
+  display: flex;
+  height: 3rem;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0 1rem;
+  margin: 0;
+  border: 2px solid transparent;
+  border-radius: 0.875rem;
+  background: #1f2c33;
+  color: #ffc83d;
+}
+
+.tms-picker__folder.is-missing {
+  border-color: #ff6b5e;
+}
+
+.tms-picker__folder input {
+  min-width: 0;
+  height: 100% !important;
+  flex: 1;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #fff !important;
+  font-size: 1rem !important;
+  outline: none !important;
+}
+
+.tms-picker__folder input::placeholder {
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.tms-picker__recent {
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0.375rem 0.75rem;
+  border-radius: 999px;
+  background: #1f2c33;
+  font-size: 0.8125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .tms-picker__caption {

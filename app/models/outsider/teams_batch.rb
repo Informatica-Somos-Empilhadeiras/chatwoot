@@ -5,6 +5,7 @@
 #   items: uma linha por foto: n (posição, de 0), name, size, type, state e, conforme anda, blob_id (a cópia guardada),
 #     attachment (o arquivo já no OneDrive/SharePoint), message_id (a mensagem do Teams em que ela foi) e error.
 #     state: waiting (ainda no celular), stored (no Chatwoot), sent (no Teams), failed e discarded.
+#   folder: a pasta do Teams em que as fotos ficam (Outsider::Teams::Batches::Folder), vazio quando vão soltas na mensagem.
 class Outsider::TeamsBatch < ApplicationRecord
   self.table_name = 'outsider_teams_batches'
 

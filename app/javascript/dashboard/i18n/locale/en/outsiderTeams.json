@@ -285,6 +285,14 @@
       "RETRY": "Try again",
       "DISCARD": "Discard",
       "DISCARD_CONFIRM": "Really discard?",
+      "ADD_PDF": "PDF",
+      "FOLDER": "Folder name in Teams",
+      "FOLDER_EXAMPLE": "WO 12345 - Customer - {date}",
+      "FOLDER_HELP": "The photos stay in this Teams folder. If it already exists, they join the ones there.",
+      "FOLDER_MISSING": "Name the folder to send.",
+      "POST_TEXT": "Post text",
+      "TO_FOLDER": "Saving to the folder: {count} of {total}",
+      "APP_BLOCKED": "The phone's network is blocking the upload. If a VPN is on (WARP, for example), turn it off. The app keeps trying.",
       "ERRORS": {
         "NOT_CONNECTED": "Your Teams is disconnected. Sign in again and then tap Try again.",
         "RECONNECT": "Teams asked you to sign in again. Sign in and then tap Try again.",
@@ -292,8 +300,12 @@
         "TOO_BIG": "Together the photos are over 400 MB. Send them in two parts.",
         "FILE_TOO_BIG": "One of them is over 25 MB. Send again without it.",
         "NOT_UPLOADED": "The signal dropped or the app was closed before all of them were uploaded.",
-        "UNREADABLE": "The phone did not let us read the missing photos. Discard them and pick those again."
+        "UNREADABLE": "The phone did not let us read the missing photos. Discard them and pick those again.",
+        "FOLDER_NAME": "Teams did not accept the folder name. Discard and send again with another name."
       }
+    },
+    "FOLDER": {
+      "OPEN": "Open folder"
     }
   },
   "OUTSIDER_TEAMS_GRAPH": {

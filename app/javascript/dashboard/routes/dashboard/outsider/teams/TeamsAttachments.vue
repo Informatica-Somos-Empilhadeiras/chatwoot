@@ -19,6 +19,7 @@ import VoicePlayer from 'dashboard/components-next/message/outsider/VoicePlayer.
 import { ORIENTATION } from 'dashboard/components-next/message/constants';
 import { useAlert } from 'dashboard/composables';
 import { previewOf } from './batches/sentPreviews';
+import TeamsFolder from './TeamsFolder.vue';
 import MediaViewer from 'dashboard/components-next/outsider/mediaViewer/MediaViewer.vue';
 import {
   downloadZip,
@@ -128,10 +129,16 @@ const images = computed(() =>
 const audios = computed(() =>
   all.value.filter(item => item.kind === 'audio' && item.audio_url)
 );
+const folders = computed(() =>
+  all.value.filter(item => item.kind === 'folder')
+);
 const files = computed(() =>
   all.value.filter(
     item =>
-      item.kind !== 'image' && !audios.value.includes(item) && !isMedia(item)
+      item.kind !== 'folder' &&
+      item.kind !== 'image' &&
+      !audios.value.includes(item) &&
+      !isMedia(item)
   )
 );
 // o player do WhatsApp: { id (para lembrar o que já foi ouvido), dataUrl }
@@ -294,6 +301,11 @@ const open = item => {
         </button>
       </div>
     </div>
+    <TeamsFolder
+      v-for="folder in folders"
+      :key="`p-${folder.index}`"
+      :folder="folder"
+    />
     <div v-if="images.length" class="flex flex-wrap gap-1.5">
       <button
         v-for="image in images"

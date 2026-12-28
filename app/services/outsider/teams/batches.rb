@@ -4,6 +4,7 @@
 #   (se o celular parar no meio, o CheckJob espera e acorda o app); 4. Sender leva todas ao Teams (SendJob);
 #   5. o que o Teams confirmou é apagado; o que falhou fica guardado até "Tentar de novo" ou "Descartar" (no máximo 7
 #   dias, CleanupJob).
+# Com nome de pasta (folder), as fotos ficam numa pasta da aba "Compartilhado" e a mensagem leva só a capa e o link (Folder).
 # Poucas fotos (QUICK) vêm num pedido só, já com as fotos (send_now), passam na frente dos envios grandes e vão dentro da
 # mensagem do Teams (Sender), para chegar logo como no WhatsApp.
 module Outsider::Teams::Batches
@@ -32,7 +33,8 @@ module Outsider::Teams::Batches
     check_room(user, items)
     batch = Outsider::TeamsBatch.create!(account_id: thread.link.account_id, user: user, thread: thread, client_key: client_key,
                                          caption: options[:caption].to_s.strip.first(20_000).presence, items: items,
-                                         reply_to_graph_id: options[:reply_to_graph_id].presence, quote: options[:quote])
+                                         reply_to_graph_id: options[:reply_to_graph_id].presence, quote: options[:quote],
+                                         folder: folder_named(options[:folder]))
     CheckJob.set(wait: CheckJob::FIRST).perform_later(batch.id)
     batch
   rescue ActiveRecord::RecordNotUnique
@@ -50,6 +52,13 @@ module Outsider::Teams::Batches
 
     # o mesmo pedido chegou duas vezes ao mesmo tempo e o outro já começou
     batch.reload
+  end
+
+  def folder_named(name)
+    return if name.blank?
+
+    clean = Folder.clean(name)
+    clean ? { 'name' => clean } : raise(Invalid, 'folder_name')
   end
 
   def check_room(user, items)
@@ -121,7 +130,8 @@ module Outsider::Teams::Batches
       items = batch.items.map { |item| retryable?(item) ? item.merge('state' => 'stored').except('error') : item }
       raise Invalid, 'not_uploaded' if items.none? { |item| item['state'] == 'stored' }
 
-      batch.update!(items: items, status: 'sending', error: nil, finished_at: nil)
+      # a pasta é procurada de novo: ela pode ter sido apagada ou mudado de lugar
+      batch.update!(items: items, status: 'sending', error: nil, finished_at: nil, folder: batch.folder&.except('item_id', 'drive_id', 'url'))
     end
     SendJob.start(batch)
     CheckJob.set(wait: STALLED).perform_later(batch.id)
@@ -154,6 +164,7 @@ module Outsider::Teams::Batches
     pending = batch.items_in('failed')
     {
       id: batch.id, thread_id: batch.thread_id, client_key: batch.client_key, status: batch.status, caption: batch.caption,
+      folder: batch.folder&.dig('name'),
       reply_to_graph_id: batch.reply_to_graph_id, total: batch.total, sent: batch.sent_count, failed: pending.size,
       stored: batch.items.count { |item| item['state'].in?(%w[stored sent]) }, can_retry: pending.any? { |item| retryable?(item) },
       # as que já estão no OneDrive ou na pasta do canal, para a barra andar antes de a mensagem sair

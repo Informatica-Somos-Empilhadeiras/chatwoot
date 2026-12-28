@@ -57,6 +57,8 @@ module Outsider::Teams::Graph::Json
     Array(message.attachments).each_with_index.map do |attachment, index|
       ready = message.id.present? && !attachment['pending']
       kind = files.kind_of(attachment)
+      next folder(message, attachment, index) if kind == 'folder'
+
       {
         index: index, kind: kind, name: attachment['name'], size: attachment['size'],
         extension: files.extension(attachment['name']), source: attachment['source'],
@@ -75,6 +77,13 @@ module Outsider::Teams::Graph::Json
         transcript: attachment['transcript'].presence, transcript_meta: attachment['transcript_meta']
       }
     end
+  end
+
+  # pasta de fotos (FolderCard): a capa, quantas são e onde abre
+  def folder(message, attachment, index)
+    covered = message.id.present? && (attachment['hosted'].present? || attachment['item_id'].present?)
+    { index: index, kind: 'folder', name: attachment['name'], summary: attachment['summary'], source: attachment['source'],
+      thumb_url: covered ? Outsider::Teams::Graph::Files.media_url(message, index, 'image') : nil, folder_url: attachment['web_url'] }
   end
 
   # abrir no Office/OneDrive para editar (imagem colada no Teams não tem)

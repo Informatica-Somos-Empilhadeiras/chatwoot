@@ -216,11 +216,11 @@ RSpec.describe 'Outsider área Teams: fotos em lote', type: :request do
     send_photos(batch, (0..5).to_a)
     batch.reload.update!(status: 'sending')
     calls = 0
-    allow_any_instance_of(Outsider::Teams::Graph::Files).to receive(:upload).and_wrap_original do |original, *args| # rubocop:disable RSpec/AnyInstance
+    allow_any_instance_of(Outsider::Teams::Graph::Files).to receive(:upload).and_wrap_original do |original, *args, **options| # rubocop:disable RSpec/AnyInstance
       calls += 1
       raise Outsider::Teams::Graph::Client::Error.new('graph 429', 429) if calls == 1
 
-      original.call(*args)
+      original.call(*args, **options)
     end
     service = sender.new(batch)
     allow(service).to receive(:pause)
@@ -335,6 +335,132 @@ RSpec.describe 'Outsider área Teams: fotos em lote', type: :request do
       send_now(5)
       expect(response).to have_http_status(:unprocessable_entity)
       expect(Outsider::TeamsBatch.count).to eq(0)
+    end
+  end
+
+  describe 'com nome de pasta' do
+    let(:drive) { 'https://graph.microsoft.com/v1.0/drives/drive/items' }
+    let(:web_url) { 'https://empresa.sharepoint.com/sites/campo/OS%20123' }
+    let(:existing) { nil }
+    let(:refuses) { ->(_body) { false } }
+    let(:picture) { Rails.root.join('spec/assets/avatar.png').binread }
+    let(:uploaded) { [] }
+
+    def folder_json(count)
+      { id: 'os-123', name: 'OS 123', webUrl: web_url, folder: { childCount: count },
+        parentReference: { driveId: 'drive' } }.to_json
+    end
+
+    before do
+      stub_request(:get, %r{\A#{drive}/pasta:/OS}).to_return do
+        existing ? { status: 200, body: folder_json(existing), headers: json_headers } : { status: 404, body: '{}', headers: json_headers }
+      end
+      stub_request(:post, "#{drive}/pasta/children").to_return(status: 201, body: folder_json(0), headers: json_headers)
+      stub_request(:put, %r{\A#{drive}/os-123:/.+:/content}).to_return do |request|
+        name = CGI.unescape(request.uri.path[%r{os-123:/(.+):/content}, 1])
+        next { status: 400, body: '{}', headers: json_headers } if name == 'Foto 003.jpg' && @broken
+
+        uploaded << name
+        { status: 201, headers: json_headers,
+          body: { id: "item-#{name}", name: name, size: 5, webUrl: "#{web_url}/1", file: {}, parentReference: { driveId: 'drive' } }.to_json }
+      end
+      stub_request(:get, %r{\A#{drive}/item-.+/thumbnails})
+        .to_return(status: 200, body: { value: [{ large: { url: 'https://empresa.sharepoint.com/capa' } }] }.to_json, headers: json_headers)
+      stub_request(:get, 'https://empresa.sharepoint.com/capa').to_return(status: 200, body: picture)
+      stub_request(:post, 'https://graph.microsoft.com/v1.0/teams/time-1/channels/canal-1/messages').to_return do |request|
+        body = JSON.parse(request.body)
+        next { status: 400, body: '{}', headers: json_headers } if refuses.call(body)
+
+        posts << body
+        { status: 201, headers: json_headers, body: { id: "msg-#{posts.size}", createdDateTime: Time.current.iso8601 }.to_json }
+      end
+    end
+
+    # 5 fotos e o relatório em PDF, na pasta "OS 123"
+    def send_to_folder(name: 'OS 123', pdf: true)
+      files = (1..5).map { |n| { name: "foto-#{n}.jpg", size: 5, type: 'image/jpeg' } }
+      files << { name: 'Checklist 123.pdf', size: 5, type: 'application/pdf' } if pdf
+      post "#{base}/teams_threads/#{thread.id}/batches", headers: headers, as: :json,
+                                                         params: { client_key: 'chave-pasta', caption: 'Entrega pronta', folder: name, files: files }
+      return unless response.successful?
+
+      batch = Outsider::TeamsBatch.find(response.parsed_body['id'])
+      files.each_index do |n|
+        file = Tempfile.new(['arquivo', '.png'], binmode: true).tap { |temp| temp.write(picture) && temp.rewind }
+        post "#{base}/teams_batches/#{batch.id}/files", headers: headers,
+                                                        params: { number: n, file: Rack::Test::UploadedFile.new(file.path, files[n][:type]) }
+      end
+      perform_enqueued_jobs(only: Outsider::Teams::Batches::SendJob) { Outsider::Teams::Batches.start(batch) }
+      batch.reload
+    end
+
+    it 'os arquivos vão para a pasta e sai uma mensagem só, com o texto, a capa e o link' do
+      expect(send_to_folder).to have_attributes(status: 'done', sent_count: 6)
+      expect(uploaded).to contain_exactly('Foto 001.jpg', 'Foto 002.jpg', 'Foto 003.jpg', 'Foto 004.jpg', 'Foto 005.jpg', 'Checklist 123.pdf')
+      expect(posts.sole.dig('body', 'content')).to start_with('Entrega pronta<br><attachment id=')
+      card = posts.sole['attachments'].sole
+      expect(card['contentType']).to eq('application/vnd.microsoft.card.adaptive')
+      expect(card['content']).to include('📁 OS 123', '5 fotos · 1 PDF', web_url, 'Abrir pasta')
+      expect(Base64.decode64(posts.sole['hostedContents'].sole['contentBytes'])[0, 2].bytes).to eq([0xFF, 0xD8])
+      # a capa é a primeira página do relatório
+      expect(WebMock).to have_requested(:get, %r{Checklist.*/thumbnails})
+      expect(thread.messages.sole.attachments.sole)
+        .to include('kind' => 'folder', 'name' => 'OS 123', 'web_url' => web_url, 'item_id' => 'item-Checklist 123.pdf')
+      expect(thread.reload.last_message_preview).to eq('Você: 📁 OS 123')
+      expect(ActiveStorage::Blob.count).to eq(0)
+    end
+
+    context 'when a pasta já existe' do
+      let(:existing) { 12 }
+
+      it 'as fotos se juntam às que estão lá, continuando a numeração' do
+        send_to_folder(pdf: false)
+
+        expect(uploaded).to match_array((13..17).map { |n| "Foto 0#{n}.jpg" })
+        expect(WebMock).not_to have_requested(:post, "#{drive}/pasta/children")
+        expect(WebMock).not_to have_requested(:get, /thumbnails/)
+        expect(posts.sole['hostedContents'].size).to eq(1)
+      end
+    end
+
+    context 'when a Microsoft não aceita o cartão' do
+      let(:refuses) { ->(body) { body['attachments'].present? } }
+
+      it 'vai como texto, com a capa e o link' do
+        expect(send_to_folder).to have_attributes(status: 'done')
+        expect(posts.sole.dig('body', 'content')).to include('Entrega pronta', '<b>📁 OS 123</b>', %(<a href="#{web_url}">Abrir pasta</a>), '<img')
+        expect(thread.messages.sole).to have_attributes(status: 'sent', content: 'Entrega pronta')
+      end
+    end
+
+    it 'a que falhou entra na mesma pasta depois, sem repetir a mensagem' do
+      @broken = true
+      batch = send_to_folder
+      expect(batch).to have_attributes(status: 'failed', sent_count: 5)
+
+      @broken = false
+      perform_enqueued_jobs(only: Outsider::Teams::Batches::SendJob) { Outsider::Teams::Batches.retry(batch) }
+      expect(batch.reload).to have_attributes(status: 'done', sent_count: 6)
+      expect(uploaded).to include('Foto 003.jpg')
+      expect(posts.size).to eq(1)
+    end
+
+    it 'acerta o nome que o Teams não aceita, e recusa o que não sobra nada' do
+      expect(Outsider::Teams::Batches::Folder.clean(' OS 12/34: Cliente  A. ')).to eq('OS 12-34- Cliente A')
+      send_to_folder(name: ' ... ')
+      expect(response.parsed_body['error']).to eq('folder_name')
+    end
+
+    it 'quem recebe a mensagem no Chatwoot também vê a pasta' do
+      send_to_folder
+      card = posts.sole['attachments'].sole
+      hosted = 'https://graph.microsoft.com/v1.0/teams/time-1/channels/canal-1/messages/msg-1/hostedContents/a/$value'
+      card = card.merge('content' => card['content'].sub('../hostedContents/1/$value', hosted))
+
+      expect(Outsider::Teams::Graph::FolderCard.parse(card))
+        .to eq('kind' => 'folder', 'name' => 'OS 123', 'summary' => '5 fotos · 1 PDF', 'web_url' => web_url, 'hosted' => hosted,
+               'source' => 'sharepoint')
+      expect(Outsider::Teams::Graph::FolderCard.parse(card.merge('content' => '{"body":["x"]}'))).to be_nil
     end
   end
 end

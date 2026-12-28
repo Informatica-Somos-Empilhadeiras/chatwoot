@@ -53,8 +53,10 @@ class Outsider::Teams::Graph::Files
     VIDEOS.include?(extension(name))
   end
 
-  # o tipo do anexo para as telas: image, audio, video ou file (mensagens antigas guardaram áudio e vídeo como file)
+  # o tipo do anexo para as telas: image, audio, video, folder (pasta de fotos: FolderCard) ou file
+  # (mensagens antigas guardaram áudio e vídeo como file)
   def self.kind_of(attachment)
+    return 'folder' if attachment['kind'] == 'folder'
     return 'image' if attachment['kind'] == 'image'
     return 'audio' if audio?(attachment['name'])
     return 'video' if video?(attachment['name'])
@@ -187,10 +189,11 @@ class Outsider::Teams::Graph::Files
   end
 
   # file: ActionDispatch::Http::UploadedFile. Devolve o anexo para guardar na mensagem e mandar ao Teams.
-  def upload(thread, file)
+  # folder: a pasta em que ele entra (ver folder), em vez da pasta do canal ou do OneDrive
+  def upload(thread, file, folder: nil)
     name = file.original_filename.to_s.tr('/\\:*?"<>|', '_').strip.presence || 'arquivo'
-    target = if thread.channel?
-               folder = channel_folder(thread)
+    target = if folder || thread.channel?
+               folder ||= channel_folder(thread)
                "/drives/#{enc(folder['drive_id'])}/items/#{enc(folder['item_id'])}:/#{enc(name)}:"
              else
                "/me/drive/root:/#{enc(CHAT_FOLDER)}/#{enc(name)}:"
@@ -201,8 +204,22 @@ class Outsider::Teams::Graph::Files
            else
              upload_session(target, file)
            end
-    share_with_members(thread, item) unless thread.channel?
+    share_with_members(thread, item) unless folder
     attachment_from(item, file.content_type)
+  end
+
+  # a pasta com esse nome dentro da pasta do canal (a aba "Compartilhado") ou, no chat, no OneDrive de quem manda, com leitura
+  # para quem está na conversa. Se já existe, é a mesma. children: quantos itens ela já tem
+  def folder(thread, name)
+    base = thread.channel? ? channel_folder(thread).then { |parent| "/drives/#{enc(parent['drive_id'])}/items/#{enc(parent['item_id'])}" } : nil
+    base_path = base ? "#{base}:" : "/me/drive/root:/#{enc(CHAT_FOLDER)}"
+    item = find_folder("#{base_path}/#{enc(name)}") || create_folder(base ? "#{base}/children" : "#{base_path}:/children", name) ||
+           find_folder("#{base_path}/#{enc(name)}")
+    raise Outsider::Teams::Graph::Client::Error.new('folder_name', 409) if item.nil? || item['folder'].nil?
+
+    share_with_members(thread, item) unless thread.channel?
+    { 'name' => item['name'], 'url' => item['webUrl'], 'drive_id' => item.dig('parentReference', 'driveId'), 'item_id' => item['id'],
+      'children' => item.dig('folder', 'childCount').to_i }
   end
 
   private
@@ -215,6 +232,29 @@ class Outsider::Teams::Graph::Files
     raise Outsider::Teams::Graph::Client::Error, 'not_resolved' if attachment['drive_id'].blank? || attachment['item_id'].blank?
 
     "/drives/#{enc(attachment['drive_id'])}/items/#{enc(attachment['item_id'])}"
+  end
+
+  def find_folder(path)
+    @client.get(path)
+  rescue Outsider::Teams::Graph::Client::Error => e
+    raise unless e.status == 404
+
+    nil
+  end
+
+  # nil: outra pessoa acabou de criar a mesma
+  def create_folder(path, name)
+    @client.post(path, { 'name' => name, 'folder' => {}, '@microsoft.graph.conflictBehavior' => 'fail' })
+  rescue Outsider::Teams::Graph::Client::Error => e
+    # primeiro arquivo que a pessoa manda num chat: a pasta de sempre do Teams ainda não existe no OneDrive dela
+    if e.status == 404 && path.start_with?('/me/') && name != CHAT_FOLDER
+      create_folder('/me/drive/root/children', CHAT_FOLDER)
+      return create_folder(path, name)
+    end
+    raise Outsider::Teams::Graph::Client::Error.new('folder_name', 400) if e.status == 400
+    raise unless e.status == 409
+
+    nil
   end
 
   def channel_folder(thread)

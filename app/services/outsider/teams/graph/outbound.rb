@@ -11,6 +11,7 @@ class Outsider::Teams::Graph::Outbound
   def self.attachments_preview(attachments)
     list = Array(attachments)
     return '' if list.empty?
+    return "📁 #{list.first['name']}" if list.first['kind'] == 'folder'
     return "📎 #{list.first['name']}" unless list.all? { |item| Outsider::Teams::Graph::Files.kind_of(item) == 'image' }
 
     list.one? ? '📷 Foto' : "📷 #{list.size} fotos"
@@ -26,8 +27,10 @@ class Outsider::Teams::Graph::Outbound
   # raise_errors: o erro volta para quem chamou, sem marcar a mensagem com falha (fotos em lote: Outsider::Teams::Batches)
   # references false: os arquivos da mensagem não vão como anexo (fotos em lote que vão reduzidas, em inline: aqui a mensagem
   # guarda as inteiras, que estão no OneDrive).
-  def perform(inline: [], raise_errors: false, references: true)
+  # folder: { cover:, style: } de uma pasta de fotos (FolderCard), que é o anexo da mensagem
+  def perform(inline: [], raise_errors: false, references: true, folder: nil)
     @references = references
+    @folder = folder
     response = Outsider::Teams::Graph::Client.new(@link).post(path, request_body(inline))
     save_sent(response)
     @thread.update!(last_message_at: @message.sent_at, last_message_preview: "Você: #{preview}".first(160)) if
@@ -88,6 +91,14 @@ class Outsider::Teams::Graph::Outbound
           'contentType' => image[:content_type] }
       end
     end
+    @folder ? with_folder(body) : body
+  end
+
+  def with_folder(body)
+    parts = Outsider::Teams::Graph::FolderCard.parts(@message.attachments.first, @folder[:cover], @folder[:style])
+    body[:body][:content] = [body[:body][:content].presence, parts[:html]].compact.join('<br>')
+    body[:attachments] = parts[:attachments] if parts[:attachments].any?
+    body[:hostedContents] = parts[:hosted] if parts[:hosted].any?
     body
   end
 

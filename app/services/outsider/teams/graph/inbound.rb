@@ -150,7 +150,10 @@ class Outsider::Teams::Graph::Inbound
 
   def update_existing(thread, message, data)
     deleted = data['deletedDateTime'].present?
-    message.update!(content: deleted ? nil : self.class.text_of(data['body']), attachments: deleted ? [] : attachments(data),
+    # a pasta de fotos que saiu daqui: o que está guardado é mais completo que o cartão
+    folder = message.attachments if !deleted && message.mine && Array(message.attachments).any? { |item| item['kind'] == 'folder' }
+    content = folder && data['lastEditedDateTime'].blank? ? message.content : self.class.text_of(data['body'])
+    message.update!(content: deleted ? nil : content, attachments: deleted ? [] : folder || attachments(data),
                     edited_at: Time.zone.parse(data['lastEditedDateTime'].to_s) || message.edited_at,
                     reactions: deleted ? [] : Outsider::Teams::Graph::Reactions.parse(data['reactions'], thread),
                     deleted_at: deleted ? (Time.zone.parse(data['deletedDateTime'].to_s) || Time.current) : nil)
@@ -199,6 +202,7 @@ class Outsider::Teams::Graph::Inbound
 
     files = Outsider::Teams::Graph::Files
     photos = Array(list).count { |item| files.kind_of(item) == 'image' }
+    return "📁 #{first['name']}" if first['kind'] == 'folder'
     return "📷 #{photos} fotos" if photos > 1 && photos == Array(list).size
     return '🖼 Imagem' if first['kind'] == 'image' && first['hosted'].present?
     return '🎤 Áudio' if first['kind'] == 'audio'
@@ -226,7 +230,8 @@ class Outsider::Teams::Graph::Inbound
     rescue URI::InvalidURIError
       nil
     end
-    (files.first(MAX_FILES) + images(data))
+    folders = Array(data['attachments']).filter_map { |attachment| Outsider::Teams::Graph::FolderCard.parse(attachment) }
+    (folders + files.first(MAX_FILES) + images(data))
   end
 
   def images(data)

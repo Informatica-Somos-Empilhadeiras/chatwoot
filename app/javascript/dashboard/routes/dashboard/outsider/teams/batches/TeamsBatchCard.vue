@@ -41,7 +41,10 @@ const percent = value =>
 const status = computed(() => {
   const { total, ready, uploaded, moved, waiting } = props.batch;
   if (phase.value === 'sending')
-    return t(`${T}.SENDING`, { count: moved, total });
+    return t(`${T}.${props.batch.folder ? 'TO_FOLDER' : 'SENDING'}`, {
+      count: moved,
+      total,
+    });
   if (phase.value === 'preparing' && ready < total)
     return t(`${T}.PREPARING`, { count: ready, total });
   return waiting
@@ -49,7 +52,11 @@ const status = computed(() => {
     : t(`${T}.UPLOADING`, { count: uploaded, total });
 });
 const isStuck = computed(
-  () => props.batch.offline || props.batch.unstable || props.batch.needsLogin
+  () =>
+    props.batch.offline ||
+    props.batch.unstable ||
+    props.batch.needsLogin ||
+    props.batch.blocked
 );
 // o aparelho que escolheu as fotos parou de mandar: diz o que falta e deixa seguir sem elas
 const QUIET = 60 * 1000;
@@ -72,6 +79,7 @@ const notice = computed(() => {
     return t(`${T}.ELSEWHERE`, { count: missing.value }, missing.value);
   if (props.batch.quick && !isStuck.value) return '';
   if (props.batch.needsLogin) return t(`${T}.LOGIN`);
+  if (props.batch.blocked) return t(`${T}.APP_BLOCKED`);
   if (props.batch.appKey)
     return t(`${T}.${props.batch.offline ? 'APP_OFFLINE' : 'APP_SENDS'}`);
   if (props.batch.offline) return t(`${T}.OFFLINE`);
@@ -88,6 +96,7 @@ const KNOWN_ERRORS = [
   'too_big',
   'file_too_big',
   'not_uploaded',
+  'folder_name',
 ];
 const reasonOf = ({ unreadable, error }) => {
   if (unreadable) return t(`${T}.ERRORS.UNREADABLE`);
@@ -198,6 +207,14 @@ onBeforeUnmount(() => clearTimeout(timer));
         class="mt-1.5 mb-0 break-words whitespace-pre-wrap"
       >
         {{ batch.caption }}
+      </p>
+      <p
+        v-if="batch.folder"
+        class="flex items-center gap-1.5 mt-1.5 mb-0 font-semibold break-words"
+        data-teams-batch-folder
+      >
+        <Icon icon="i-lucide-folder" class="size-4 shrink-0 text-n-amber-9" />
+        {{ batch.folder }}
       </p>
       <template v-if="!batch.quick">
         <div class="tms-batch__bar">

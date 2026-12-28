@@ -1,5 +1,5 @@
 // OUTSIDER: o que a caixa de escrever da área Teams faz, igual no computador (TeamsComposer) e no celular
-// (phone/TeamsPhoneComposer): o texto, os anexos (até 5; mais fotos que isso vão em lote), emoji onde está o cursor, "@"
+// (phone/TeamsPhoneComposer): o texto, os anexos (até 5; a partir de 5 fotos elas vão em lote, para uma pasta), emoji onde está o cursor, "@"
 // com a lista de pessoas e colar imagem.
 import {
   computed,
@@ -11,6 +11,7 @@ import {
 } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
+import { QUICK } from './batches/batchStore';
 import { watchPresence } from './presenceStore';
 
 export const MAX_FILES = 5;
@@ -18,6 +19,9 @@ const MAX_SIZE = 25 * 1024 * 1024;
 const MAX_HEIGHT = 180;
 
 const isMediaFile = file => /^(image|video)\//.test(file.type);
+// o que vai para a pasta de fotos: elas e o relatório em PDF
+const isForFolder = file =>
+  isMediaFile(file) || file.type === 'application/pdf';
 
 const fold = value =>
   String(value || '')
@@ -186,8 +190,9 @@ export const useTeamsComposer = (props, emit, { input, loadMembers }) => {
     const together = [...files.value, ...chosen];
     if (
       props.batches &&
-      together.length > MAX_FILES &&
-      together.every(isMediaFile)
+      together.length > QUICK &&
+      together.every(isForFolder) &&
+      together.some(isMediaFile)
     ) {
       files.value.forEach(dropPreview);
       files.value = [];

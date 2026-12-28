@@ -1,7 +1,8 @@
 # OUTSIDER (fotos em lote): dezenas de fotos de uma vez para um chat ou canal do Teams (Outsider::Teams::Batches). Cada
 # pessoa só vê e mexe nos próprios envios.
 #   index: os últimos envios deste chat (em andamento, com falha e terminados: as fotos deles formam um álbum só na tela).
-#   create: { client_key, caption, reply_to_graph_id, quote_id, files: [{ name, size, type }] }
+#   create: { client_key, caption, folder, reply_to_graph_id, quote_id, files: [{ name, size, type }] }. folder: o nome da pasta
+#     em que as fotos ficam no Teams (vazio: vão soltas na mensagem).
 #   create_now: poucas fotos num pedido só: payload (o mesmo do create, em JSON) + photo_0, photo_1...; já começa a mandar.
 #   files: uma foto (number + file); finish: acabou de mandar; retry: tentar de novo as que falharam;
 #   destroy: cancelar (enquanto sobe) ou descartar as que falharam.
@@ -75,6 +76,7 @@ class Api::V1::Accounts::Outsider::TeamsBatchesController < Api::V1::Accounts::B
 
   def batch_options
     { user: Current.user, thread: @thread, client_key: params.require(:client_key), files: files_param, caption: params[:caption],
+      folder: params[:folder],
       reply_to_graph_id: reply_target, quote: quoted_message }
   end
 

@@ -39,7 +39,19 @@ export const useTeamsBatches = thread => {
       )
   );
 
-  const send = ({ photos, picks, caption, quoteId, replyTo }) =>
+  // as últimas pastas usadas nesta conversa, para completar uma delas sem digitar o nome de novo
+  const folders = computed(() =>
+    [
+      ...new Set(
+        all.value
+          .map(card => card.folder)
+          .filter(Boolean)
+          .reverse()
+      ),
+    ].slice(0, 3)
+  );
+
+  const send = ({ photos, picks, caption, folder, quoteId, replyTo }) =>
     sendPhotos({
       threadId: thread.id,
       accountId: accountId.value,
@@ -47,6 +59,7 @@ export const useTeamsBatches = thread => {
       photos,
       picks,
       caption,
+      folder,
       quoteId,
       replyTo,
     });
@@ -58,6 +71,7 @@ export const useTeamsBatches = thread => {
     cards,
     hiddenIds,
     doneIds,
+    folders,
     send,
     resend,
     sendArrived,
