@@ -57,6 +57,7 @@ Rails.application.routes.prepend do
                 # OUTSIDER (fotos em lote): dezenas de fotos de uma vez (Outsider::Teams::Batches)
                 get :batches, to: 'teams_batches#index'
                 post :batches, to: 'teams_batches#create'
+                post 'batches/now', to: 'teams_batches#create_now'
               end
             end
             resources :teams_batches, only: [:show, :destroy] do

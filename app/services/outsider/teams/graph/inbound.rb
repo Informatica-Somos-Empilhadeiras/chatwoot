@@ -12,8 +12,8 @@ class Outsider::Teams::Graph::Inbound
   CHAT = %r{chats\('([^']+)'\)/messages\('([^']+)'\)}
   CHANNEL = %r{teams\('([^']+)'\)/channels\('([^']+)'\)/messages\('([^']+)'\)(?:/replies\('([^']+)'\))?}
   # o pessoal manda dezenas de fotos de uma vez
-  MAX_IMAGES = 50
-  MAX_FILES = 60
+  MAX_IMAGES = 100
+  MAX_FILES = 100
   REPLY_QUOTE = %r{<blockquote[^>]*itemtype="http://schema\.skype\.com/Reply"[^>]*>.*?</blockquote>}im
   # marcador de onde fica o arquivo no corpo da mensagem (<attachment id="..."></attachment>). O Teams do celular manda o
   # corpo como texto puro, com o marcador escrito no meio do texto (às vezes escapado: &lt;attachment ...&gt;).

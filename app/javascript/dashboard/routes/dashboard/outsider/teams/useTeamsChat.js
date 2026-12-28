@@ -205,12 +205,12 @@ export const useTeamsChat = (props, { scroller, composer }) => {
       ? `# ${thread.title} · ${thread.team_name || ''}`
       : thread.title || t('OUTSIDER_TEAMS_AREA.UNTITLED')
   );
-  const onSendPhotos = ({ photos, caption }) => {
+  const onSendPhotos = ({ photos, picks, caption }) => {
     const { quoteId, replyTo } = target();
     quoteTo.value = null;
     photosToSend.value = null;
     composer.value?.clear();
-    batches.send({ photos, caption, quoteId, replyTo });
+    batches.send({ photos, picks, caption, quoteId, replyTo });
   };
   // o cartão de um envio novo aparece no fim, cresce quando muda de etapa e, quando termina, dá lugar ao álbum
   watch(

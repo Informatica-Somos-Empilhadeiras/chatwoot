@@ -36,9 +36,13 @@ module Outsider::Push::Fcm
 
   # { ok:, error:, removed: } como o Outsider::Push::Sender espera
   def deliver(token, message, ttl)
+    deliver_data(token, { p: message }, ttl)
+  end
+
+  def deliver_data(token, data, ttl)
     return { ok: false, error: 'Firebase não configurado' } unless configured?
 
-    response = client.send_v1(token: token, data: { p: message }, android: { priority: 'high', ttl: "#{ttl.to_i}s" })
+    response = client.send_v1(token: token, data: data, android: { priority: 'high', ttl: "#{ttl.to_i}s" })
     status = response[:status_code].to_i
     return { ok: true } if status == 200
 

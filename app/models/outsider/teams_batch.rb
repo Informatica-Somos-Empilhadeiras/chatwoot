@@ -1,5 +1,5 @@
 # OUTSIDER (fotos em lote): um envio de dezenas de fotos para um chat ou canal do Teams. O celular manda as fotos (uma por
-# pedido), o Chatwoot guarda só enquanto a fila anda e manda ao Teams de 10 em 10, em ordem (Outsider::Teams::Batches).
+# pedido), o Chatwoot guarda só enquanto a fila anda e manda ao Teams num bloco só, em ordem (Outsider::Teams::Batches).
 #   status: uploading (chegando do celular), sending (indo para o Teams), done, failed (alguma não foi e está guardada
 #     para tentar de novo) e cancelled.
 #   items: uma linha por foto: n (posição, de 0), name, size, type, state e, conforme anda, blob_id (a cópia guardada),
@@ -13,7 +13,7 @@ class Outsider::TeamsBatch < ApplicationRecord
   MAX_ITEMS = 100
   MAX_FILE = 25.megabytes
   MAX_TOTAL = 400.megabytes
-  # anexos por mensagem no Teams (limite da Microsoft)
+  # anexos por mensagem no aplicativo do Teams (limite que a Microsoft documenta; ver Outsider::Teams::Batches::Sender)
   LOT = 10
 
   belongs_to :account
@@ -28,6 +28,7 @@ class Outsider::TeamsBatch < ApplicationRecord
   scope :active, -> { where(status: %w[uploading sending failed]) }
 
   def active? = status.in?(%w[uploading sending])
+  def quick? = items.size <= Outsider::Teams::Batches::QUICK
 
   def items_in(*states)
     items.select { |item| states.include?(item['state']) }
@@ -42,7 +43,13 @@ class Outsider::TeamsBatch < ApplicationRecord
   def change_items!(numbers, attributes = {})
     numbers = Array(numbers)
     with_lock do
-      list = items.map { |item| numbers.include?(item['n']) ? item.merge(block_given? ? yield(item) : attributes) : item }
+      list = items.map do |item|
+        if numbers.include?(item['n'])
+          item.merge(block_given? ? yield(item) : attributes)
+        else
+          item
+        end
+      end
       update!(items: list.map(&:compact))
     end
   end

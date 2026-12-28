@@ -7,6 +7,7 @@ import {
   discardBatch,
   loadBatches,
   resend,
+  sendArrived,
   sendPhotos,
 } from './batchStore';
 
@@ -38,12 +39,13 @@ export const useTeamsBatches = thread => {
       )
   );
 
-  const send = ({ photos, caption, quoteId, replyTo }) =>
+  const send = ({ photos, picks, caption, quoteId, replyTo }) =>
     sendPhotos({
       threadId: thread.id,
       accountId: accountId.value,
       userId: userId.value,
       photos,
+      picks,
       caption,
       quoteId,
       replyTo,
@@ -58,6 +60,7 @@ export const useTeamsBatches = thread => {
     doneIds,
     send,
     resend,
+    sendArrived,
     discard: discardBatch,
   };
 };

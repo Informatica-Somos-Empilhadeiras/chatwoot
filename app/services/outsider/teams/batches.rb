@@ -1,14 +1,20 @@
-# OUTSIDER (fotos em lote): o Teams aceita 10 anexos por mensagem; o técnico manda dezenas de fotos de uma vez. As fotos
-# ficam no Chatwoot só até o Teams confirmar e depois são apagadas (o espaço do servidor é pouco):
+# OUTSIDER (fotos em lote): o técnico manda dezenas de fotos de uma vez e elas chegam ao Teams num bloco só. As fotos ficam no
+# Chatwoot só até o Teams confirmar e depois são apagadas (o espaço do servidor é pouco):
 #   1. create: o celular avisa quantas são (nome, tamanho e tipo); 2. store: manda uma por uma; 3. start: acabou de mandar
-#   (ou parou no meio: CheckJob segue com as que chegaram); 4. Sender manda de 10 em 10, um trabalho por lote (SendJob);
+#   (se o celular parar no meio, o CheckJob espera e acorda o app); 4. Sender leva todas ao Teams (SendJob);
 #   5. o que o Teams confirmou é apagado; o que falhou fica guardado até "Tentar de novo" ou "Descartar" (no máximo 7
 #   dias, CleanupJob).
+# Poucas fotos (QUICK) vêm num pedido só, já com as fotos (send_now), passam na frente dos envios grandes e vão dentro da
+# mensagem do Teams (Sender), para chegar logo como no WhatsApp.
 module Outsider::Teams::Batches
   class Invalid < StandardError; end
 
-  # celular sem mandar nada por este tempo: segue com as fotos que chegaram
+  # o envio ao Teams parou no servidor (reinício no meio): retoma
   STALLED = 10.minutes
+  # o celular parou de mandar: espera por ele, para as fotos irem num bloco só, e depois disto segue com as que chegaram
+  WAIT_FOR_PHONE = 24.hours
+  # até quantas fotos o envio é tratado como uma mensagem comum (TeamsBatchCard e batchStore usam o mesmo número)
+  QUICK = 4
   KEEP_FILES = 7.days
   KEEP_ROWS = 30.days
   # envios ao mesmo tempo por pessoa, e quanto eles podem ocupar no servidor
@@ -27,10 +33,23 @@ module Outsider::Teams::Batches
     batch = Outsider::TeamsBatch.create!(account_id: thread.link.account_id, user: user, thread: thread, client_key: client_key,
                                          caption: options[:caption].to_s.strip.first(20_000).presence, items: items,
                                          reply_to_graph_id: options[:reply_to_graph_id].presence, quote: options[:quote])
-    CheckJob.set(wait: STALLED).perform_later(batch.id)
+    CheckJob.set(wait: CheckJob::FIRST).perform_later(batch.id)
     batch
   rescue ActiveRecord::RecordNotUnique
     Outsider::TeamsBatch.find_by!(user_id: user.id, client_key: client_key)
+  end
+
+  # poucas fotos num pedido só: guarda e já começa a mandar. Repetir o mesmo pedido (a resposta se perdeu) não manda de novo
+  # photos: { número => arquivo }
+  def send_now(photos:, **)
+    batch = create(**)
+    photos.each { |number, file| store(batch, number, file) } if batch.status == 'uploading'
+    start(batch)
+  rescue Invalid => e
+    raise unless e.message == 'closed' && batch
+
+    # o mesmo pedido chegou duas vezes ao mesmo tempo e o outro já começou
+    batch.reload
   end
 
   def check_room(user, items)
@@ -89,7 +108,7 @@ module Outsider::Teams::Batches
     end
     return batch unless started
 
-    SendJob.perform_later(batch.id) if batch.status == 'sending'
+    SendJob.start(batch) if batch.status == 'sending'
     notify(batch)
     batch
   end
@@ -104,7 +123,7 @@ module Outsider::Teams::Batches
 
       batch.update!(items: items, status: 'sending', error: nil, finished_at: nil)
     end
-    SendJob.perform_later(batch.id)
+    SendJob.start(batch)
     CheckJob.set(wait: STALLED).perform_later(batch.id)
     notify(batch)
     batch
@@ -117,7 +136,7 @@ module Outsider::Teams::Batches
   # "Descartar" as que falharam, ou "Cancelar" enquanto as fotos ainda estão subindo
   def discard(batch)
     batch.with_lock do
-      raise Invalid, 'closed' if batch.status == 'sending'
+      raise Invalid, 'closed' if batch.status.in?(%w[sending done])
 
       batch.purge_files
       items = batch.items.map { |item| item['state'] == 'sent' ? item : item.merge('state' => 'discarded') }
@@ -137,30 +156,13 @@ module Outsider::Teams::Batches
       id: batch.id, thread_id: batch.thread_id, client_key: batch.client_key, status: batch.status, caption: batch.caption,
       reply_to_graph_id: batch.reply_to_graph_id, total: batch.total, sent: batch.sent_count, failed: pending.size,
       stored: batch.items.count { |item| item['state'].in?(%w[stored sent]) }, can_retry: pending.any? { |item| retryable?(item) },
-      lots: lots(batch), error: batch.error, failed_items: pending.pluck('n'), message_ids: batch.message_ids,
+      # as que já estão no OneDrive ou na pasta do canal, para a barra andar antes de a mensagem sair
+      moved: batch.items.count { |item| item['state'] == 'sent' || (item['state'] == 'stored' && item['attachment'].present?) },
+      error: batch.error, failed_items: pending.pluck('n'), message_ids: batch.message_ids,
       thumbs: thumbs(batch), created_at: batch.created_at.iso8601, finished_at: batch.finished_at&.iso8601,
       # para a tela não voltar no tempo quando um aviso chega atrasado
       updated_at: batch.updated_at.iso8601(6)
     }
-  end
-
-  # os lotes para a tela: "1 a 10", "11 a 20"... com o andamento de cada um
-  def lots(batch)
-    current = batch.status == 'sending'
-    batch.items.reject { |item| item['state'] == 'discarded' }.each_slice(Outsider::TeamsBatch::LOT).with_index.map do |slice, index|
-      from = (index * Outsider::TeamsBatch::LOT) + 1
-      state = lot_state(slice.pluck('state'), current)
-      current = false if state == 'sending'
-      { from: from, to: from + slice.size - 1, state: state }
-    end
-  end
-
-  # current: ainda não apareceu o lote que está indo agora (só um por vez)
-  def lot_state(states, current)
-    return 'sent' if states.all?('sent')
-    return 'sending' if current && states.include?('stored')
-
-    states.include?('failed') ? 'failed' : 'waiting'
   end
 
   # as 4 primeiras fotos, para o cartão do envio quando a tela é aberta de novo (na hora do envio vêm do próprio celular)

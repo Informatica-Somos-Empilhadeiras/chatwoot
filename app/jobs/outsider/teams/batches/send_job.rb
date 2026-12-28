@@ -1,10 +1,15 @@
-# OUTSIDER (fotos em lote): um lote por vez (até 10 fotos), para um envio grande não prender a fila; chama o próximo no
-# fim. A trava evita dois lotes do mesmo envio ao mesmo tempo (a ordem das fotos se perderia).
+# OUTSIDER (fotos em lote): algumas fotos por vez, para um envio grande não prender a fila; chama o próximo trabalho no fim, e
+# o último manda a mensagem. A trava evita dois trabalhos do mesmo envio ao mesmo tempo.
 class Outsider::Teams::Batches::SendJob < MutexApplicationJob
   queue_as :default
   retry_on_lock_conflict wait: 15.seconds, attempts: 8, on_exhaustion: :skip
 
   LOCK = 5.minutes.to_i
+
+  # poucas fotos não esperam os envios grandes
+  def self.start(batch)
+    set(queue: batch.quick? ? :high : :default).perform_later(batch.id)
+  end
 
   def perform(batch_id)
     more = false

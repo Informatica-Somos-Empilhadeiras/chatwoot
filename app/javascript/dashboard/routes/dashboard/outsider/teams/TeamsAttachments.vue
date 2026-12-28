@@ -18,6 +18,7 @@ import { openFileViewerWith } from 'dashboard/components-next/outsider/fileViewe
 import VoicePlayer from 'dashboard/components-next/message/outsider/VoicePlayer.vue';
 import { ORIENTATION } from 'dashboard/components-next/message/constants';
 import { useAlert } from 'dashboard/composables';
+import { previewOf } from './batches/sentPreviews';
 import MediaViewer from 'dashboard/components-next/outsider/mediaViewer/MediaViewer.vue';
 import {
   downloadZip,
@@ -216,7 +217,7 @@ const open = item => {
         >
           <img
             v-if="!broken[entry.key]"
-            :src="entry.item.thumb_url"
+            :src="previewOf(entry.key) || entry.item.thumb_url"
             :alt="entry.item.name"
             class="object-cover"
             :class="

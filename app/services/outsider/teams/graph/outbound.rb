@@ -22,14 +22,18 @@ class Outsider::Teams::Graph::Outbound
     @link = @thread.link
   end
 
+  # Devolve a resposta do Teams, ou false.
   # raise_errors: o erro volta para quem chamou, sem marcar a mensagem com falha (fotos em lote: Outsider::Teams::Batches)
-  def perform(inline: [], raise_errors: false)
+  # references false: os arquivos da mensagem não vão como anexo (fotos em lote que vão reduzidas, em inline: aqui a mensagem
+  # guarda as inteiras, que estão no OneDrive).
+  def perform(inline: [], raise_errors: false, references: true)
+    @references = references
     response = Outsider::Teams::Graph::Client.new(@link).post(path, request_body(inline))
     save_sent(response)
     @thread.update!(last_message_at: @message.sent_at, last_message_preview: "Você: #{preview}".first(160)) if
       @thread.last_message_at.nil? || @thread.last_message_at <= @message.sent_at
     Outsider::Teams::Graph::Notifier.message(@link, @thread, @message, action: 'updated')
-    true
+    response
   rescue Outsider::Teams::Graph::Client::Error => e
     raise if raise_errors
 
@@ -65,7 +69,8 @@ class Outsider::Teams::Graph::Outbound
 
   def chat_message(inline)
     html, mentions = content_with_mentions
-    references = Array(@message.attachments).select { |attachment| attachment['ref_id'].present? && attachment['hosted'].blank? }
+    files = @references ? Array(@message.attachments) : []
+    references = files.select { |attachment| attachment['ref_id'].present? && attachment['hosted'].blank? }
     parts = [html.presence]
     parts += references.map { |attachment| %(<attachment id="#{ERB::Util.html_escape(attachment['ref_id'])}"></attachment>) }
     parts += inline.each_with_index.map { |_image, index| %(<img src="../hostedContents/#{index + 1}/$value">) }

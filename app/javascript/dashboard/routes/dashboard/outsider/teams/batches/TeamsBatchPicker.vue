@@ -8,7 +8,8 @@ import { useAlert } from 'dashboard/composables';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 import { onAppBack } from '../../app/nativeApp';
 import { isFingerOnly } from '../../responsive/screen';
-import { preparePhotoInTurn } from './photoPrep';
+import { forgetPick, pickInApp } from './appQueue';
+import { preparePhotoInTurn, viewPhotoInTurn } from './photoPrep';
 
 const props = defineProps({
   files: { type: Array, required: true },
@@ -36,7 +37,8 @@ const release = entry => {
   if (entry.large) URL.revokeObjectURL(entry.large);
 };
 
-const newEntry = file => {
+// source: onde a foto está no app ({ pick, index }), quando foi ele que a pegou da galeria
+const newEntry = (file, source) => {
   counter += 1;
   const entry = reactive({
     key: counter,
@@ -48,19 +50,27 @@ const newEntry = file => {
     large: '',
     kept: false,
   });
-  entry.ready = preparePhotoInTurn(file, { shrink: onPhone }).then(result => {
-    entry.prepared = true;
-    entry.thumb = result.thumb;
-    if (result.thumb && !leaving)
-      entry.large = URL.createObjectURL(result.file);
-    if (leaving && !entry.kept) release(entry);
-    return result;
-  });
+  entry.source = source;
+  entry.info = { name: file.name, size: file.size, type: file.type };
+  entry.prepare = () => preparePhotoInTurn(file, { shrink: onPhone });
+  entry.ready = (source ? viewPhotoInTurn(file) : entry.prepare()).then(
+    result => {
+      entry.prepared = true;
+      entry.thumb = result.thumb;
+      if (result.thumb && !leaving)
+        entry.large = URL.createObjectURL(result.file);
+      if (leaving && !entry.kept) release(entry);
+      return result;
+    }
+  );
   return entry;
 };
 
+const picks = [];
 const add = list => {
   const files = Array.from(list || []);
+  const pick = pickInApp(files);
+  if (pick) picks.push(pick);
   const tooBig = files.filter(
     file => file.size > MAX_SIZE && !file.type.startsWith('image/')
   );
@@ -70,7 +80,13 @@ const add = list => {
   const room = MAX_PHOTOS - entries.value.length;
   if (fitting.length > room)
     useAlert(t('OUTSIDER_TEAMS_AREA.BATCH.MAX', { count: MAX_PHOTOS }));
-  entries.value.push(...fitting.slice(0, room).map(newEntry));
+  entries.value.push(
+    ...fitting
+      .slice(0, room)
+      .map(file =>
+        newEntry(file, pick ? { pick, index: files.indexOf(file) } : null)
+      )
+  );
 };
 const onPick = event => {
   add(event.target.files);
@@ -93,6 +109,7 @@ const title = computed(() => {
 const close = () => {
   if (leaving) return;
   leaving = true;
+  picks.forEach(forgetPick);
   emit('close');
 };
 const send = () => {
@@ -103,7 +120,13 @@ const send = () => {
     entry.kept = true;
   });
   emit('send', {
-    photos: chosen.value.map(entry => ({ ready: entry.ready })),
+    photos: chosen.value.map(({ ready, prepare, source, info }) => ({
+      ready,
+      prepare,
+      source,
+      info,
+    })),
+    picks,
     caption: caption.value.trim(),
   });
 };

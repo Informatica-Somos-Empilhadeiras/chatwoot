@@ -1,7 +1,8 @@
 // OUTSIDER (fotos em lote): os envios de fotos da pessoa para o Teams, vivos enquanto o painel estiver aberto (dá para trocar
 // de conversa ou de tela). As fotos sobem para o Chatwoot 3 ao mesmo tempo, um envio por vez; sem sinal, espera e continua.
-// Depois o servidor manda ao Teams de 10 em 10 (Outsider::Teams::Batches) e o andamento chega por aviso ao vivo.
+// Depois o servidor manda ao Teams num bloco só (Outsider::Teams::Batches) e o andamento chega por aviso ao vivo.
 // O que ainda não subiu fica guardado no aparelho (photoShelf): se o app for fechado no meio, continua quando abrir.
+// Poucas fotos leves (isQuick) vão num pedido só, e a conversa as mostra como uma mensagem comum, com o relógio.
 // No app Somos Chat, quem sobe as fotos é o próprio app, até fechado (appQueue): aqui só aparece o andamento.
 import { computed, reactive, watch } from 'vue';
 import { emitter } from 'shared/helpers/mitt';
@@ -11,13 +12,18 @@ import { reportUpload } from '../../app/nativeApp';
 import { TEAMS_NOTICE } from '../teamsStore';
 import * as appQueue from './appQueue';
 import * as shelf from './photoShelf';
+import { keepPreviews } from './sentPreviews';
 
 const PARALLEL = 3;
+// o mesmo limite do servidor (Outsider::Teams::Batches::QUICK)
+export const QUICK = 4;
+// com sinal fraco, muitos MB num pedido só recomeçariam do zero a cada queda
+const QUICK_SIZE = 6 * 1024 * 1024;
 // espera entre uma tentativa e outra (segundos)
 const WAITS = [2, 4, 8, 15, 30];
 // o servidor responde, mas o pedido não passa: depois disto a foto fica para "Tentar de novo", sem segurar as outras
 const MAX_BLOCKED = 3;
-const POLL = 8 * 1000;
+const POLL = 3 * 1000;
 const APP_POLL = 1000;
 const KEEP = 7 * 24 * 3600 * 1000;
 const LOCK = 'outsider-teams-fotos';
@@ -51,7 +57,10 @@ const addCard = fields => {
     uploaded: 0,
     sent: 0,
     failed: 0,
-    lots: [],
+    // já no OneDrive ou na pasta do canal, esperando a mensagem sair
+    moved: 0,
+    // as fotos que faltam estão em outro aparelho
+    elsewhere: false,
     thumbs: [],
     messageIds: [],
     failedItems: [],
@@ -60,6 +69,8 @@ const addCard = fields => {
     // outro envio está na frente
     waiting: false,
     offline: false,
+    // poucas fotos: aparece como uma mensagem comum
+    quick: false,
     // falhou mais de uma vez seguida, com sinal
     unstable: false,
     // fotos que o aparelho não deixou ler
@@ -230,6 +241,11 @@ const settle = card => {
   const job = jobs.get(card.key);
   if (['done', 'cancelled'].includes(card.status)) {
     forget(card.key);
+    // a mensagem que entra no lugar do cartão mostra a mesma foto, sem esperar a Microsoft
+    if (card.status === 'done' && card.quick && keepPreviews(card)) {
+      card.thumbs = [];
+      return;
+    }
     card.thumbs.forEach(({ url }) => {
       if (url?.startsWith('blob:')) URL.revokeObjectURL(url);
     });
@@ -256,7 +272,7 @@ const apply = (card, data) => {
     uploaded: data.stored,
     sent: data.sent,
     failed: data.failed,
-    lots: data.lots,
+    moved: data.moved,
     messageIds: data.message_ids,
     failedItems: data.failed_items,
     canRetry: data.can_retry || leftBehind(card).length > 0,
@@ -338,9 +354,27 @@ const renew = (card, job) => {
   keepOnDevice(job);
 };
 
+// tudo num pedido só; repetir (a resposta se perdeu) não manda de novo. false: segue pelo caminho de sempre, uma por uma
+const sendNow = async (card, job) => {
+  const readable = await Promise.all([...job.photos.values()].map(isReadable));
+  if (readable.includes(false)) return false;
+  const data = await insist(card, job.signal, () =>
+    TeamsGraphAPI.sendBatchNow(card.threadId, job.meta.payload, job.photos, {
+      signal: job.signal,
+    })
+  );
+  if (gaveUp(card, data)) return false;
+  job.photos.clear();
+  apply(card, data);
+  return true;
+};
+
 // começa ou continua um envio (o servidor reconhece a chave e diz em que pé ele está)
 const run = async (card, job) => {
   await job.prepared;
+  const isWhole = job.photos.size === job.meta.payload.files.length;
+  if (job.meta.quick && !card.id && isWhole && (await sendNow(card, job)))
+    return;
   let data = await insist(card, job.signal, () =>
     TeamsGraphAPI.createBatch(card.threadId, job.meta.payload)
   );
@@ -450,43 +484,89 @@ const giveToApp = async (card, job) => {
 
 // ---------- o que a tela chama ----------
 
-// photos: [{ ready: Promise<{ file, thumb }> }], na ordem escolhida
+const isQuick = files =>
+  files.length <= QUICK &&
+  files.every(file => file.type.startsWith('image/')) &&
+  files.reduce((total, file) => total + file.size, 0) <= QUICK_SIZE;
+
+// photos: [{ ready: Promise<{ file, thumb }>, prepare, source, info }], na ordem escolhida. source e info: a foto está com o
+// app (appQueue.pickInApp), ready só serve para mostrar e prepare faz o arquivo para a página mandar, se o app não puder
 export const sendPhotos = ({
   threadId,
   accountId,
   userId,
   photos,
+  picks = [],
   caption,
   quoteId,
   replyTo,
 }) => {
   const key = newKey();
-  const card = addCard({ key, threadId, caption, total: photos.length });
+  const isSmall = photos.length <= QUICK;
+  const card = addCard({
+    key,
+    threadId,
+    caption,
+    total: photos.length,
+    quick: isSmall,
+  });
+  const showPhoto = (number, { file, thumb }) => {
+    if (card.status === 'cancelled') return;
+    if (isSmall && thumb) {
+      // na conversa ela aparece grande: a própria foto, não a miniatura
+      URL.revokeObjectURL(thumb);
+      card.thumbs[number] = { url: URL.createObjectURL(file) };
+    } else if (number < 4) card.thumbs[number] = { url: thumb };
+  };
+  const metaOf = (files, quick) => ({
+    key,
+    accountId,
+    userId,
+    threadId,
+    savedAt: Date.now(),
+    quick,
+    payload: {
+      client_key: key,
+      caption,
+      quote_id: quoteId,
+      reply_to_graph_id: replyTo,
+      files,
+    },
+  });
+
+  // já estão com o app: ele manda, mesmo que a pessoa saia agora
+  if (photos.every(photo => photo.source)) {
+    const { savedAt, ...meta } = metaOf(
+      photos.map(photo => photo.info),
+      // ele deixa as fotos leves antes de mandar
+      isSmall && photos.every(photo => photo.info.type.startsWith('image/'))
+    );
+    const sources = photos.map(photo => photo.source);
+    if (appQueue.sendPicked(key, { ...meta, sources })) {
+      photos.forEach((photo, number) =>
+        photo.ready.then(result => showPhoto(number, result))
+      );
+      Object.assign(card, { appKey: key, status: 'uploading' });
+      watchApp();
+      return card;
+    }
+  }
+  // o app não ficou com elas (outro arquivo no meio, sem espaço): a página lê e prepara
+  picks.forEach(appQueue.forgetPick);
+
   const job = newJob();
   jobs.set(key, job);
   job.prepared = Promise.all(
     photos.map(async (photo, number) => {
-      const { file, thumb } = await photo.ready;
+      const result = await (photo.source ? photo.prepare() : photo.ready);
+      const { file } = result;
       job.photos.set(number, file);
       card.ready += 1;
-      if (number < 4) card.thumbs[number] = { url: thumb };
+      showPhoto(number, result);
       return { name: file.name, size: file.size, type: file.type };
     })
   ).then(files => {
-    job.meta = {
-      key,
-      accountId,
-      userId,
-      threadId,
-      savedAt: Date.now(),
-      payload: {
-        client_key: key,
-        caption,
-        quote_id: quoteId,
-        reply_to_graph_id: replyTo,
-        files,
-      },
-    };
+    job.meta = metaOf(files, isQuick(files));
     if (!appQueue.hasAppQueue()) keepOnDevice(job);
   });
   if (!appQueue.hasAppQueue()) start(card, job);
@@ -498,6 +578,20 @@ export const sendPhotos = ({
       start(card, job);
     });
   return card;
+};
+
+// "Mandar as que já chegaram": o resto está em outro aparelho e a pessoa não quer esperar por ele
+export const sendArrived = async card => {
+  card.busy = true;
+  try {
+    const { data } = await TeamsGraphAPI.finishBatch(card.id);
+    card.elsewhere = false;
+    apply(card, data);
+  } catch {
+    await refresh(card);
+  } finally {
+    card.busy = false;
+  }
 };
 
 // "Tentar de novo": sobe as que ficaram neste aparelho e devolve todas as que falharam para a fila do servidor
@@ -586,8 +680,10 @@ const addFromServer = data => {
       key: data.client_key,
       threadId: data.thread_id,
       total: data.total,
+      quick: data.total <= QUICK,
       createdAt: data.created_at,
     });
+  if (!jobs.has(card.key)) card.elsewhere = true;
   apply(card, data);
 };
 export const loadBatches = async threadId => {
@@ -600,11 +696,16 @@ export const loadBatches = async threadId => {
   }
 };
 
+const SERVED = ['sending', 'done'];
 emitter.on(TEAMS_NOTICE, data => {
   if (data?.kind !== 'teams' || data.action !== 'batch' || !data.batch) return;
   const { batch } = data;
   const card = cardOf(batch.client_key);
-  if (card?.appKey) return;
+  if (card?.appKey) {
+    // chegaram todas: não espera a próxima volta do watchApp
+    if (batch.stored < batch.total || !SERVED.includes(batch.status)) return;
+    Object.assign(card, { appKey: null, offline: false, needsLogin: false });
+  }
   if (card) apply(card, batch);
   else if (known.has(batch.thread_id)) addFromServer(batch);
 });
@@ -627,6 +728,7 @@ const resumeOne = async meta => {
       threadId: meta.threadId,
       caption: payload.caption || '',
       total: payload.files.length,
+      quick: payload.files.length <= QUICK,
       createdAt: new Date(meta.savedAt).toISOString(),
     });
   if (meta.cancelled) {
@@ -639,7 +741,7 @@ const resumeOne = async meta => {
       .slice(0, 4)
       .filter(file => file.type.startsWith('image/'))
       .map(file => ({ url: URL.createObjectURL(file) }));
-  card.status = 'uploading';
+  Object.assign(card, { status: 'uploading', elsewhere: false });
   start(card, job);
 };
 
@@ -656,6 +758,7 @@ const resumeInApp = ({ accountId, userId }) => {
           threadId: item.thread_id,
           caption: item.caption || '',
           total: item.total,
+          quick: item.total <= QUICK,
           createdAt: new Date(item.created_at).toISOString(),
         });
       card.appKey = item.key;

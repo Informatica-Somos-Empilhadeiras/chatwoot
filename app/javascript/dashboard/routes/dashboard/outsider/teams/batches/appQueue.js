@@ -8,6 +8,16 @@ const CHUNK = 768 * 1024;
 const bridge = () => window.SomosApp;
 export const hasAppQueue = () => !!bridge()?.photosReady;
 
+// do app 1.6 em diante, o próprio app copia as fotos da galeria assim que são escolhidas: quando a pessoa toca em mandar,
+// elas já estão com ele, e sair do app na mesma hora não para o envio. Devolve o nome da seleção, ou '' quando os arquivos
+// não são os da última escolha (colados ou compartilhados): aí seguem pelo caminho de sempre (giveToApp)
+export const pickInApp = files =>
+  bridge()?.photosPicked?.(JSON.stringify(files.map(file => file.size))) || '';
+export const forgetPick = pick => bridge()?.photosForget?.(pick);
+// meta: { accountId, userId, threadId, quick, payload, sources: [{ pick, index }] }, uma origem por foto
+export const sendPicked = (key, meta) =>
+  !!bridge()?.photosSend?.(key, JSON.stringify(meta));
+
 const toBase64 = blob =>
   new Promise((resolve, reject) => {
     const reader = new FileReader();

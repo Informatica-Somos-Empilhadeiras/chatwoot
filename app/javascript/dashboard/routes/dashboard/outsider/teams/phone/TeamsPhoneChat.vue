@@ -368,6 +368,7 @@ const dayText = row => row.title || row.full;
           :key="batch.key"
           :batch="batch"
           @retry="batches.resend(batch)"
+          @send-arrived="batches.sendArrived(batch)"
           @discard="batches.discard(batch)"
         />
       </div>

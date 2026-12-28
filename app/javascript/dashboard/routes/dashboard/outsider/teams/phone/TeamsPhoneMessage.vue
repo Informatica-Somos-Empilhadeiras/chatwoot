@@ -10,6 +10,7 @@ import TeamsAttachments from '../TeamsAttachments.vue';
 import TeamsReactions from '../TeamsReactions.vue';
 import TeamsText from '../TeamsText.vue';
 import TeamsTicks from '../TeamsTicks.vue';
+import { QUICK } from '../batches/batchStore';
 import { mediaOf } from '../teamsMedia';
 import { dayKey, dayMonth, timeOf } from '../helpers';
 
@@ -108,7 +109,7 @@ const repliesText = computed(() => {
             :text="message.content"
           />
           <b
-            v-if="sentInBatch && photos > 1"
+            v-if="sentInBatch && photos > QUICK"
             class="flex items-center gap-1 mt-1 text-sm font-semibold tms-text"
             data-teams-album-sent
           >

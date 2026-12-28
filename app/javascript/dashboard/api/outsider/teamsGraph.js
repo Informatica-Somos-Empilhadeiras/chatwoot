@@ -123,6 +123,20 @@ class TeamsGraphAPI extends ApiClient {
     });
   }
 
+  // poucas fotos num pedido só, que já começa a mandar ao Teams; photos: Map(número -> arquivo)
+  sendBatchNow(threadId, payload, photos, { signal } = {}) {
+    const data = new FormData();
+    data.append('payload', JSON.stringify(payload));
+    photos.forEach((file, number) =>
+      data.append(`photo_${number}`, file, file.name)
+    );
+    return axios.post(
+      `${this.url}/teams_threads/${threadId}/batches/now`,
+      data,
+      { signal, timeout: 180 * 1000 }
+    );
+  }
+
   sendBatchFile(id, number, file, { signal } = {}) {
     const data = new FormData();
     data.append('number', number);

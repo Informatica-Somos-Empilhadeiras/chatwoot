@@ -2,11 +2,13 @@
 # pessoa só vê e mexe nos próprios envios.
 #   index: os últimos envios deste chat (em andamento, com falha e terminados: as fotos deles formam um álbum só na tela).
 #   create: { client_key, caption, reply_to_graph_id, quote_id, files: [{ name, size, type }] }
+#   create_now: poucas fotos num pedido só: payload (o mesmo do create, em JSON) + photo_0, photo_1...; já começa a mandar.
 #   files: uma foto (number + file); finish: acabou de mandar; retry: tentar de novo as que falharam;
 #   destroy: cancelar (enquanto sobe) ou descartar as que falharam.
 class Api::V1::Accounts::Outsider::TeamsBatchesController < Api::V1::Accounts::BaseController
-  before_action :find_thread, only: [:index, :create]
-  before_action :find_batch, except: [:index, :create]
+  before_action :find_thread, only: [:index, :create, :create_now]
+  before_action :read_payload, only: [:create_now]
+  before_action :find_batch, except: [:index, :create, :create_now]
   rescue_from ::Outsider::Teams::Batches::Invalid, with: :render_invalid
 
   def index
@@ -21,10 +23,18 @@ class Api::V1::Accounts::Outsider::TeamsBatchesController < Api::V1::Accounts::B
   def create
     return render_error('not_connected') unless my_link.status == 'active'
 
-    batch = batches.create(user: Current.user, thread: @thread, client_key: params.require(:client_key), files: files_param,
-                           caption: params[:caption], reply_to_graph_id: reply_target, quote: quoted_message)
+    batch = batches.create(**batch_options)
     batches.notify(batch)
     render json: batches.json(batch), status: :created
+  end
+
+  def create_now
+    return render_error('not_connected') unless my_link.status == 'active'
+
+    photos = files_param.each_index.index_with { |number| params.require("photo_#{number}") }
+    raise ::Outsider::Teams::Batches::Invalid, 'too_many_files' if photos.size > ::Outsider::Teams::Batches::QUICK
+
+    render json: batches.json(batches.send_now(photos: photos, **batch_options)), status: :created
   end
 
   def files
@@ -61,6 +71,18 @@ class Api::V1::Accounts::Outsider::TeamsBatchesController < Api::V1::Accounts::B
 
   def find_batch
     @batch = ::Outsider::TeamsBatch.find_by!(account_id: Current.account.id, user_id: Current.user.id, id: params[:id])
+  end
+
+  def batch_options
+    { user: Current.user, thread: @thread, client_key: params.require(:client_key), files: files_param, caption: params[:caption],
+      reply_to_graph_id: reply_target, quote: quoted_message }
+  end
+
+  # junto com as fotos (multipart), os dados do envio vêm num campo só
+  def read_payload
+    params.merge!(JSON.parse(params.require(:payload)).slice('client_key', 'caption', 'reply_to_graph_id', 'quote_id', 'files'))
+  rescue JSON::ParserError
+    render_error('empty')
   end
 
   def files_param

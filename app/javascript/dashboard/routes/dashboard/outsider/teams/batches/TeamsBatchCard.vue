@@ -1,16 +1,18 @@
 <script setup>
-// OUTSIDER (fotos em lote): o andamento de um envio de fotos, no fim da conversa. Um balão com as fotos, a legenda, a barra
-// (claro: chegou ao Chatwoot; escuro: já está no Teams) e os lotes de 10; se alguma não foi, um cartão para tentar de novo
-// ou descartar. As cores são as da área Teams (roxo no computador, verde no celular).
-import { computed, onBeforeUnmount, ref } from 'vue';
+// OUTSIDER (fotos em lote): o andamento de um envio de fotos, no fim da conversa. Um balão com as fotos, a legenda e a barra
+// (claro: chegou ao Chatwoot; escuro: já no OneDrive, de onde vão juntas numa mensagem); se alguma não foi, um cartão para
+// tentar de novo ou descartar. Poucas fotos (batch.quick) aparecem como uma mensagem comum, com o relógio no lugar do ✓.
+// As cores são as da área Teams (roxo no computador, verde no celular).
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
+import TeamsTicks from '../TeamsTicks.vue';
 import { timeOf } from '../helpers';
 
 const props = defineProps({
   batch: { type: Object, required: true },
 });
-const emit = defineEmits(['retry', 'discard']);
+const emit = defineEmits(['retry', 'discard', 'sendArrived']);
 
 const TILES = 4;
 const { t } = useI18n();
@@ -37,16 +39,38 @@ const percent = value =>
   `${Math.round((100 * value) / Math.max(props.batch.total, 1))}%`;
 
 const status = computed(() => {
-  const { total, ready, uploaded, sent, waiting } = props.batch;
+  const { total, ready, uploaded, moved, waiting } = props.batch;
   if (phase.value === 'sending')
-    return t(`${T}.SENDING`, { count: sent, total });
+    return t(`${T}.SENDING`, { count: moved, total });
   if (phase.value === 'preparing' && ready < total)
     return t(`${T}.PREPARING`, { count: ready, total });
   return waiting
     ? t(`${T}.WAITING_TURN`)
     : t(`${T}.UPLOADING`, { count: uploaded, total });
 });
+const isStuck = computed(
+  () => props.batch.offline || props.batch.unstable || props.batch.needsLogin
+);
+// o aparelho que escolheu as fotos parou de mandar: diz o que falta e deixa seguir sem elas
+const QUIET = 60 * 1000;
+const now = ref(Date.now());
+let clock = null;
+onMounted(() => {
+  clock = setInterval(() => {
+    now.value = Date.now();
+  }, 10 * 1000);
+});
+onBeforeUnmount(() => clearInterval(clock));
+const missing = computed(() => {
+  const { elsewhere, appKey, status: step, updatedAt } = props.batch;
+  if (!elsewhere || appKey || step !== 'uploading') return 0;
+  if (now.value - new Date(updatedAt).getTime() < QUIET) return 0;
+  return props.batch.total - props.batch.uploaded;
+});
 const notice = computed(() => {
+  if (missing.value)
+    return t(`${T}.ELSEWHERE`, { count: missing.value }, missing.value);
+  if (props.batch.quick && !isStuck.value) return '';
   if (props.batch.needsLogin) return t(`${T}.LOGIN`);
   if (props.batch.appKey)
     return t(`${T}.${props.batch.offline ? 'APP_OFFLINE' : 'APP_SENDS'}`);
@@ -142,6 +166,7 @@ onBeforeUnmount(() => clearTimeout(timer));
   <template v-else>
     <div
       class="self-end mt-2 tms-batch tms-mine"
+      :class="{ 'is-quick': batch.quick }"
       :data-teams-batch="batch.status"
     >
       <div class="tms-batch__photos" :class="{ 'is-one': tiles.length === 1 }">
@@ -157,7 +182,7 @@ onBeforeUnmount(() => clearTimeout(timer));
           </b>
         </span>
         <button
-          v-if="canCancel"
+          v-if="canCancel && (!batch.quick || isStuck || missing)"
           type="button"
           class="tms-batch__cancel"
           :aria-label="t(`${T}.CANCEL`)"
@@ -174,35 +199,33 @@ onBeforeUnmount(() => clearTimeout(timer));
       >
         {{ batch.caption }}
       </p>
-      <div class="tms-batch__bar">
-        <i :style="{ width: percent(batch.uploaded) }" />
-        <i :style="{ width: percent(batch.sent) }" />
-      </div>
-      <p class="mb-0 text-sm font-semibold tms-text" data-teams-batch-status>
-        {{ batch.busy && canCancel ? t(`${T}.CANCELLING`) : status }}
-      </p>
-      <ul
-        v-if="phase === 'sending' && batch.lots.length > 1"
-        class="tms-batch__lots"
+      <template v-if="!batch.quick">
+        <div class="tms-batch__bar">
+          <i :style="{ width: percent(batch.uploaded) }" />
+          <i :style="{ width: percent(batch.moved) }" />
+        </div>
+        <p class="mb-0 text-sm font-semibold tms-text" data-teams-batch-status>
+          {{ batch.busy && canCancel ? t(`${T}.CANCELLING`) : status }}
+        </p>
+      </template>
+      <span
+        class="flex items-center justify-end gap-1 mt-1 text-[11px] text-n-slate-11"
       >
-        <li
-          v-for="lot in batch.lots"
-          :key="lot.from"
-          :class="`is-${lot.state}`"
-        >
-          {{ t(`${T}.LOT`, { from: lot.from, to: lot.to })
-          }}<Icon
-            v-if="lot.state === 'sent'"
-            icon="i-lucide-check"
-            class="size-3"
-          /><template v-else-if="lot.state === 'sending'">{{ '…' }}</template>
-        </li>
-      </ul>
-      <span class="block mt-1 text-[11px] text-end text-n-slate-11">
         {{ timeOf(batch.createdAt) }}
+        <TeamsTicks v-if="batch.quick" state="sending" />
       </span>
     </div>
     <p v-if="notice" class="tms-batch__notice">{{ notice }}</p>
+    <button
+      v-if="missing && batch.uploaded"
+      type="button"
+      class="self-end mt-2 tms-batch__button tms-soft"
+      :disabled="batch.busy"
+      data-teams-batch-arrived
+      @click="emit('sendArrived')"
+    >
+      {{ t(`${T}.SEND_ARRIVED`, { count: batch.uploaded }, batch.uploaded) }}
+    </button>
   </template>
 </template>
 
@@ -236,6 +259,19 @@ onBeforeUnmount(() => clearTimeout(timer));
 
 .tms-batch__photos.is-one {
   grid-template-columns: 1fr;
+}
+
+/* uma foto só: inteira, do tamanho que a mensagem vai ter */
+.is-quick .is-one > span {
+  aspect-ratio: auto;
+  min-height: 90px;
+  max-height: 18rem;
+}
+
+.is-quick .is-one img {
+  position: static;
+  height: auto;
+  max-height: 18rem;
 }
 
 .tms-batch__photos > span {
@@ -310,42 +346,6 @@ onBeforeUnmount(() => clearTimeout(timer));
 
 .tms-batch__bar i:last-child {
   opacity: 1;
-}
-
-.tms-batch__lots {
-  display: flex;
-  flex-wrap: wrap;
-  padding: 0;
-  margin: 0.4375rem 0 0;
-  gap: 0.3125rem;
-  list-style: none;
-}
-
-.tms-batch__lots li {
-  display: flex;
-  align-items: center;
-  padding: 0.25rem 0.5rem;
-  border-radius: 0.5rem;
-  background: rgba(127, 127, 127, 0.18);
-  color: rgb(var(--slate-11));
-  font-size: 0.75rem;
-  font-weight: 600;
-  gap: 0.2rem;
-}
-
-.tms-batch__lots .is-sent {
-  background: var(--tms-accent);
-  color: #fff;
-}
-
-.tms-batch__lots .is-sending {
-  background: #fff3bf;
-  color: #7a5b00;
-}
-
-.tms-batch__lots .is-failed {
-  background: #fde8e6;
-  color: #b42318;
 }
 
 .tms-batch__notice {

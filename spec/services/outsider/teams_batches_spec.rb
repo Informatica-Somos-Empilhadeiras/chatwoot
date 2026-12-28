@@ -13,6 +13,9 @@ RSpec.describe 'Outsider área Teams: fotos em lote', type: :request do
   let(:base) { "/api/v1/accounts/#{account.id}/outsider" }
   let(:sender) { Outsider::Teams::Batches::Sender }
   let(:posts) { [] }
+  let(:max_attachments) { 100 }
+  let(:hosts_images) { true }
+  let(:keeps) { 100 }
 
   before do
     stub_request(:get, 'https://graph.microsoft.com/v1.0/teams/time-1/channels/canal-1/filesFolder')
@@ -28,8 +31,15 @@ RSpec.describe 'Outsider área Teams: fotos em lote', type: :request do
                 eTag: "\"{00000000-0000-0000-0000-#{number}},1\"", parentReference: { driveId: 'drive' } }.to_json }
     end
     stub_request(:post, 'https://graph.microsoft.com/v1.0/teams/time-1/channels/canal-1/messages').to_return do |request|
-      posts << JSON.parse(request.body)
-      { status: 201, headers: json_headers, body: { id: "msg-#{posts.size}", createdDateTime: Time.current.iso8601 }.to_json }
+      body = JSON.parse(request.body)
+      count = body['attachments'].to_a.size
+      # o Teams de mentira: aceita qualquer tamanho, ou só até max_attachments; e pode recusar as fotos dentro da mensagem
+      next { status: 400, body: { error: { code: 'BadRequest' } }.to_json, headers: json_headers } if count > max_attachments
+      next { status: 413, body: { error: { code: 'big' } }.to_json, headers: json_headers } if body['hostedContents'] && !hosts_images
+
+      posts << body
+      { status: 201, headers: json_headers,
+        body: { id: "msg-#{posts.size}", createdDateTime: Time.current.iso8601, attachments: body['attachments'].to_a.first(keeps) }.to_json }
     end
   end
 
@@ -51,7 +61,7 @@ RSpec.describe 'Outsider área Teams: fotos em lote', type: :request do
     numbers.each { |n| post "#{base}/teams_batches/#{batch.id}/files", headers: headers, params: { number: n, file: photo(n + 1) } }
   end
 
-  it 'manda 23 fotos em 3 mensagens de até 10, em ordem, e apaga as cópias do Chatwoot' do
+  it 'manda 23 fotos num bloco só, em ordem, e apaga as cópias do Chatwoot' do
     batch = create_batch(23)
     send_photos(batch, (0..22).to_a.shuffle)
     expect(response.parsed_body).to include('stored' => 23, 'total' => 23, 'status' => 'uploading')
@@ -63,18 +73,62 @@ RSpec.describe 'Outsider área Teams: fotos em lote', type: :request do
 
     batch.reload
     expect(batch).to have_attributes(status: 'done', sent_count: 23)
-    expect(posts.map { |body| body['attachments'].size }).to eq([10, 10, 3])
+    expect(posts.size).to eq(1)
     expect(posts.flat_map { |body| body['attachments'].pluck('name') }).to eq((1..23).map { |n| "foto-#{n}.jpg" })
-    expect(posts.map { |body| body.dig('body', 'content').include?('Entrega Votorantim') }).to eq([true, false, false])
+    expect(posts.first.dig('body', 'content')).to include('Entrega Votorantim')
     expect(ActiveStorage::Blob.count).to eq(0)
-    expect(thread.messages.where(status: 'sent').count).to eq(3)
+    expect(thread.messages.where(status: 'sent').count).to eq(1)
     expect(thread.reload.last_message_preview).to eq('Você: 📷 Entrega Votorantim')
 
     get "#{base}/teams_threads/#{thread.id}/batches", headers: headers, as: :json
     row = response.parsed_body['payload'].first
-    expect(row['lots']).to eq([{ 'from' => 1, 'to' => 10, 'state' => 'sent' }, { 'from' => 11, 'to' => 20, 'state' => 'sent' },
-                               { 'from' => 21, 'to' => 23, 'state' => 'sent' }])
-    expect(row['message_ids'].size).to eq(3)
+    expect(row).to include('sent' => 23, 'moved' => 23)
+    expect(row['message_ids'].size).to eq(1)
+  end
+
+  describe 'quando o Teams não aceita todas como anexo' do
+    let(:max_attachments) { 10 }
+    let(:picture) { Rails.root.join('spec/assets/avatar.png').binread }
+
+    def send_pictures(count)
+      batch = create_batch(count)
+      allow_any_instance_of(ActiveStorage::Blob).to receive(:open).and_wrap_original do |_original, &block| # rubocop:disable RSpec/AnyInstance
+        Tempfile.create(['foto', '.png'], binmode: true) { |file| file.write(picture) && file.rewind && block.call(file) }
+      end
+      send_photos(batch, (0...count).to_a)
+      perform_enqueued_jobs(only: Outsider::Teams::Batches::SendJob) { Outsider::Teams::Batches.start(batch) }
+      batch.reload
+    end
+
+    it 'vão reduzidas dentro de uma mensagem só, e o Chatwoot fica com as inteiras' do
+      expect(send_pictures(12)).to have_attributes(status: 'done', sent_count: 12)
+      expect(posts.sole['hostedContents'].size).to eq(12)
+      expect(posts.sole).not_to have_key('attachments')
+      expect(posts.sole['hostedContents'].sum { |image| image['contentBytes'].size }).to be < 4.megabytes
+      expect(thread.messages.sole.attachments.pluck('item_id').uniq.size).to eq(12)
+    end
+
+    context 'when nem assim cabem' do
+      let(:hosts_images) { false }
+
+      it 'vão de 10 em 10, em ordem e sem repetir' do
+        expect(send_pictures(23)).to have_attributes(status: 'done', sent_count: 23)
+        expect(posts.map { |body| body['attachments'].size }).to eq([10, 10, 3])
+        expect(posts.flat_map { |body| body['attachments'].pluck('name') }).to eq((1..23).map { |n| "foto-#{n}.jpg" })
+        expect(thread.messages.count).to eq(3)
+      end
+    end
+
+    context 'when aceita a mensagem mas fica só com 10' do
+      let(:max_attachments) { 100 }
+      let(:keeps) { 10 }
+
+      it 'manda as outras em seguida' do
+        expect(send_pictures(13)).to have_attributes(status: 'done', sent_count: 13)
+        expect(posts.map { |body| body['attachments'].size }).to eq([13, 3])
+        expect(thread.messages.order(:id).map { |message| message.attachments.size }).to eq([10, 3])
+      end
+    end
   end
 
   it 'guarda só a que falhou, manda as outras, avisa quem mandou e deixa tentar de novo ou descartar' do
@@ -121,10 +175,18 @@ RSpec.describe 'Outsider área Teams: fotos em lote', type: :request do
     expect(response).to have_http_status(:unprocessable_entity)
   end
 
-  it 'segue com as fotos que chegaram quando o celular para de mandar, e retoma um envio parado' do
+  it 'espera o celular que parou de mandar, acordando o app, e só depois de um dia segue com as que chegaram' do
+    wake = instance_double(Outsider::Push::PhotosWake, perform: 1)
+    allow(Outsider::Push::PhotosWake).to receive(:new).with(technician).and_return(wake)
     batch = create_batch(8)
     send_photos(batch, (0..5).to_a)
-    batch.update_columns(updated_at: 11.minutes.ago) # rubocop:disable Rails/SkipsModelValidations
+    batch.reload.update!(uploaded_at: 5.minutes.ago)
+    expect { Outsider::Teams::Batches::CheckJob.perform_now(batch.id) }
+      .to have_enqueued_job(Outsider::Teams::Batches::CheckJob).at(be_within(5.seconds).of(5.minutes.from_now))
+    expect(wake).to have_received(:perform).once
+    expect(batch.reload.status).to eq('uploading')
+
+    batch.update!(uploaded_at: 25.hours.ago)
     perform_enqueued_jobs(only: Outsider::Teams::Batches::SendJob) { Outsider::Teams::Batches::CheckJob.perform_now(batch.id) }
     expect(batch.reload).to have_attributes(status: 'failed', sent_count: 6)
     expect(Outsider::Teams::Batches.json(batch)).to include(failed: 2, can_retry: false)
@@ -203,5 +265,76 @@ RSpec.describe 'Outsider área Teams: fotos em lote', type: :request do
     expect(ActiveStorage::Blob.count).to eq(2)
     thread.reload.destroy!
     expect(ActiveStorage::Blob.count).to eq(0)
+  end
+
+  describe 'poucas fotos num pedido só' do
+    let(:thread) { link.threads.create!(kind: 'chat', chat_id: 'chat-1', chat_type: 'oneOnOne', title: 'Ana', members: [{ 'id' => 'ms-ana' }]) }
+    let(:hosted) { 'https://graph.microsoft.com/v1.0/chats/chat-1/messages/m/hostedContents' }
+
+    before do
+      stub_request(:post, 'https://graph.microsoft.com/v1.0/chats/chat-1/messages').to_return do |request|
+        body = JSON.parse(request.body)
+        posts << body
+        images = Array(body['hostedContents'])
+        next { status: 413, body: { error: { code: 'big' } }.to_json, headers: json_headers } if images.any? && @too_big
+
+        content = images.each_index.map { |n| %(<img src="#{hosted}/#{n}/$value">) }.join
+        { status: 201, headers: json_headers, body: { id: 'm', createdDateTime: Time.current.iso8601, body: { content: content } }.to_json }
+      end
+      stub_request(:put, %r{\Ahttps://graph.microsoft.com/v1.0/me/drive/root:/.+:/content})
+        .to_return(status: 201, headers: json_headers, body: {
+          id: 'item', name: 'foto-1.jpg', size: 5, webUrl: 'https://empresa-my.sharepoint.com/foto-1.jpg', file: { mimeType: 'image/jpeg' },
+          eTag: '"{00000000-0000-0000-0000-000000000001},1"', parentReference: { driveId: 'drive' }
+        }.to_json)
+      stub_request(:post, %r{/items/item/invite}).to_return(status: 200, body: '{}', headers: json_headers)
+    end
+
+    def send_now(count, key: 'agora-123')
+      files = (1..count).map { |n| { name: "foto-#{n}.jpg", size: 5, type: 'image/jpeg' } }
+      photos = (0...count).to_h { |n| ["photo_#{n}", photo(n + 1)] }
+      perform_enqueued_jobs(only: Outsider::Teams::Batches::SendJob) do
+        payload = { client_key: key, caption: 'Placa', files: files }.to_json
+        post "#{base}/teams_threads/#{thread.id}/batches/now", headers: headers, params: { payload: payload, **photos }
+      end
+    end
+
+    it 'uma foto vai dentro da mensagem, numa chamada só à Microsoft, e repetir o pedido não manda de novo' do
+      2.times { send_now(1) }
+
+      expect(response).to have_http_status(:created)
+      expect(response.parsed_body).to include('status' => 'done', 'sent' => 1)
+      expect(Base64.decode64(posts.sole['hostedContents'].sole['contentBytes'])).to eq('jpg-1')
+      expect(posts.sole.dig('body', 'content')).to include('Placa')
+      expect(thread.messages.sole).to have_attributes(status: 'sent', content: 'Placa')
+      expect(thread.messages.sole.attachments).to eq([{ 'kind' => 'image', 'name' => 'foto-1.jpg', 'size' => 5, 'hosted' => "#{hosted}/0/$value" }])
+      expect(ActiveStorage::Blob.count).to eq(0)
+    end
+
+    it 'duas ou mais vão juntas, como anexos de uma mensagem' do
+      send_now(3)
+
+      expect(posts.sole['attachments'].size).to eq(3)
+      expect(Outsider::TeamsBatch.sole).to have_attributes(status: 'done', sent_count: 3)
+    end
+
+    it 'a foto segue pelo OneDrive quando a Microsoft não aceita dentro da mensagem' do
+      @too_big = true
+      send_now(1)
+
+      expect(Outsider::TeamsBatch.sole).to have_attributes(status: 'done', sent_count: 1)
+      expect(posts.last['attachments'].pluck('name')).to eq(['foto-1.jpg'])
+      expect(thread.messages.where(status: 'sent').count).to eq(1)
+    end
+
+    it 'passam na frente dos envios grandes, e mais de 4 não vêm num pedido só' do
+      batch = Outsider::TeamsBatch.new(id: 1, items: [{}] * 4)
+      expect { Outsider::Teams::Batches::SendJob.start(batch) }.to have_enqueued_job.on_queue('high')
+      batch.items = [{}] * 5
+      expect { Outsider::Teams::Batches::SendJob.start(batch) }.to have_enqueued_job.on_queue('default')
+
+      send_now(5)
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(Outsider::TeamsBatch.count).to eq(0)
+    end
   end
 end
