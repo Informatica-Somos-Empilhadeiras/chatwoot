@@ -305,7 +305,15 @@
       }
     },
     "FOLDER": {
-      "OPEN": "Open folder"
+      "OPEN": "Open folder",
+      "BACK": "Back",
+      "OUTSIDE": "Open the folder outside the app",
+      "LOADING": "Opening the folder…",
+      "EMPTY": "This folder is empty.",
+      "ERROR": "Could not open the folder. Check your connection and try again.",
+      "FORBIDDEN": "You do not have access to this folder in Teams.",
+      "GONE": "This folder is no longer in Teams. It may have been deleted or moved.",
+      "RETRY": "Try again"
     }
   },
   "OUTSIDER_TEAMS_GRAPH": {

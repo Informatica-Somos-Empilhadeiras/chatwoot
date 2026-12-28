@@ -24,12 +24,12 @@ class Outsider::TeamsDownloadsController < ActionController::API
     return fail_with('token') unless data
 
     message = Outsider::TeamsMessage.includes(thread: :link).find_by(id: data['m'])
-    attachment = message && Array(message.attachments)[data['i'].to_i]
+    attachment = message && (data['f'] || Array(message.attachments)[data['i'].to_i])
     return fail_with('not_found', data) unless attachment
     return fail_with('link', data) unless message.thread.link&.status == 'active'
 
     service = files_class.new(message.thread.link)
-    attachment = service.resolve!(message, data['i'].to_i) if attachment['hosted'].blank?
+    attachment = service.resolve!(message, data['i'].to_i) if attachment['hosted'].blank? && data['f'].blank?
     send_stream(service, attachment, data)
   rescue Outsider::Teams::Graph::Client::Error => e
     fail_with(graph_reason(e), data, e, attachment)

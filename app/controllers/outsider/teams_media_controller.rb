@@ -10,13 +10,13 @@ class Outsider::TeamsMediaController < ActionController::API
     return redirect_to("#{Outsider::Teams::Graph::Files::DOWNLOAD_PATH}?t=#{CGI.escape(params[:t].to_s)}") if data&.dig('k') == 'download'
 
     message = data && Outsider::TeamsMessage.includes(thread: :link).find_by(id: data['m'])
-    @attachment = message && Array(message.attachments)[data['i'].to_i]
+    @attachment = message && (data['f'] || Array(message.attachments)[data['i'].to_i])
     @link = message&.thread&.link
     return missing(data ? 'not_found' : 'token') unless @attachment
     return missing("link_#{@link&.status}") unless @link&.status == 'active'
 
     @files = Outsider::Teams::Graph::Files.new(@link)
-    @attachment = @files.resolve!(message, data['i'].to_i) if @attachment['hosted'].blank?
+    @attachment = @files.resolve!(message, data['i'].to_i) if @attachment['hosted'].blank? && data['f'].blank?
     respond_with(data['k'])
   rescue Outsider::Teams::Graph::Client::Error => e
     Rails.logger.warn("[outsider_teams_media] #{data&.dig('k')} message=#{data&.dig('m')} graph: #{e.message}")

@@ -47,6 +47,9 @@ Rails.application.routes.prepend do
                 post :messages, action: :send_message
                 post 'messages/:message_id/retry', action: :retry
                 post 'messages/:message_id/attachments/:index/preview', action: :preview
+                # OUTSIDER (fotos em lote): a pasta de fotos aberta aqui dentro
+                get 'messages/:message_id/attachments/:index/folder', to: 'teams_folders#show'
+                post 'messages/:message_id/attachments/:index/folder/preview', to: 'teams_folders#preview'
                 post 'messages/:message_id/react', action: :react
                 get :mentions
                 post :zip

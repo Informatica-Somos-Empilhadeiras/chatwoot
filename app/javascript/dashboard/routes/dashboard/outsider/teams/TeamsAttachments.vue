@@ -318,6 +318,7 @@ const open = item => {
       v-for="folder in folders"
       :key="`p-${folder.index}`"
       :folder="folder"
+      :message="message"
     />
     <div v-if="images.length" class="flex flex-wrap gap-1.5">
       <button

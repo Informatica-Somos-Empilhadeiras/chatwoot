@@ -63,6 +63,11 @@ module Outsider::Teams::Graph::FolderCard
     url.sub(%r{\A(https://[^/]+\.sharepoint\.com)/(?=(?:sites|teams|personal)/)}, '\1/:f:/r/')
   end
 
+  # o contrário de app_link: o endereço que a API da Microsoft entende
+  def plain_link(url)
+    url.to_s.sub(%r{\A(https://[^/]+)/:f:/r/}, '\1/')
+  end
+
   # o link que abre a pasta sem sair do Teams (nil: a pasta não é de um canal). A Microsoft não tem um link próprio para pasta;
   # este mostra, em uma janela do Teams, a página da biblioteca já dentro da pasta.
   def inside_teams(folder)

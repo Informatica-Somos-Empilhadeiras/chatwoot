@@ -93,6 +93,21 @@ class TeamsGraphAPI extends ApiClient {
     );
   }
 
+  // os arquivos de uma pasta de fotos, no formato dos anexos de uma mensagem
+  folder(id, messageId, index) {
+    return axios.get(
+      `${this.url}/teams_threads/${id}/messages/${messageId}/attachments/${index}/folder`
+    );
+  }
+
+  // visualizar um deles no computador; t: a assinatura do download_url
+  folderPreview(id, messageId, index, t) {
+    return axios.post(
+      `${this.url}/teams_threads/${id}/messages/${messageId}/attachments/${index}/folder/preview`,
+      { t }
+    );
+  }
+
   // quem dá para @mencionar: [{ id, name }]
   members(id) {
     return axios.get(`${this.url}/teams_threads/${id}/members`);

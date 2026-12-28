@@ -1,24 +1,27 @@
 <script setup>
 // OUTSIDER (fotos em lote): a pasta de fotos de uma mensagem do Teams, como o cartão que aparece no Teams oficial: a capa (a
-// primeira foto ou a primeira página do relatório), o nome, quantas são e "Abrir pasta", que abre a pasta no Teams.
+// primeira foto ou a primeira página do relatório), o nome, quantas são e "Abrir pasta", que mostra as fotos aqui dentro
+// (TeamsFolderGallery).
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
+import TeamsFolderGallery from './TeamsFolderGallery.vue';
 
 defineProps({
   folder: { type: Object, required: true },
+  message: { type: Object, required: true },
 });
 const { t } = useI18n();
 const broken = ref(false);
+const isOpen = ref(false);
 </script>
 
 <template>
-  <a
-    :href="folder.folder_url"
-    target="_blank"
-    rel="noopener noreferrer"
-    class="block w-72 max-w-full overflow-hidden no-underline border rounded-xl tms-border bg-n-surface-1"
+  <button
+    type="button"
+    class="block w-72 max-w-full p-0 overflow-hidden border text-start rounded-xl tms-border bg-n-surface-1"
     data-teams-folder
+    @click="isOpen = true"
   >
     <img
       v-if="folder.thumb_url && !broken"
@@ -41,7 +44,12 @@ const broken = ref(false);
       class="flex items-center justify-center gap-1.5 mt-2.5 py-2.5 text-sm font-semibold border-t tms-border tms-text"
     >
       {{ t('OUTSIDER_TEAMS_AREA.FOLDER.OPEN') }}
-      <Icon icon="i-lucide-external-link" class="size-4" />
     </span>
-  </a>
+  </button>
+  <TeamsFolderGallery
+    v-if="isOpen"
+    :folder="folder"
+    :message="message"
+    @close="isOpen = false"
+  />
 </template>

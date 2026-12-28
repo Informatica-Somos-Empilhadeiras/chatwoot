@@ -86,8 +86,9 @@ class Outsider::Teams::Graph::Files
   end
 
   # kind: thumb | image | full (imagem inteira) | video | audio | download (Outsider::TeamsDownloadsController)
-  def self.media_url(message, index, kind)
-    token = verifier.generate({ 'm' => message.id, 'i' => index, 'k' => kind }, expires_in: MEDIA_EXPIRES)
+  # file: um arquivo de dentro da pasta de fotos que é o anexo `index` (FolderFiles); vai no próprio endereço assinado
+  def self.media_url(message, index, kind, file: nil)
+    token = verifier.generate({ 'm' => message.id, 'i' => index, 'k' => kind, 'f' => file }.compact, expires_in: MEDIA_EXPIRES)
     "#{kind == 'download' ? DOWNLOAD_PATH : MEDIA_PATH}?t=#{token}"
   end
 

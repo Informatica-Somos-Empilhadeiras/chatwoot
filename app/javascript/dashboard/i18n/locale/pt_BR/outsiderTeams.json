@@ -305,7 +305,15 @@
       }
     },
     "FOLDER": {
-      "OPEN": "Abrir pasta"
+      "OPEN": "Abrir pasta",
+      "BACK": "Voltar",
+      "OUTSIDE": "Abrir a pasta fora do app",
+      "LOADING": "Abrindo a pasta…",
+      "EMPTY": "Esta pasta está vazia.",
+      "ERROR": "Não deu para abrir a pasta. Confira a internet e tente de novo.",
+      "FORBIDDEN": "Você não tem acesso a esta pasta no Teams.",
+      "GONE": "Esta pasta não existe mais no Teams. Ela pode ter sido apagada ou mudado de lugar.",
+      "RETRY": "Tentar de novo"
     }
   },
   "OUTSIDER_TEAMS_GRAPH": {

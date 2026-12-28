@@ -83,7 +83,8 @@ module Outsider::Teams::Graph::Json
   def folder(message, attachment, index)
     covered = message.id.present? && (attachment['hosted'].present? || attachment['item_id'].present?)
     { index: index, kind: 'folder', name: attachment['name'], summary: attachment['summary'], source: attachment['source'],
-      thumb_url: covered ? Outsider::Teams::Graph::Files.media_url(message, index, 'image') : nil, folder_url: attachment['web_url'] }
+      thumb_url: covered ? Outsider::Teams::Graph::Files.media_url(message, index, 'image') : nil,
+      folder_url: Outsider::Teams::Graph::FolderCard.app_link(attachment['web_url']) }
   end
 
   # abrir no Office/OneDrive para editar (imagem colada no Teams não tem)
